@@ -13,7 +13,7 @@
 // ----------------------------------------------------------------------------
 
 /*
- * MLR BeforeAfter, animated GIF (design section 15, D417). A GIF has 256
+ * MLR Compare, animated GIF (design section 15, D417). A GIF has 256
  * colours at most, one table for all frames here, so that a place that does
  * not change between two frames does not flicker:
  *

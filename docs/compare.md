@@ -1,18 +1,19 @@
-# MLR BeforeAfter: show what a correction did
+# MLR Compare: show what a correction did
 
 Makes an animated picture of images that are open in PixInsight, one after the other in the same place: before, after, and the correction alone. The result is one file, WebP or GIF, for a web page, a forum or a message.
 
-It is the third script of [MicrolensReflectionRemoval](user-guide.md) and comes with it, in the same menu: **Script > MLR > MLR BeforeAfter**. **Help**, at the bottom of its window, shows this page.
+It is the third script of [MicrolensReflectionRemoval](user-guide.md) and comes with it, in the same menu: **Script > MLR > MLR Compare**. **Help**, at the bottom of its window, shows this page.
 
 ## What the script is for
 
 The difference that a correction makes is hard to see in two pictures side by side. When the two change places in the same frame, the eye sees at once what went away and what stayed. This script puts open images into such an animation. It was made for MicrolensReflectionRemoval, but it takes any images: before and after a noise reduction, a sharpening, or a different fit.
 
-![Three frames of an animation of a made-up star: before the correction, after it, and the correction alone.](figures/ba-frames.jpg)
+![Three frames of an animation of a made-up star: before the correction, after it, and the correction alone.](figures/compare-frames.jpg)
 
 - **It takes** linear and stretched images, grey and in colour, of any size, in one animation.
 - **It brightens linear images** for the animation only. Your images are not changed.
 - **It can make the correction frame itself:** what the first image has more than the second one.
+- **It can leave the stars out** of any frame, with a star removal tool installed in PixInsight.
 
 ## Step by step
 
@@ -20,7 +21,7 @@ The steps have the same numbers and names as the sections of the script's window
 
 ### Before you start
 
-Open the images you want to compare: for a correction, the original and the corrected image. They need not be saved. The script lists what is open when it starts, so open everything first. Then start it: Script > MLR > MLR BeforeAfter.
+Open the images you want to compare: for a correction, the original and the corrected image. They need not be saved. The script lists what is open when it starts, so open everything first. Then start it: Script > MLR > MLR Compare.
 
 ### 1. Open Images
 
@@ -33,12 +34,13 @@ Open the images you want to compare: for a correction, the original and the corr
 1. **Press Play** under the preview to see the animation with its times.
 2. **Change the order** with **Up** and **Down**. **Duplicate** shows an image once more, for example the image before again at the end. **Remove** takes a frame out.
 3. **Set the time.** **Seconds per frame** is for all frames. To hold one frame longer, select it, tick **This one** and give its own time.
-4. **Give the frames short names** if you like: select a frame and type under **Its name**, for example Before and After instead of two long file names.
+4. **Tick Starless** for a frame that you want to see without its stars. Faint reflections are much easier to see then. Tick it for the image before and the image after alike, or show each of them twice, with its stars and without. The first time, the star removal tool takes a few seconds for each image with a graphics card, and some minutes without one.
+5. **Give the frames short names** if you like: select a frame and type under **Its name**, for example Before and After instead of two long file names.
 
 ### 3. Look
 
 1. **Choose how linear images are brightened:** **Basic STF** looks as PixInsight's automatic stretch. **Boosted STF** is much brighter and shows faint reflections. **None** leaves them as they are.
-2. **Untick Show the file name in the frames** if you do not want names in the picture.
+2. **Choose where the names stand:** in one of the four corners, or in the middle at the top or the bottom. Untick **Show the file name in the frames** if you do not want names in the picture.
 3. **To show only a part of the images,** drag a rectangle over the preview. Every frame is cut to it. **Whole image** takes it back. A part around the star usually shows a correction much better than the whole field.
 
 ### 4. Output
@@ -49,7 +51,7 @@ Open the images you want to compare: for a correction, the original and the corr
 
 ## The window, control by control
 
-![The window with three frames made from made-up images.](figures/ba-window.jpg)
+![The window with three frames made from made-up images.](figures/compare-window.jpg)
 
 ### The preview
 
@@ -74,6 +76,7 @@ The list shows the images that are open in PixInsight, with their size and kind:
 - **Seconds per frame:** from 0.05 to 60.
 - **This one:** a time of its own for the selected frames. Untick it to give them the time of all frames again.
 - **Its stretch:** how the selected frames are brightened, whatever step 3 says. For a correction, **None** shows its light evenly from black to white; the other two lift the faint parts.
+- **Starless:** shows the selected frames without their stars. The script uses the same tools as MicrolensReflectionRemoval: StarXTerminator, StarNet2 or MLStarExtraction. When more than one of them is installed, a list beside the box offers the choice, for all frames. The tool works on a copy of the image, once for each image, and your images keep their stars. The brightness stays as it was, so only the stars go. What a tool leaves of a very bright star stays in the picture. A correction needs no star removal, because the stars are the same before and after and cancel: the box does nothing for it.
 - **Its name:** the text shown in the frame. At first it is the image's file name, or its identifier when it was never saved.
 - **The column Stretch** says how each frame is brightened. "Basic STF, as 1" means: exactly as frame 1.
 
@@ -82,7 +85,7 @@ The list shows the images that are open in PixInsight, with their size and kind:
 - **Stretch linear images:** None, Basic STF or Boosted STF. Stretched images stay as they are.
 - **Same stretch for images alike:** images with the same background are brightened in exactly the same way. Before and after a correction are such images, so only what was corrected changes between them. Untick it to brighten every image on its own.
 - **Link the colour channels:** brightens red, green and blue alike. Leave it off for images whose colour is not calibrated yet: their background then turns grey instead of red or green.
-- **Show the file name in the frames** writes each frame's name in its lower left corner.
+- **Show the file name in the frames** writes each frame's name in the picture. The list beside it says where: **Top left**, **Top centre**, **Top right**, **Bottom left**, **Bottom centre** or **Bottom right**, the same in every frame.
 
 ### The output
 
@@ -104,6 +107,7 @@ What you set is kept for the next time, also the folder. The frames are not.
 | "A correction needs two images of the same kind:" | One image is grey and the other has colours. Use two grey ones or two in colour |
 | "One frame. An animation needs two or more:" | Add another image |
 | "The images differ in size" | Nothing, if you want it so. The smaller images lie in the middle, on black |
+| "The stars of" one or more images "could not be removed" | The rest of the message and PixInsight's Process Console say why, for example a missing licence. The frames keep their stars. Tick **Starless** again to try once more, or choose another tool |
 | "The folder is not there any more. Choose another one." | Choose a folder that exists |
 | "The file could not be written:" | The rest of the message says why. Often the folder is write-protected or the disk is full: choose another folder |
 

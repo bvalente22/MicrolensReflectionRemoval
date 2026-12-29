@@ -143,7 +143,7 @@ var MLR_QUICK_START_PAGE = [
    "Make <b>Reach</b> larger if colour is left near or outside the circle. If green is left in the glow, move <b>Keep ",
    "nebula</b> to the left.</li><li><b>Press Apply.</b> You get a new image.</li></ol><h2>Good to know</h2><ul><li><b>Show ",
    "others what the correction did.</b> With the original and the corrected image open, run <b>Script &gt; MLR &gt; MLR ",
-   "BeforeAfter</b>: it makes an animated picture of them for a web page or a forum. <b>Help</b> in its window shows the ",
+   "Compare</b>: it makes an animated picture of them for a web page or a forum. <b>Help</b> in its window shows the ",
    "steps.</li><li><b>The two sections under Seldom needed</b> (All Reflections at Once, Geometry) are for the cases that ",
    "the steps do not solve. The detection has already measured what they show.</li><li><b>Not every ring or shadow is a ",
    "reflection.</b> If the same shape lies at the same place in your other filters, or in a sky survey picture of the ",

@@ -21,6 +21,8 @@
  *    MLRStarTools()                          the names of those installed
  *    r = MLRRemoveStars( channels, width, height, name, options )
  *                                            { ok, planes, seconds, reason }
+ *    MLRWithStarModel( name, ask, run )      run( model file ) with the model that
+ *                                            a process of some kinds needs
  *    MLRStarsKey( channels )                 a short text of the pixels, to
  *                                            tell whether the image changed
  *
@@ -34,6 +36,7 @@
 
 #include <pjsr/UndoFlag.jsh>
 #include "MLRImageAccess.js"
+#include "MLRPersistence.js"
 
 /*
  * Sets the parameters of a process that this version of it has.
@@ -172,6 +175,30 @@ function MLRRemoveStars( channels, width, height, name, options )
       if ( w !== null )
          w.forceClose();
    }
+}
+
+/*
+ * Returns run( model )'s result ({ ok, ... }), with the model file kept for the
+ * tools that need one ("": none). When such a tool did not run and ask is true,
+ * its user is asked for the file, and one that works is kept.
+ */
+function MLRWithStarModel( name, ask, run )
+{
+   const kept = MLRSettingsReadText( MLRPersistenceKey( "Stars/Model" ) );
+   let r = run( (kept !== null && File.exists( kept )) ? kept : "" );
+   if ( !r.ok && ask && MLRStarTool( name ).model && !CoreApplication.automationMode )
+   {
+      const d = new OpenFileDialog;
+      d.caption = "Choose the model file of " + name;
+      d.filters = [ [ "Machine learning models", "*.xmlm" ], [ "All files", "*" ] ];
+      if ( d.execute() )
+      {
+         r = run( d.filePath );
+         if ( r.ok )
+            MLRSettingsWriteText( MLRPersistenceKey( "Stars/Model" ), d.filePath );
+      }
+   }
+   return r;
 }
 
 #endif   // __MLRStarRemoval_js

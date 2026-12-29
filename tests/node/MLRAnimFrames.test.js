@@ -13,7 +13,7 @@
 // ----------------------------------------------------------------------------
 
 /*
- * Tests of MLR BeforeAfter's frames (design section 15; MLRAnimFrames.js): the
+ * Tests of MLR Compare's frames (design section 15; MLRAnimFrames.js): the
  * canvas of images that differ in size, the region, the size of the output,
  * the reduction by areas, linear or not, and how each frame is brightened.
  */
@@ -54,7 +54,7 @@ function Reduce( image, w, h, canvas, region, out, rows )
    return r.result();
 }
 
-Test( "BeforeAfter: the canvas takes the largest width and the largest height; a smaller image lies in its middle", () =>
+Test( "Compare: the canvas takes the largest width and the largest height; a smaller image lies in its middle", () =>
 {
    const canvas = F.MLRAnimCanvas( [ { width: 100, height: 40 }, { width: 60, height: 80 }, { width: 61, height: 41 } ] );
    assert.deepEqual( Plain( canvas ), { width: 100, height: 80 } );
@@ -62,7 +62,7 @@ Test( "BeforeAfter: the canvas takes the largest width and the largest height; a
    assert.deepEqual( Plain( F.MLRAnimPlace( canvas, { width: 61, height: 41 } ) ), { x: 19, y: 19 } );
 } );
 
-Test( "BeforeAfter: a region is kept inside the canvas; none, or a click, is the whole", () =>
+Test( "Compare: a region is kept inside the canvas; none, or a click, is the whole", () =>
 {
    const canvas = { width: 100, height: 80 };
    const whole = { x: 0, y: 0, width: 100, height: 80 };
@@ -71,14 +71,14 @@ Test( "BeforeAfter: a region is kept inside the canvas; none, or a click, is the
    assert.deepEqual( Plain( F.MLRAnimRegion( canvas, { x: -5.2, y: 30.4, width: 45.2, height: 100 } ) ), { x: 0, y: 30, width: 40, height: 50 } );
 } );
 
-Test( "BeforeAfter: the output is reduced to its longest side and never enlarged", () =>
+Test( "Compare: the output is reduced to its longest side and never enlarged", () =>
 {
    assert.deepEqual( Plain( F.MLRAnimOutputSize( { width: 9576, height: 6388 }, 1200 ) ), { width: 1200, height: 801 } );
    assert.deepEqual( Plain( F.MLRAnimOutputSize( { width: 300, height: 700 }, 1200 ) ), { width: 300, height: 700 } );
    assert.deepEqual( Plain( F.MLRAnimOutputSize( { width: 5000, height: 2 }, 100 ) ), { width: 100, height: 1 } );
 } );
 
-Test( "BeforeAfter: the reduction gives the means over the areas, in any portions of rows, and keeps the light", () =>
+Test( "Compare: the reduction gives the means over the areas, in any portions of rows, and keeps the light", () =>
 {
    const w = 23;
    const h = 17;
@@ -99,7 +99,7 @@ Test( "BeforeAfter: the reduction gives the means over the areas, in any portion
    [ (1 + 2/3)/(4/3), (4/3 + 2)/(4/3), (1 + 4)/(4/3) ].forEach( ( v, k ) => Near( four[k], v, 1e-6 ) );
 } );
 
-Test( "BeforeAfter: around a smaller image is black, and a region cuts the same place out of every image", () =>
+Test( "Compare: around a smaller image is black, and a region cuts the same place out of every image", () =>
 {
    const canvas = { width: 8, height: 6 };
    const small = new Float32Array( 4*2 ).fill( 1 );
@@ -117,13 +117,13 @@ Test( "BeforeAfter: around a smaller image is black, and a region cuts the same 
    assert.ok( none.every( v => v === 0 ) );
 } );
 
-Test( "BeforeAfter: samples that are no numbers count as nothing", () =>
+Test( "Compare: samples that are no numbers count as nothing", () =>
 {
    const out = Reduce( Float32Array.from( [ NaN, 1, Infinity, 1 ] ), 4, 1, { width: 4, height: 1 }, { x: 0, y: 0, width: 4, height: 1 }, { width: 2, height: 1 }, 1 );
    assert.deepEqual( Array.from( out ), [ 0.5, 0.5 ] );
 } );
 
-Test( "BeforeAfter: linear or not, by the background and by the history", () =>
+Test( "Compare: linear or not, by the background and by the history", () =>
 {
    assert.equal( F.MLRAnimIsLinear( Stats( 0.01, 0.001 ), [ "ImageIntegration", "BlurXTerminator" ] ), true );
    assert.equal( F.MLRAnimIsLinear( Stats( 0.21, 0.01 ), [] ), false );
@@ -133,7 +133,7 @@ Test( "BeforeAfter: linear or not, by the background and by the history", () =>
    assert.equal( s.channels[0].count, 3 );
 } );
 
-Test( "BeforeAfter: basic is PixInsight's screen stretch, boosted is brighter, and a stretched image stays as it is", () =>
+Test( "Compare: basic is PixInsight's screen stretch, boosted is brighter, and a stretched image stays as it is", () =>
 {
    const frame = ( linear, stretch ) => ( { stretch, linear, stats: Stats( 0.01, 0.0005 ), correction: false, light: null } );
    const show = ( s, v ) => F.MLRDisplayMapValue( v, 0, s.mapping[0] );
@@ -148,7 +148,7 @@ Test( "BeforeAfter: basic is PixInsight's screen stretch, boosted is brighter, a
    assert.equal( F.MLRAnimStretches( [ { stretch: null, linear: true, stats: Stats( 0.01, 0 ), correction: false, light: null } ], o )[0].key, "none" );
 } );
 
-Test( "BeforeAfter: images with the same background share one stretch, so what was corrected shows", () =>
+Test( "Compare: images with the same background share one stretch, so what was corrected shows", () =>
 {
    const f = ( med, sigma, nc ) => ( { stretch: null, linear: true, stats: Stats( med, sigma, nc ), correction: false, light: null } );
    const frames = [ f( 0.0100, 0.0005 ), f( 0.0099, 0.0005 ), f( 0.0300, 0.0005 ), f( 0.0100, 0.0005, 3 ), f( 0.0100, 0.0500 ) ];
@@ -162,7 +162,7 @@ Test( "BeforeAfter: images with the same background share one stretch, so what w
    assert.deepEqual( Plain( twice[0].mapping ), Plain( F.MLRAnimStretches( [ frames[0], frames[1] ], o )[0].mapping ) );
 } );
 
-Test( "BeforeAfter: reflections over nearly half of an image do not part before and after: one stretch, the same sky equally bright, nothing cut off", () =>
+Test( "Compare: reflections over nearly half of an image do not part before and after: one stretch, the same sky equally bright, nothing cut off", () =>
 {
    let seed = 7;
    const Noise = () => (seed = (seed*48271) % 2147483647)/2147483647 - 0.5;
@@ -180,7 +180,7 @@ Test( "BeforeAfter: reflections over nearly half of an image do not part before 
       }
 } );
 
-Test( "BeforeAfter: linked, the three colours keep their balance; not linked, the background turns grey", () =>
+Test( "Compare: linked, the three colours keep their balance; not linked, the background turns grey", () =>
 {
    const stats = { channels: [ { med: 0.02, sigma: 0.001 }, { med: 0.01, sigma: 0.001 }, { med: 0.01, sigma: 0.001 } ], median: 0.0133 };
    const frame = [ { stretch: null, linear: true, stats, correction: false, light: null } ];
@@ -191,7 +191,7 @@ Test( "BeforeAfter: linked, the three colours keep their balance; not linked, th
    assert.ok( one[0] > one[1] + 0.1 );
 } );
 
-Test( "BeforeAfter: a correction is shown up to its brightest light, its typical light well visible, also when the images came the other way round", () =>
+Test( "Compare: a correction is shown up to its brightest light, its typical light well visible, also when the images came the other way round", () =>
 {
    // a ghost a hundred times brighter than the reflections, on nothing
    const d = new Float32Array( 10000 );
@@ -224,7 +224,7 @@ Test( "BeforeAfter: a correction is shown up to its brightest light, its typical
    assert.equal( show( f( null, F.MLRAnimLight( [ new Float32Array( 10 ) ] ) ), "boosted", 1e-6 ), 1e-6, "nothing removed: black, not noise" );
 } );
 
-Test( "BeforeAfter: a mask of what was removed, black for a good part, is shown as a correction is; a sky with a border is not", () =>
+Test( "Compare: a mask of what was removed, black for a good part, is shown as a correction is; a sky with a border is not", () =>
 {
    const mask = new Float32Array( 1000 );
    mask.fill( 0.001, 0, 400 );
@@ -238,7 +238,7 @@ Test( "BeforeAfter: a mask of what was removed, black for a good part, is shown 
    assert.equal( F.MLRAnimStatistics( [ mask.map( ( v, q ) => (q < 200) ? 0 : 0.001 ) ] ).light, null );
 } );
 
-Test( "BeforeAfter: pixels of grey and of colour frames, and what is outside an image is black under any stretch", () =>
+Test( "Compare: pixels of grey and of colour frames, and what is outside an image is black under any stretch", () =>
 {
    const s = F.MLRAnimStretches( [ { stretch: null, linear: true, stats: Stats( 0.01, 0.0005 ), correction: false, light: null } ], { stretch: "boosted", linked: false, alike: false } )[0];
    const out = new Uint32Array( 3 );
@@ -249,7 +249,7 @@ Test( "BeforeAfter: pixels of grey and of colour frames, and what is outside an 
    assert.equal( out[0], 0xffff3300 );
 } );
 
-Test( "BeforeAfter: images are added in the order they were picked", () =>
+Test( "Compare: images are added in the order they were picked", () =>
 {
    assert.deepEqual( Plain( F.MLRAnimPicked( [], [ 2 ] ) ), [ 2 ] );
    assert.deepEqual( Plain( F.MLRAnimPicked( [ 2 ], [ 0, 2 ] ) ), [ 2, 0 ] );
@@ -257,7 +257,7 @@ Test( "BeforeAfter: images are added in the order they were picked", () =>
    assert.deepEqual( Plain( F.MLRAnimPicked( [ 2, 0, 1 ], [ 1, 2 ] ) ), [ 2, 1 ] );
 } );
 
-Test( "BeforeAfter: frames move, are doubled and removed, one or several at once", () =>
+Test( "Compare: frames move, are doubled and removed, one or several at once", () =>
 {
    const list = "abcde".split( "" ).map( c => ( { source: [ c ], seconds: null, stretch: null, caption: c } ) );
    const Text = r => r.frames.map( f => f.source[0] ).join( "" ) + " " + r.selected.join( "," );
@@ -276,15 +276,25 @@ Test( "BeforeAfter: frames move, are doubled and removed, one or several at once
    assert.equal( Text( F.MLRAnimRemove( list, [ 0, 1, 2, 3, 4 ] ) ), " " );
 } );
 
-Test( "BeforeAfter: a file's name holds nothing a file system refuses", () =>
+Test( "Compare: a file's name holds nothing a file system refuses", () =>
 {
    assert.equal( F.MLRAnimFileName( "M42: a/b?.WEBP" ), "M42_ a_b_" );
    assert.equal( F.MLRAnimFileName( "x.gif" ), "x" );
    assert.equal( F.MLRAnimFileName( " \\ .. " ), "_" );
-   assert.equal( F.MLRAnimFileName( "" ), "before_after" );
+   assert.equal( F.MLRAnimFileName( "" ), "compare" );
 } );
 
-Test( "BeforeAfter: times and sizes in words", () =>
+Test( "Compare (D421): a name's box at each of the six places, and inside the picture when it is too large", () =>
+{
+   const Box = ( place, w ) => { const b = F.MLRAnimNameBox( place, { width: 400, height: 300 }, w, 20, 8 ); return [ b.x0, b.y0, b.x1, b.y1 ].join(); };
+   assert.deepEqual( Array.from( F.MLR_ANIM_PLACES, p => p.text ), [ "Top left", "Top centre", "Top right", "Bottom left", "Bottom centre", "Bottom right" ] );
+   assert.deepEqual( Array.from( F.MLR_ANIM_PLACES, p => Box( p.key, 100 ) ),
+                     [ "8,8,108,28", "150,8,250,28", "292,8,392,28", "8,272,108,292", "150,272,250,292", "292,272,392,292" ] );
+   assert.equal( Box( "topRight", 500 ), "0,8,400,28" );
+   assert.equal( Box( "gone", 100 ), "8,272,108,292" );
+} );
+
+Test( "Compare: times and sizes in words", () =>
 {
    assert.equal( F.MLRAnimSeconds( 1.2345 ), 1.23 );
    assert.equal( F.MLRAnimSeconds( 0 ), 0.05 );

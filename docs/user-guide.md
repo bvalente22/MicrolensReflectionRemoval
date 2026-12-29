@@ -54,7 +54,7 @@ An image that you corrected in place, and have not saved since, still has the or
 1. Open **Resources > Updates > Manage Repositories**, press **Add**, paste the address and press **OK**.
 2. Open **Resources > Updates > Check for Updates**. MicrolensReflectionRemoval is listed; leave it ticked and press **Apply**.
 3. Close PixInsight when it asks to. The update is installed as it closes; PixInsight may ask for administrator rights for that.
-4. Open PixInsight again. The tool is under **Script > MLR > MicrolensReflectionRemoval**, with its icon; its two other scripts, **MLR FixStarGlow** and **MLR BeforeAfter**, are beside it in the same menu. The tool's documentation (the quick start, then this guide) opens from the dialog's **Help** button and from PixInsight's documentation browser.
+4. Open PixInsight again. The tool is under **Script > MLR > MicrolensReflectionRemoval**, with its icon; its two other scripts, **MLR FixStarGlow** and **MLR Compare**, are beside it in the same menu. The tool's documentation (the quick start, then this guide) opens from the dialog's **Help** button and from PixInsight's documentation browser.
 
 Later versions arrive the same way: **Check for Updates** offers them. An update replaces the tool's folders as a whole, so nothing of the old version stays behind.
 
@@ -799,11 +799,11 @@ The ghosts of a bright star are corrected in each filter on its own, and a littl
 
 The steps in order, every control and the messages are on a page of its own: [MLR FixStarGlow](fixstarglow.md). **Help** in that script's window opens it.
 
-## MLR BeforeAfter: show what the correction did
+## MLR Compare: show what the correction did
 
-**MLR BeforeAfter**, the third script in **Script > MLR**, makes an animated picture (WebP or GIF) of open images: the original, the corrected image, and a frame with the correction alone. In an animation the eye sees at once what went away and what stayed. The images can be linear or stretched, grey or in colour, and of different sizes; linear ones are brightened for the picture only, before and after in exactly the same way.
+**MLR Compare**, the third script in **Script > MLR**, makes an animated picture (WebP or GIF) of open images: the original, the corrected image, and a frame with the correction alone. In an animation the eye sees at once what went away and what stayed. The images can be linear or stretched, grey or in colour, and of different sizes; linear ones are brightened for the picture only, before and after in exactly the same way. With a star removal tool installed, any frame can be shown without its stars.
 
-The steps and every control are on a page of its own: [MLR BeforeAfter](beforeafter.md). **Help** in that script's window opens it.
+The steps and every control are on a page of its own: [MLR Compare](compare.md). **Help** in that script's window opens it.
 
 ## The run log
 

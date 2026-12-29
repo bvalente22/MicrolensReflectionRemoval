@@ -13,7 +13,7 @@
 // ----------------------------------------------------------------------------
 
 /*
- * MLR BeforeAfter, animated WebP (design section 15, D417): single WebP files,
+ * MLR Compare, animated WebP (design section 15, D417): single WebP files,
  * as PixInsight writes them, put together into one animated file. The pictures
  * inside are not touched, so nothing is compressed twice.
  *

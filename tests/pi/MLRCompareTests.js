@@ -3,7 +3,7 @@
 // ----------------------------------------------------------------------------
 // MicrolensReflectionRemoval - PixInsight tests (not shipped)
 // ----------------------------------------------------------------------------
-// MLRBeforeAfterTests.js - Released 2026-12-29
+// MLRCompareTests.js - Released 2026-12-29
 // ----------------------------------------------------------------------------
 //
 // This file is part of MicrolensReflectionRemoval script version 1.0.21
@@ -19,18 +19,19 @@
  * grey pair before and after a correction, the same in colour, a stretched
  * image, a smaller one and one of 16-bit integers.
  *
- *    powershell -ExecutionPolicy Bypass -File tools/run-pi.ps1 -Script tests/pi/MLRBeforeAfterTests.js
+ *    powershell -ExecutionPolicy Bypass -File tools/run-pi.ps1 -Script tests/pi/MLRCompareTests.js
  *    python tests/pi/check-animations.py <the output folder>/animations
  *
  * The second command reads the files written here with another program
  * (Pillow): the number of frames, their times, and the pixels.
  *
- * -ScriptArgs "file=<path>;<path>": also the window on images of one's own,
- * with pictures of it; nothing is written to them.
+ * -ScriptArgs "file=<path>;<path>": instead the window on images of one's own,
+ * with pictures of it; nothing is written to them. With ",starless" also without
+ * their stars, by the first star removal tool installed.
  */
 
 #define MLR_LIBRARY_MODE
-#include "../../src/MLRBeforeAfter.js"
+#include "../../src/MLRCompare.js"
 
 const BW = 900, BH = 700, BX = 430, BY = 360, BR = 150;
 
@@ -157,7 +158,40 @@ function Synthetic()
    for ( const f of searchDirectory( folder + "/*" ) )
       File.remove( f );
 
-   const dlg = new MLRBeforeAfterDialog( { auto: false } );
+   // made-up star removal tools in place of those installed: they take the star
+   // out that Plane() draws
+   const real = MLR_STAR_TOOLS.splice( 0, MLR_STAR_TOOLS.length );
+   const runs = [];
+   let answer = true;
+   const Tool = name => ( { name, model: false, here: () => true, make: o => ( { executeOn: view =>
+   {
+      runs.push( name + ":" + view.image.width + "x" + view.image.numberOfChannels + (o.linear ? "l" : "s") );
+      if ( answer !== true )
+         return false;
+      const image = view.image;
+      const planes = MLRReadChannels( image );
+      for ( const a of planes )
+         for ( let y = 0, q = 0; y < image.height; ++y )
+            for ( let x = 0; x < image.width; ++x, ++q )
+               a[q] = Math.min( a[q], Math.max( 0.0015, a[q] - 0.8/(1 + Math.pow( Math.hypot( x - BX, y - BY )/6, 3 )) ) );
+      MLRWriteStrips( view, UndoFlag_NoSwapFile, ( y0, rows ) => planes.map( a => a.subarray( y0*image.width, (y0 + rows)*image.width ) ) );
+      return true;
+   } } ) } );
+   Check( "no star removal tool: Starless is greyed and says what it needs", () =>
+   {
+      const d = new MLRCompareDialog( { auto: false } );
+      d.start();
+      d.addImages( [ "ba_before", "ba_after" ] );
+      Assert( !d.starlessCheck.enabled && d.starToolCombo.numberOfItems === 0 && d.starlessCheck.toolTip === MLR_ANIM_STARLESS_NONE_TIP, "without a tool" );
+      d.refresh();
+      Assert( d.pictures.length === 2, "the pictures" );
+      d.m_Closing();
+      Settings.remove( MLRPersistenceKey( "Compare/State" ) );
+      return "installed here: " + (real.filter( t => t.here() ).map( t => t.name ).join( ", " ) || "none");
+   } );
+   MLR_STAR_TOOLS.push( Tool( "TestStars" ), Tool( "OtherStars" ) );
+
+   const dlg = new MLRCompareDialog( { auto: false } );
    let opened = "";
    dlg.openFolder = f => { opened = f; };
    dlg.setFolder( folder );
@@ -223,7 +257,93 @@ function Synthetic()
       Assert( boosted > own + 60 && none < 2 && Math.abs( own - 64 ) < 8 && other < 2, note );
       return note;
    } );
-   Check( "names: in the lower left corner, only when ticked, and as typed", () =>
+   Check( "Starless: the star goes, the rest stays as bright; the tool runs once for each image, on the whole of it", () =>
+   {
+      const Star = k => Mean( dlg.pictures[k], BX, BY, 0 );
+      const Sky = k => Mean( dlg.pictures[k], 130, 130, 0 );
+      const Ring = k => Mean( dlg.pictures[k], BX + 300, BY - 60, 0 );
+      const before = [ Star( 0 ), Sky( 0 ), Ring( 0 ) ];
+      PickFrames( [ 0 ] );
+      Assert( dlg.starlessCheck.enabled && !dlg.starlessCheck.checked, "the box" );
+      const Tick = on =>
+      {
+         dlg.starlessCheck.checked = on;
+         dlg.starlessCheck.onCheck( on );
+         dlg.refresh();
+      };
+      Tick( true );
+      const now = [ Star( 0 ), Sky( 0 ), Ring( 0 ) ];
+      const note = before.concat( now ).map( v => v.toFixed( 1 ) ).join( ", " );
+      Assert( before[0] > 200 && now[0] < 90 && Math.abs( now[1] - before[1] ) < 1 && Math.abs( now[2] - before[2] ) < 1 && Star( 1 ) > 200, note );
+      Assert( runs.join() === "TestStars:900x1l", "the runs: " + runs.join() );
+      Assert( dlg.frameTree.child( 0 ).text( 3 ) === "yes" && dlg.frameTree.child( 1 ).text( 3 ) === "" && dlg.starlessCheck.checked, "the list" );
+      Shot( dlg, "compare-starless" );
+      // a part, the whole again, off and on, a copy of the frame: no further run
+      dlg.setRegion( 300, 200, 700, 500 );
+      dlg.refresh();
+      Assert( Mean( dlg.pictures[0], BX - 300, BY - 200, 0 ) < 90 && Mean( dlg.pictures[1], BX - 300, BY - 200, 0 ) > 200, "a part" );
+      dlg.setWhole();
+      dlg.refresh();
+      Tick( false );
+      Assert( Star( 0 ) === before[0], "the star is not back" );
+      Tick( true );
+      dlg.duplicateFrames();
+      dlg.refresh();
+      Assert( dlg.session.frames[1].starless && dlg.pictures[0] === dlg.pictures[1] && runs.length === 1, "the copy, or " + runs.length + " runs" );
+      dlg.removeFrames();
+      dlg.refresh();
+      // a correction has no stars of its own: alone it cannot be ticked, with others it stays as it is
+      const correction = dlg.pictures[2];
+      PickFrames( [ 2 ] );
+      Assert( !dlg.starlessCheck.enabled && !dlg.starlessCheck.checked, "the box for a correction" );
+      PickFrames( [ 0, 1, 2 ] );
+      Tick( true );
+      Assert( runs.length === 2 && Star( 1 ) < 90 && dlg.pictures[2] === correction && !dlg.session.frames[2].starless, runs.join() + " " + Star( 1 ) );
+      // another tool; one that fails
+      dlg.starToolCombo.onItemSelected( 1 );
+      dlg.refresh();
+      Assert( runs.slice( 2 ).join() === "OtherStars:900x1l,OtherStars:900x1l", runs.join() );
+      answer = false;
+      dlg.setStarTool( "TestStars" );
+      dlg.setRegion( 0, 0, 800, 600 );
+      dlg.refresh();
+      const said = dlg.statusLabel.text;
+      Assert( runs.length === 6 && dlg.session.frames.every( f => !f.starless ) && !dlg.starlessCheck.checked &&
+              said.indexOf( "The stars of ba_before and ba_after could not be removed: TestStars did not finish." ) === 0, runs.length + ": " + said );
+      answer = true;
+      dlg.setWhole();
+      Tick( false );
+      Assert( dlg.session.frames.every( f => !f.starless ) && dlg.statusLabel.text.indexOf( "3 frames" ) === 0 && Star( 0 ) === before[0], dlg.statusLabel.text );
+      return note + "; " + said;
+   } );
+   Check( "names: at each of the six places, inside the picture", () =>
+   {
+      const Bright = ( b, x0, y0 ) =>
+      {
+         const p = new Uint32Array( b.pixelData() );
+         let n = 0;
+         for ( let y = y0; y < y0 + 40; ++y )
+            for ( let x = x0; x < x0 + 140; ++x )
+               if ( (p[y*BW + x] & 255) > 220 )
+                  ++n;
+         return n;
+      };
+      const at = [ [ 0, 0 ], [ (BW - 140)/2, 0 ], [ BW - 140, 0 ], [ 0, BH - 40 ], [ (BW - 140)/2, BH - 40 ], [ BW - 140, BH - 40 ] ];
+      const seen = [];
+      Assert( dlg.placeCombo.currentItem === 3 && dlg.placeCombo.enabled, "the first place: " + dlg.placeCombo.currentItem );
+      for ( const k of [ 0, 1, 2, 4, 5, 3 ] )
+      {
+         dlg.placeCombo.currentItem = k;
+         dlg.placeCombo.onItemSelected( k );
+         dlg.refresh();
+         const n = at.map( q => Bright( dlg.pictures[0], q[0], q[1] ) );
+         Assert( n.every( ( v, i ) => (i === k) ? v > 100 : v < 5 ), MLR_ANIM_PLACES[k].text + ": " + n.join() );
+         seen.push( MLR_ANIM_PLACES[k].text + " " + n[k] );
+         dlg.pictures[0].save( s_OutDir + "/place-" + MLR_ANIM_PLACES[k].key + ".png" );
+      }
+      return seen.join( ", " );
+   } );
+   Check( "names: only when ticked, and as typed", () =>
    {
       const Bright = b =>
       {
@@ -251,6 +371,7 @@ function Synthetic()
       dlg.setLook( "names", false );
       dlg.refresh();
       const off = Bright( dlg.pictures[0] );
+      Assert( !dlg.placeCombo.enabled, "the place without names" );
       dlg.setLook( "names", true );
       dlg.refresh();
       const note = named + ", " + typed + ", " + off;
@@ -318,12 +439,12 @@ function Synthetic()
    {
       PickFrames( [ 0 ] );
       CoreApplication.processEvents();
-      const files = [ Shot( dlg, "beforeafter-window" ) ];
+      const files = [ Shot( dlg, "compare-window" ) ];
       const room = dlg.availableScreenRect;
       const least = [ dlg.width, dlg.height ];
       dlg.resize( 100, 100 );
       CoreApplication.processEvents();
-      files.push( Shot( dlg, "beforeafter-smallest" ) );
+      files.push( Shot( dlg, "compare-smallest" ) );
       const small = [ dlg.width, dlg.height ];
       dlg.resize( least[0], least[1] );
       CoreApplication.processEvents();
@@ -382,7 +503,7 @@ function Synthetic()
       const w = dlg.create();
       dlg.pictures.forEach( ( p, k ) => p.save( folder + "/mixed-" + (k + 1) + ".png" ) );
       CoreApplication.processEvents();
-      Shot( dlg, "beforeafter-mixed" );
+      Shot( dlg, "compare-mixed" );
       return "GIF " + MLRAnimBytesText( g.bytes ) + ", WebP " + MLRAnimBytesText( w.bytes ) + "; " + dlg.statusLabel.text;
    } );
    Check( "a part of the images: a rectangle dragged over the preview, again in it, Whole image", () =>
@@ -451,7 +572,7 @@ function Synthetic()
       dlg.help.web.evaluateScript( "JSON.stringify( [ document.querySelectorAll( 'h2' ).length, document.querySelectorAll( 'h3' ).length, document.body.innerText.length ] )" );
       while ( T.value < 20 && text === null )
          CoreApplication.processEvents();
-      Shot( dlg.help, "beforeafter-help" );
+      Shot( dlg.help, "compare-help" );
       dlg.help.cancel();
       const n = JSON.parse( text );
       Assert( n[0] >= 2 && n[1] >= 4 && n[2] > 1500, "the page: " + text );
@@ -464,11 +585,14 @@ function Synthetic()
       dlg.formatCombo.currentItem = 1;
       dlg.longestEdit.onValueUpdated( 777 );
       dlg.secondsEdit.onValueUpdated( 0.7 );
+      dlg.setLook( "place", "topRight" );
+      dlg.setStarTool( "OtherStars" );
       dlg.m_Closing();
       dlg.hide();
-      const d = new MLRBeforeAfterDialog( { auto: false } );
-      const got = [ d.stretchCombo.currentItem, d.linkedCheck.checked, d.formatCombo.currentItem, d.longestEdit.value, d.secondsEdit.value, d.openCheck.checked, d.folder === folder ];
-      Assert( got.join() === "2,true,1,777,0.7,false,true", got.join() );
+      const d = new MLRCompareDialog( { auto: false } );
+      const got = [ d.stretchCombo.currentItem, d.linkedCheck.checked, d.formatCombo.currentItem, d.longestEdit.value, d.secondsEdit.value, d.openCheck.checked, d.folder === folder,
+                     d.placeCombo.currentItem, d.session.starTool, d.starToolCombo.currentItem ];
+      Assert( got.join() === "2,true,1,777,0.7,false,true,2,OtherStars,1", got.join() );
       d.start();
       d.addImages( [ "ba_before", "ba_after" ] );
       const run = d.m_Run;
@@ -482,7 +606,7 @@ function Synthetic()
    } );
    Check( "shown, the window looks at the images by itself; a change shows after its pause", () =>
    {
-      const d = new MLRBeforeAfterDialog();
+      const d = new MLRCompareDialog();
       d.show();
       const T = new ElapsedTime;
       while ( T.value < 10 && !d.started )
@@ -497,9 +621,10 @@ function Synthetic()
    } );
    Check( "nothing stays behind in the temporary folder", () =>
    {
-      const left = searchDirectory( File.systemTempDirectory + "/mlr_before_after_*.webp" );
+      const left = searchDirectory( File.systemTempDirectory + "/mlr_compare_*.webp" );
       Assert( left.length === 0, left.join( ", " ) );
    } );
+   MLR_STAR_TOOLS.splice( 0, MLR_STAR_TOOLS.length, ...real );
    for ( const w of ImageWindow.windows )
       w.forceClose();
 }
@@ -507,7 +632,7 @@ function Synthetic()
 /*
  * The window on images of one's own.
  */
-function Own( paths )
+function Own( paths, starless )
 {
    Check( "own images", () =>
    {
@@ -516,7 +641,7 @@ function Own( paths )
          ImageWindow.open( p )[0].show();
       const opened = T.value;
       T.reset();
-      const dlg = new MLRBeforeAfterDialog( { auto: false } );
+      const dlg = new MLRCompareDialog( { auto: false } );
       dlg.openFolder = () => {};
       dlg.setFolder( s_OutDir + "/animations" );
       dlg.start();
@@ -531,10 +656,21 @@ function Own( paths )
       dlg.session.frames.forEach( ( f, k ) => { f.caption = [ "Before", "After", "Correction" ][k] || f.caption; } );
       dlg.refresh();
       const read = T.value;
+      let without = "";
+      if ( starless )
+      {
+         dlg.pictures.forEach( ( p, k ) => p.save( s_OutDir + "/compare-own-stars-" + (k + 1) + ".png" ) );
+         dlg.selected = dlg.session.frames.map( ( f, k ) => k );
+         T.reset();
+         dlg.setStarless( true );
+         dlg.refresh();
+         Assert( dlg.session.frames.every( f => f.starless === (f.source.length === 1) ), dlg.statusLabel.text );
+         without = ", without stars by " + dlg.session.starTool + " " + T.value.toFixed( 1 ) + " s";
+      }
       dlg.show();
       CoreApplication.processEvents();
-      Shot( dlg, "beforeafter-own" );
-      dlg.pictures.forEach( ( p, k ) => p.save( s_OutDir + "/beforeafter-own-" + (k + 1) + ".png" ) );
+      Shot( dlg, "compare-own" );
+      dlg.pictures.forEach( ( p, k ) => p.save( s_OutDir + "/compare-own-" + (k + 1) + ".png" ) );
       const times = [];
       for ( const f of [ 0, 1 ] )
       {
@@ -547,17 +683,17 @@ function Own( paths )
       dlg.hide();
       for ( const w of ImageWindow.windows )
          w.forceClose();
-      return "opened " + opened.toFixed( 1 ) + " s, listed " + listed.toFixed( 1 ) + " s, first pictures " + read.toFixed( 1 ) + " s; " + times.join( " | " );
+      return "opened " + opened.toFixed( 1 ) + " s, listed " + listed.toFixed( 1 ) + " s, first pictures " + read.toFixed( 1 ) + " s" + without + "; " + times.join( " | " );
    } );
 }
 
 (function()
 {
    s_OutDir = File.extractDrive( Runtime.jsArguments[0] ) + File.extractDirectory( Runtime.jsArguments[0] );
-   MLR_PROFILE_SETTINGS_PREFIX = "MicrolensReflectionRemoval_Test/BeforeAfter/";
+   MLR_PROFILE_SETTINGS_PREFIX = "MicrolensReflectionRemoval_Test/Compare/";
    try
    {
-      Settings.remove( MLRPersistenceKey( "BeforeAfter/State" ) );
+      Settings.remove( MLRPersistenceKey( "Compare/State" ) );
    }
    catch ( x )
    {
@@ -568,7 +704,7 @@ function Own( paths )
       if ( own === undefined )
          Synthetic();
       else
-         Own( own.substring( 5 ).split( ";" ) );
+         Own( own.substring( 5 ).split( ";" ), Runtime.jsArguments.indexOf( "starless" ) >= 0 );
    }
    catch ( x )
    {
@@ -578,5 +714,5 @@ function Own( paths )
 })();
 
 // ----------------------------------------------------------------------------
-// EOF MLRBeforeAfterTests.js - Released 2026-12-29
+// EOF MLRCompareTests.js - Released 2026-12-29
 // ----------------------------------------------------------------------------

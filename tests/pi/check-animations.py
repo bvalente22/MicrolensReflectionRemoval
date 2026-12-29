@@ -13,7 +13,7 @@
 # ----------------------------------------------------------------------------
 
 """
-Reads the animations that tests/pi/MLRBeforeAfterTests.js wrote with another
+Reads the animations that tests/pi/MLRCompareTests.js wrote with another
 program than the one that wrote them (Pillow), and compares every frame with the
 picture the window showed (name-1.png, name-2.png, ...).
 

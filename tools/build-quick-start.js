@@ -16,14 +16,14 @@
  * The pages that the Help buttons show where PixInsight's documentation does not
  * have them, from the Markdown that stays the one source of their text: the
  * tool's (D385) from docs/quick-start.md, MLR FixStarGlow's (D408) from
- * docs/fixstarglow.md and MLR BeforeAfter's (D415) from docs/beforeafter.md, both
+ * docs/fixstarglow.md and MLR Compare's (D415) from docs/compare.md, both
  * up to the chapter on the script's controls. Run it from the project
  * root after every change of one of them:
  *
  *    node tools/build-quick-start.js [--check]
  *
  * It writes the lines between the two marks of src/ui/MLRQuickStartPage.js,
- * MLRGlowHelpPage.js and MLRBeforeAfterHelpPage.js, and nothing else of those
+ * MLRGlowHelpPage.js and MLRCompareHelpPage.js, and nothing else of those
  * files; --check only
  * compares them (as tests/node/quick-start.test.js does) and exits 1 when they
  * differ.
@@ -48,7 +48,7 @@ const PAGES = [
    { source: SOURCE, target: TARGET, title: "Quick start", until: null },
    { source: path.join( ROOT, "docs", "fixstarglow.md" ), target: path.join( ROOT, "src", "ui", "MLRGlowHelpPage.js" ), title: "MLR FixStarGlow",
      until: "## The window, control by control" },
-   { source: path.join( ROOT, "docs", "beforeafter.md" ), target: path.join( ROOT, "src", "ui", "MLRBeforeAfterHelpPage.js" ), title: "MLR BeforeAfter",
+   { source: path.join( ROOT, "docs", "compare.md" ), target: path.join( ROOT, "src", "ui", "MLRCompareHelpPage.js" ), title: "MLR Compare",
      until: "## The window, control by control" }
 ];
 const BEGIN = "   // the page: made by tools/build-quick-start.js from docs/";   // and the source's name

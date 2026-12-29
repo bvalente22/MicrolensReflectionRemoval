@@ -13,9 +13,9 @@
 // ----------------------------------------------------------------------------
 
 /*
- * Tests of MLR BeforeAfter's WebP files (design section 15; MLRAnimWebP.js):
+ * Tests of MLR Compare's WebP files (design section 15; MLRAnimWebP.js):
  * the reading of still files, and the animated file by its bytes, as RFC 9649
- * describes them. That it plays is checked in tests/pi/MLRBeforeAfterTests.js
+ * describes them. That it plays is checked in tests/pi/MLRCompareTests.js
  * on files PixInsight wrote.
  */
 
@@ -42,7 +42,7 @@ const File = chunks => Uint8Array.from( [ ...Text( "RIFF" ), ...U32( 4 + chunks.
 const Lossy = ( w, h, rest ) => Chunk( "VP8 ", [ 0x10, 0x02, 0x00, 0x9d, 0x01, 0x2a, w & 255, w >> 8, h & 255, h >> 8, ...rest ] );
 const Lossless = ( w, h, alpha, rest ) => Chunk( "VP8L", [ 0x2f, ...U32( ((w - 1) | ((h - 1) << 14) | (alpha ? 1 << 28 : 0)) >>> 0 ), ...rest ] );
 
-Test( "BeforeAfter WebP: a still file's size and picture, lossy and lossless, with other chunks around", () =>
+Test( "Compare WebP: a still file's size and picture, lossy and lossless, with other chunks around", () =>
 {
    const a = W.MLRWebPRead( File( Lossy( 1200, 801, [ 1, 2, 3 ] ) ) );
    assert.deepEqual( [ a.width, a.height, a.alpha ], [ 1200, 801, false ] );
@@ -56,14 +56,14 @@ Test( "BeforeAfter WebP: a still file's size and picture, lossy and lossless, wi
    assert.equal( c.data.length, 8 + 2 + 8 + 10 );
 } );
 
-Test( "BeforeAfter WebP: anything that is no still WebP file is refused", () =>
+Test( "Compare WebP: anything that is no still WebP file is refused", () =>
 {
    assert.throws( () => W.MLRWebPRead( Uint8Array.from( Text( "GIF89a and some more bytes" ) ) ), /not a WebP/ );
    assert.throws( () => W.MLRWebPRead( File( Chunk( "EXIF", [ 1, 2, 3, 4 ] ) ) ), /no picture/ );
    assert.throws( () => W.MLRWebPRead( File( Lossy( 5, 5, [ 1, 2, 3, 4, 5, 6 ] ) ).slice( 0, 28 ) ), /cut short/ );
 } );
 
-Test( "BeforeAfter WebP: the animated file, byte by byte", () =>
+Test( "Compare WebP: the animated file, byte by byte", () =>
 {
    const one = File( Lossy( 300, 200, [ 1, 2, 3 ] ) );
    const two = File( Lossless( 300, 200, false, [ 4, 5, 6 ] ) );
@@ -76,7 +76,7 @@ Test( "BeforeAfter WebP: the animated file, byte by byte", () =>
    assert.deepEqual( b, Array.from( File( chunks ) ) );
 } );
 
-Test( "BeforeAfter WebP: frames of different sizes, or none, are refused", () =>
+Test( "Compare WebP: frames of different sizes, or none, are refused", () =>
 {
    assert.throws( () => W.MLRWebPAnimation( [], 0 ), /no frames/ );
    assert.throws( () => W.MLRWebPAnimation( [ { bytes: File( Lossy( 10, 10, [] ) ), seconds: 1 }, { bytes: File( Lossy( 10, 11, [] ) ), seconds: 1 } ], 0 ), /differ in size/ );

@@ -27,7 +27,7 @@ const SV = require( "../../tools/set-version.js" );
 
 const ENTRY = "src/MicrolensReflectionRemoval.js";
 const SECOND = "src/MLRFixStarGlow.js";
-const THIRD = "src/MLRBeforeAfter.js";
+const THIRD = "src/MLRCompare.js";
 
 function Git( dir, args )
 {

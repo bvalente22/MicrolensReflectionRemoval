@@ -1,7 +1,7 @@
 // ----------------------------------------------------------------------------
 // MicrolensReflectionRemoval - PixInsight JavaScript Runtime (PJSR) script
 // ----------------------------------------------------------------------------
-// MLRBeforeAfter.js - Released 2026-12-29
+// MLRCompare.js - Released 2026-12-29
 // ----------------------------------------------------------------------------
 //
 // This file is part of MicrolensReflectionRemoval script version 1.0.22
@@ -14,17 +14,18 @@
 
 #engine v8
 
-#feature-id    MLRBeforeAfter : MLR > MLR BeforeAfter
+#feature-id    MLRCompare : MLR > MLR Compare
 
 #feature-icon  @script_icons_dir/MicrolensReflectionRemoval.svg
 
 #feature-info  Makes an animated picture (WebP or GIF) of open images, to show \
    how well a correction worked: before, after, and the correction alone. The \
    images can be linear or stretched, grey or in colour, and of different \
-   sizes. Each frame has its own time, and can show the name of its file.<br/>
+   sizes. Each frame has its own time, can show the name of its file, and can \
+   be shown without its stars.<br/>
 
 #define VERSION "1.0.22"
-#define TITLE   "MLR BeforeAfter"
+#define TITLE   "MLR Compare"
 #define MLR_BUILD ""
 
 CoreApplication.ensureMinimumVersion( 1, 9, 6 );
@@ -38,7 +39,7 @@ CoreApplication.ensureMinimumVersion( 1, 9, 6 );
 
 #ifndef MLR_CORE_ONLY
 
-#include "ui/MLRBeforeAfterDialog.js"
+#include "ui/MLRCompareDialog.js"
 
 function main()
 {
@@ -53,7 +54,7 @@ function main()
                        TITLE, StdIcon_Information, StdButton_Ok )).execute();
       return;
    }
-   (new MLRBeforeAfterDialog()).execute();
+   (new MLRCompareDialog()).execute();
 }
 
 #endif   // MLR_CORE_ONLY
@@ -63,5 +64,5 @@ main();
 #endif
 
 // ----------------------------------------------------------------------------
-// EOF MLRBeforeAfter.js - Released 2026-12-29
+// EOF MLRCompare.js - Released 2026-12-29
 // ----------------------------------------------------------------------------

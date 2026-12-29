@@ -13,9 +13,10 @@
 // ----------------------------------------------------------------------------
 
 /*
- * MLR BeforeAfter, the frames (design section 15, D415, D416): the common
+ * MLR Compare, the frames (design section 15, D415, D416): the common
  * size of images that differ in size, the part of it that is shown, the
- * reduction to the size of the output, and how each frame is brightened.
+ * reduction to the size of the output, how each frame is brightened, and where
+ * its name stands.
  *
  * A canvas holds every frame at its own scale, each in its middle; what no
  * frame covers is black. A region is a part of the canvas in its pixels.
@@ -50,6 +51,14 @@ var MLR_ANIM_STRETCHES = [ { key: "none", text: "None", preset: -1, light: 0 }, 
  */
 var MLR_ANIM_STRETCHERS = [ "HistogramTransformation", "GeneralizedHyperbolicStretch", "ArcsinhStretch", "MaskedStretch", "AutoHistogram",
                             "MultiscaleAdaptiveStretch" ];
+
+/*
+ * Where the names stand in the picture (D421); x, y: 0 at the left or the top,
+ * 1 at the right or the bottom.
+ */
+var MLR_ANIM_PLACES = [ { key: "topLeft", text: "Top left", x: 0, y: 0 }, { key: "topCentre", text: "Top centre", x: 0.5, y: 0 },
+                        { key: "topRight", text: "Top right", x: 1, y: 0 }, { key: "bottomLeft", text: "Bottom left", x: 0, y: 1 },
+                        { key: "bottomCentre", text: "Bottom centre", x: 0.5, y: 1 }, { key: "bottomRight", text: "Bottom right", x: 1, y: 1 } ];
 
 // ----------------------------------------------------------------------------
 // Sizes
@@ -364,6 +373,19 @@ function MLRAnimPixels( planes, stretch, width, height, out )
 }
 
 /*
+ * The box of a name of width x height pixels in a picture, pad pixels from its
+ * edges, at a place (its key): { x0, y0, x1, y1 }, never outside the picture.
+ */
+function MLRAnimNameBox( place, picture, width, height, pad )
+{
+   const p = MLR_ANIM_PLACES.find( q => q.key === place ) || MLR_ANIM_PLACES[3];
+   const At = ( share, room, size ) => Math.max( 0, Math.round( pad + share*(room - 2*pad - size) ) );
+   const x0 = At( p.x, picture.width, width );
+   const y0 = At( p.y, picture.height, height );
+   return { x0, y0, x1: Math.min( picture.width, x0 + width ), y1: Math.min( picture.height, y0 + height ) };
+}
+
+/*
  * A time per frame within what the formats and a viewer take, in seconds, to
  * the hundredth; NaN gives the shortest.
  */
@@ -440,7 +462,7 @@ function MLRAnimRemove( frames, selected )
 function MLRAnimFileName( text )
 {
    const name = String( text ).replace( /\.(webp|gif)$/i, "" ).replace( /[\x00-\x1f<>:"|?*\x5c\x2f]/g, "_" ).replace( /[. ]+$/, "" ).trim();
-   return (name.length > 0) ? name : "before_after";
+   return (name.length > 0) ? name : "compare";
 }
 
 /*

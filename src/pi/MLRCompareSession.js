@@ -1,7 +1,7 @@
 // ----------------------------------------------------------------------------
 // MicrolensReflectionRemoval - PixInsight JavaScript Runtime (PJSR) script
 // ----------------------------------------------------------------------------
-// MLRBeforeAfterSession.js - Released 2026-12-29
+// MLRCompareSession.js - Released 2026-12-29
 // ----------------------------------------------------------------------------
 //
 // This file is part of MicrolensReflectionRemoval script version 1.0.22
@@ -13,7 +13,7 @@
 // ----------------------------------------------------------------------------
 
 /*
- * MLR BeforeAfter in PixInsight (design section 15): the open images, the
+ * MLR Compare in PixInsight (design section 15): the open images, the
  * frames made from them, and the animated file.
  *
  *    session = new MLRAnimSession()
@@ -26,14 +26,19 @@
  *    r = session.write( { folder, name, format, quality } )
  *
  * A frame's source is one image ([ id ]) or a correction ([ before, after ]).
- * The images are only read.
+ * The images are only read. A frame can be shown without its stars (D422): the
+ * star removal process named by session.starTool runs once on a copy of each
+ * image that needs it, and what it gives is kept as long as the session. A
+ * correction is always made of the images as they are: their stars cancel, and
+ * the process, run on each, would add its own errors around bright stars.
  */
 
-#ifndef __MLRBeforeAfterSession_js
-#define __MLRBeforeAfterSession_js
+#ifndef __MLRCompareSession_js
+#define __MLRCompareSession_js
 
 #include <pjsr/TextAlign.jsh>
 #include "MLRImageAccess.js"
+#include "MLRStarRemoval.js"
 #include "../core/MLRAnimFrames.js"
 #include "../core/MLRAnimGif.js"
 #include "../core/MLRAnimWebP.js"
@@ -50,11 +55,11 @@ var MLR_ANIM_FORMATS = [ { key: "webp", text: "Animated WebP", extension: ".webp
 
 /*
  * A frame of a source, with its caption; seconds and stretch null: as set for
- * all frames.
+ * all frames; starless: shown without its stars (one image only).
  */
 function MLRAnimFrame( source, caption )
 {
-   return { source: source.slice(), seconds: null, stretch: null, caption };
+   return { source: source.slice(), seconds: null, stretch: null, starless: false, caption };
 }
 
 /*
@@ -95,6 +100,20 @@ function MLRAnimSamples( image, channels )
 }
 
 /*
+ * The columns x0 ... x1 - 1 of the rows y0 ... y1 - 1 of a whole channel.
+ */
+function MLRAnimPart( samples, width, x0, y0, x1, y1 )
+{
+   if ( x0 === 0 && x1 === width )
+      return samples.subarray( y0*width, y1*width );
+   const n = x1 - x0;
+   const out = new Float32Array( n*(y1 - y0) );
+   for ( let y = y0, q = 0; y < y1; ++y, q += n )
+      out.set( samples.subarray( y*width + x0, y*width + x1 ), q );
+   return out;
+}
+
+/*
  * The size of the letters (pixels) in which all captions fit a picture.
  */
 function MLRAnimCaptionSize( captions, width, height )
@@ -111,10 +130,10 @@ function MLRAnimCaptionSize( captions, width, height )
 }
 
 /*
- * A caption in the lower left corner, white on a dark box; one that is too
- * long loses its middle.
+ * A caption at a place of the picture (a key of MLR_ANIM_PLACES), white on a
+ * dark box; one that is too long loses its middle.
  */
-function MLRAnimDrawCaption( bitmap, text, px )
+function MLRAnimDrawCaption( bitmap, text, px, place )
 {
    const font = new Font( "Helvetica" );
    font.pixelSize = px;
@@ -123,17 +142,15 @@ function MLRAnimDrawCaption( bitmap, text, px )
    for ( let k = text.length - 1; k > 1 && font.width( shown ) > room; --k )
       shown = text.substring( 0, Math.ceil( k/2 ) ) + "\u2026" + text.substring( text.length - Math.floor( k/2 ) );
    const pad = Math.round( 0.4*px );
-   const h = font.ascent + font.descent + pad;
-   const y1 = bitmap.height - pad;
-   const x1 = Math.min( bitmap.width, pad + font.width( shown ) + 2*pad );
+   const b = MLRAnimNameBox( place, bitmap, font.width( shown ) + 2*pad, font.ascent + font.descent + pad, pad );
    const g = new Graphics( bitmap );
    try
    {
-      g.fillRect( pad, y1 - h, x1, y1, new Brush( MLR_ANIM_CAPTION_BOX ) );
+      g.fillRect( b.x0, b.y0, b.x1, b.y1, new Brush( MLR_ANIM_CAPTION_BOX ) );
       g.textAntialiasing = true;
       g.font = font;
       g.pen = new Pen( 0xffffffff );
-      g.drawTextRect( 2*pad, y1 - h, x1, y1, shown, TextAlign_Left|TextAlign_VertCenter );
+      g.drawTextRect( b.x0 + pad, b.y0, b.x1, b.y1, shown, TextAlign_Left|TextAlign_VertCenter );
    }
    finally
    {
@@ -182,10 +199,14 @@ var MLRAnimSession = class
       this.images = [];
       this.frames = [];
       this.region = null;        // of the canvas; null: the whole
-      this.look = { stretch: "basic", linked: false, alike: true, names: true };
+      this.look = { stretch: "basic", linked: false, alike: true, names: true, place: "bottomLeft" };
       this.longest = 1200;
       this.seconds = 1;          // of the frames without a time of their own
-      this.m_Planes = {};        // per image at the present region and size
+      this.starTool = "";        // the star removal process (a name of MLRStarTools())
+      this.starNote = "";        // why the last frame asked for has its stars still
+      this.onStars = null;       // told before the process runs: ( image )
+      this.m_Stars = {};         // whole images without their stars, per part
+      this.m_Planes = {};        // per part at the present region and size
       this.m_PlanesOf = "";
       this.m_Bitmaps = {};
    }
@@ -273,6 +294,27 @@ var MLRAnimSession = class
       return ids.map( id => this.image( id ) );
    }
 
+   /*
+    * What has to be read for the frames, each once: { key, image, starless }.
+    */
+   m_Parts()
+   {
+      const parts = [];
+      for ( const f of this.frames )
+         for ( const id of f.source )
+         {
+            const key = this.m_PartKey( id, f.starless );
+            if ( !parts.some( p => p.key === key ) )
+               parts.push( { key, image: this.image( id ), starless: f.starless } );
+         }
+      return parts;
+   }
+
+   m_PartKey( id, starless )
+   {
+      return starless ? id + " " + this.starTool : id;
+   }
+
    canvas()
    {
       return MLRAnimCanvas( this.m_Used() );
@@ -292,6 +334,55 @@ var MLRAnimSession = class
    }
 
    // -------------------------------------------------------------------------
+   // Stars
+   // -------------------------------------------------------------------------
+
+   /*
+    * Another star removal process; what the one before gave is let go.
+    */
+   setStarTool( name )
+   {
+      if ( name === this.starTool )
+         return;
+      this.starTool = name;
+      this.m_Stars = {};
+   }
+
+   /*
+    * Has the stars taken out of the images whose frames ask for it. Where that
+    * fails, the frames keep their stars and starNote says why.
+    */
+   m_TakeStars()
+   {
+      const failed = [];
+      for ( const p of this.m_Parts() )
+      {
+         const q = p.image;
+         // (a frame may have got its stars back, when an image before failed)
+         if ( !p.starless || this.m_Planes[p.key] !== undefined || this.m_Stars[p.key] !== undefined ||
+              !this.frames.some( f => f.starless && f.source.indexOf( q.id ) >= 0 ) )
+            continue;
+         MLRHeartbeat( "stars" );
+         if ( this.onStars !== null )
+            this.onStars( q );
+         const channels = MLRReadChannels( q.view.image ).slice( 0, q.channels );
+         const r = MLRWithStarModel( this.starTool, true, model => MLRRemoveStars( channels, q.width, q.height, this.starTool, { linear: q.linear, model } ) );
+         // (the window may have been closed meanwhile)
+         MLRHeartbeat( "stars" );
+         if ( r.ok )
+         {
+            this.m_Stars[p.key] = r.planes;
+            continue;
+         }
+         failed.push( q.id );
+         this.starNote = "The stars of " + failed.join( " and " ) + " could not be removed: " + r.reason + ". The Process Console says more.";
+         for ( const f of this.frames )
+            if ( f.source.indexOf( q.id ) >= 0 )
+               f.starless = false;
+      }
+   }
+
+   // -------------------------------------------------------------------------
    // Pictures
    // -------------------------------------------------------------------------
 
@@ -308,12 +399,13 @@ var MLRAnimSession = class
     */
    ready()
    {
-      return this.frames.length === 0 || (this.m_PlanesOf === this.m_Place() && this.m_Used().every( q => this.m_Planes[q.id] !== undefined ));
+      return this.frames.length === 0 || (this.m_PlanesOf === this.m_Place() && this.m_Parts().every( p => this.m_Planes[p.key] !== undefined ));
    }
 
    /*
-    * Reads the images of the frames, reduced to the output. What was read for
-    * the same region and size stays.
+    * Reads the images of the frames, reduced to the output, and has the stars
+    * taken out where a frame asks for it. What was read for the same region and
+    * size stays.
     */
    prepare()
    {
@@ -325,13 +417,16 @@ var MLRAnimSession = class
          this.m_Planes = {};
          this.m_PlanesOf = place;
       }
+      this.m_TakeStars();
       const canvas = this.canvas();
       const region = this.shownRegion();
       const out = this.size();
-      for ( const q of this.m_Used() )
+      for ( const p of this.m_Parts() )
       {
-         if ( this.m_Planes[q.id] !== undefined )
+         if ( this.m_Planes[p.key] !== undefined )
             continue;
+         const q = p.image;
+         const whole = p.starless ? this.m_Stars[p.key] : null;
          const planes = [];
          for ( let c = 0; c < q.channels; ++c )
          {
@@ -342,11 +437,12 @@ var MLRAnimSession = class
             {
                MLRHeartbeat( "read" );
                const n = Math.min( rows, r.y1 - y );
-               r.addRows( q.view.image.toFloat32Array( r.x0, y, r.x1, y + n, c ), y, n );
+               r.addRows( (whole !== null) ? MLRAnimPart( whole[c], q.width, r.x0, y, r.x1, y + n ) :
+                                             q.view.image.toFloat32Array( r.x0, y, r.x1, y + n, c ), y, n );
             }
             planes.push( r.result() );
          }
-         this.m_Planes[q.id] = planes;
+         this.m_Planes[p.key] = planes;
       }
    }
 
@@ -355,10 +451,9 @@ var MLRAnimSession = class
     */
    m_PlanesFor( frame )
    {
-      const a = this.m_Planes[frame.source[0]];
+      const [ a, b ] = frame.source.map( id => this.m_Planes[this.m_PartKey( id, frame.starless )] );
       if ( frame.source.length < 2 )
          return { planes: a, light: null };
-      const b = this.m_Planes[frame.source[1]];
       let planes = a.map( ( p, c ) => p.map( ( v, q ) => v - b[c][q] ) );
       const light = MLRAnimLight( planes );
       if ( light.sign < 0 )
@@ -367,7 +462,8 @@ var MLRAnimSession = class
    }
 
    /*
-    * How the frames are brightened (MLRAnimStretches()).
+    * How the frames are brightened (MLRAnimStretches()). Without its stars an
+    * image is brightened as with them: only the stars go.
     */
    stretches()
    {
@@ -399,7 +495,8 @@ var MLRAnimSession = class
       const kept = {};
       const out = this.frames.map( ( f, k ) =>
       {
-         const key = JSON.stringify( [ this.m_PlanesOf, f.source, s[k].mapping, s[k].white, (px > 0) ? [ f.caption, px ] : null ] );
+         const key = JSON.stringify( [ this.m_PlanesOf, f.source.map( id => this.m_PartKey( id, f.starless ) ), s[k].mapping, s[k].white,
+                                       (px > 0) ? [ f.caption, px, this.look.place ] : null ] );
          if ( kept[key] === undefined )
          {
             kept[key] = this.m_Bitmaps[key];
@@ -409,7 +506,7 @@ var MLRAnimSession = class
                const bitmap = new Bitmap( size.width, size.height );
                MLRAnimPixels( this.m_PlanesFor( f ).planes, s[k], size.width, size.height, new Uint32Array( bitmap.pixelData() ) );
                if ( px > 0 && f.caption.length > 0 )
-                  MLRAnimDrawCaption( bitmap, f.caption, px );
+                  MLRAnimDrawCaption( bitmap, f.caption, px, this.look.place );
                kept[key] = bitmap;
             }
          }
@@ -454,7 +551,7 @@ var MLRAnimSession = class
          if ( one === undefined )
          {
             MLRHeartbeat( "encode" );
-            const path = MLRAnimFreePath( File.systemTempDirectory, "mlr_before_after_" + Date.now() + "_" + k, ".webp" );
+            const path = MLRAnimFreePath( File.systemTempDirectory, "mlr_compare_" + Date.now() + "_" + k, ".webp" );
             try
             {
                bitmap.save( path, Math.max( 1, Math.min( 100, Math.round( quality ) ) ) );
@@ -472,8 +569,8 @@ var MLRAnimSession = class
    }
 };
 
-#endif   // __MLRBeforeAfterSession_js
+#endif   // __MLRCompareSession_js
 
 // ----------------------------------------------------------------------------
-// EOF MLRBeforeAfterSession.js - Released 2026-12-29
+// EOF MLRCompareSession.js - Released 2026-12-29
 // ----------------------------------------------------------------------------

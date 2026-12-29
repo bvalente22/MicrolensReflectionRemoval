@@ -5542,34 +5542,17 @@ var MLRDialog = class extends Dialog
    {
       const s = this.session;
       const image = s.view.image;
-      const kept = MLRSettingsReadText( MLRPersistenceKey( "Stars/Model" ) );
-      const options = { linear: this.model.stats.channels[0].med0 < MLR_DIALOG_LINEAR_BELOW,
-                        model: (kept !== null && File.exists( kept )) ? kept : "" };
-      const Run = () => this.m_RunBusy( "Taking the stars out of " + ((quiet === true) ? "a copy" : "the preview"), "removing the stars", tool + " is running on a copy of the image",
-                                        () => MLRRemoveStars( s.channels, image.width, image.height, tool, options ), false,
-                                        "Your image is not changed." );
+      const linear = this.model.stats.channels[0].med0 < MLR_DIALOG_LINEAR_BELOW;
+      const Run = model => this.m_RunBusy( "Taking the stars out of " + ((quiet === true) ? "a copy" : "the preview"), "removing the stars", tool + " is running on a copy of the image",
+                                           () => MLRRemoveStars( s.channels, image.width, image.height, tool, { linear, model } ), false,
+                                           "Your image is not changed." );
       this.busy = true;
       this.panel.enabled = false;
       this.m_UpdateAids();
       let r = null;
       try
       {
-         r = Run();
-         // a tool that needs a model file, and did not run without one or
-         // with the one kept: ask for it, and keep one that works
-         if ( !r.ok && quiet !== true && MLRStarTool( tool ).model && !CoreApplication.automationMode )
-         {
-            const d = new OpenFileDialog;
-            d.caption = "Choose the model file of " + tool;
-            d.filters = [ [ "Machine learning models", "*.xmlm" ], [ "All files", "*" ] ];
-            if ( d.execute() )
-            {
-               options.model = d.filePath;
-               r = Run();
-               if ( r.ok )
-                  MLRSettingsWriteText( MLRPersistenceKey( "Stars/Model" ), options.model );
-            }
-         }
+         r = MLRWithStarModel( tool, quiet !== true, Run );
       }
       finally
       {

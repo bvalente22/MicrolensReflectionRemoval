@@ -1,7 +1,7 @@
 // ----------------------------------------------------------------------------
 // MicrolensReflectionRemoval - PixInsight JavaScript Runtime (PJSR) script
 // ----------------------------------------------------------------------------
-// MLRBeforeAfterDialog.js - Released 2026-12-29
+// MLRCompareDialog.js - Released 2026-12-29
 // ----------------------------------------------------------------------------
 //
 // This file is part of MicrolensReflectionRemoval script version 1.0.22
@@ -13,27 +13,27 @@
 // ----------------------------------------------------------------------------
 
 /*
- * The window of MLR BeforeAfter (design section 15): the frame as it will be
+ * The window of MLR Compare (design section 15): the frame as it will be
  * written, or the animation playing, beside three steps (the open images, the
  * frames, how they look), and the file below. Every change shows at once; the
  * images are read again only when another part or another size is asked for.
  *
- * A test drives it without executing it: new MLRBeforeAfterDialog( { auto:
+ * A test drives it without executing it: new MLRCompareDialog( { auto:
  * false } ), start(), addImages(), refresh(), create().
  */
 
-#ifndef __MLRBeforeAfterDialog_js
-#define __MLRBeforeAfterDialog_js
+#ifndef __MLRCompareDialog_js
+#define __MLRCompareDialog_js
 
 #include <pjsr/FocusStyle.jsh>
 #include <pjsr/FrameStyle.jsh>
 #include <pjsr/StdCursor.jsh>
 #include <pjsr/TextAlign.jsh>
 
-#include "MLRBeforeAfterHelpPage.js"
+#include "MLRCompareHelpPage.js"
 #include "MLRControls.js"
 #include "MLRQuickStart.js"
-#include "../pi/MLRBeforeAfterSession.js"
+#include "../pi/MLRCompareSession.js"
 #include "../pi/MLRSession.js"
 
 #define MLR_ANIM_PANEL_WIDTH      430
@@ -43,7 +43,13 @@
 #define MLR_ANIM_ENLARGE_MOST     3      // a small picture is shown this many times larger at most
 #define MLR_ANIM_DRAG_LEAST       6      // screen pixels; less is a click
 
-#define MLR_ANIM_PAGE_ID          "MLRBeforeAfter"   // the script's feature id, by which PixInsight names its page
+#define MLR_ANIM_PAGE_ID          "MLRCompare"   // the script's feature id, by which PixInsight names its page
+
+var MLR_ANIM_STARLESS_TIP = "Show the selected frames without their stars, so that what lies under them is easy to see. A star removal tool installed in " +
+   "PixInsight takes them out of a copy of the image, once for each image: a few seconds with a graphics card, some minutes without. Your images keep their " +
+   "stars. A correction does not need it: the stars are the same before and after, and cancel.";
+var MLR_ANIM_STARLESS_NONE_TIP = "Shows frames without their stars. It needs StarXTerminator, StarNet2 or MLStarExtraction, and none of them is installed in " +
+   "this PixInsight.";
 
 var MLR_ANIM_HELP_TIP = "Open the documentation of this script: the steps in order, then every control. Close that window to go on here.";
 
@@ -52,6 +58,7 @@ var MLR_ANIM_HELP_TIP = "Open the documentation of this script: the steps in ord
  */
 var MLR_ANIM_STEP_TEXTS = {
    list: "looking at the open images",
+   stars: "removing the stars",
    read: "reading the images",
    draw: "drawing the frames",
    colours: "choosing the colours",
@@ -153,7 +160,7 @@ var MLRAnimPreview = class extends Control
          if ( this.busy !== null )
          {
             const lh = Math.round( 1.6*(this.font.ascent + this.font.descent) );
-            const w = Math.min( this.width - 20, this.logicalPixelsToPhysical( 360 ) );
+            const w = Math.min( this.width - 20, Math.max( this.logicalPixelsToPhysical( 360 ), ...this.busy.map( t => this.font.width( t + "MMMM" ) ) ) );
             const h = (this.busy.length + 1)*lh;
             const x = Math.round( (this.width - w)/2 );
             const y = Math.round( (this.height - h)/2 );
@@ -175,13 +182,16 @@ var MLRAnimPreview = class extends Control
 // The window
 // ----------------------------------------------------------------------------
 
-var MLRBeforeAfterDialog = class extends Dialog
+var MLRCompareDialog = class extends Dialog
 {
    constructor( options )
    {
       super();
       this.options = Object.assign( { auto: true }, options || {} );
       this.session = new MLRAnimSession();
+      this.starTools = MLRStarTools();
+      this.session.starTool = this.starTools[0] || "";
+      this.session.onStars = q => this.m_ShowStarsBusy( q );
       this.picked = [];          // the images selected, in the order of the clicks (their places in the list)
       this.selected = [];        // the frames selected (their numbers)
       this.shown = 0;            // the frame in the preview
@@ -381,7 +391,7 @@ var MLRBeforeAfterDialog = class extends Dialog
       images.sizer.add( this.m_Row( this.addButton, this.correctionButton, null ) );
 
       const frames = Section( "2  Frames", 60 );
-      this.frameTree = this.m_Tree( frames, [ "", "Name", "Time", "Stretch" ], 88,
+      this.frameTree = this.m_Tree( frames, [ "", "Name", "Time", "Starless", "Stretch" ], 88,
          "The frames in the order they are shown, from the top; after the last one it starts again. Click a frame to see it; with Ctrl or Shift, " +
          "select several to move, double or remove them together." );
       this.frameTree.onNodeSelectionUpdated = () => this.m_FramesSelected();
@@ -409,6 +419,12 @@ var MLRBeforeAfterDialog = class extends Dialog
          "For a correction, None shows its light evenly from black to white; the others lift the faint parts.",
          index => this.setOwnStretch( (index > 0) ? MLR_ANIM_STRETCHES[index - 1].key : null ) );
       frames.sizer.add( this.m_Row( this.m_Label( frames, "Its stretch:", labelWidth ), [ this.ownStretchCombo, 100 ] ) );
+      this.starlessCheck = this.m_Check( frames, "Starless", false, (this.starTools.length > 0) ? MLR_ANIM_STARLESS_TIP : MLR_ANIM_STARLESS_NONE_TIP,
+                                         checked => this.setStarless( checked ) );
+      this.starToolCombo = this.m_Combo( frames, this.starTools, "The star removal tool that Starless uses, for all frames.",
+                                         index => this.setStarTool( this.starTools[index] ) );
+      this.starToolCombo.visible = this.starTools.length > 1;
+      frames.sizer.add( this.m_Row( this.m_Label( frames, "Its stars:", labelWidth ), this.starlessCheck, null, this.starToolCombo ) );
       this.captionEdit = new Edit( frames );
       this.captionEdit.toolTip = "The name shown in the selected frame. At first the image's file name; type what you like, for example Before.";
       this.captionEdit.onTextUpdated = text => this.setCaption( text );
@@ -428,9 +444,11 @@ var MLRBeforeAfterDialog = class extends Dialog
       this.linkedCheck = LookCheck( "linked", "Link the colour channels",
          "Brighten red, green and blue alike. Leave it off for images whose colour is not calibrated yet: their background then turns grey." );
       this.namesCheck = LookCheck( "names", "Show the file name in the frames",
-         "Write each frame's name in its lower left corner. The names can be changed under 2 Frames." );
+         "Write each frame's name in the picture, at the place chosen on the right. The names can be changed under 2 Frames." );
+      this.placeCombo = this.m_Combo( look, MLR_ANIM_PLACES.map( p => p.text ), "Where the names stand in the picture, in every frame.", index =>
+         this.setLook( "place", MLR_ANIM_PLACES[index].key ) );
       look.sizer.add( this.m_Row( this.alikeCheck, null, this.linkedCheck ) );
-      look.sizer.add( this.namesCheck );
+      look.sizer.add( this.m_Row( this.namesCheck, null, this.placeCombo ) );
       this.panel.sizer.addStretch( 1 );
 
       const middle = new HorizontalSizer;
@@ -526,6 +544,9 @@ var MLRBeforeAfterDialog = class extends Dialog
          c.enabled = some;
       this.ownEdit.enabled = some && this.ownCheck.checked;
       this.captionEdit.enabled = some && this.selected.length === 1;
+      this.starlessCheck.enabled = some && this.starTools.length > 0 && this.m_ImageFrames().length > 0;
+      this.starToolCombo.enabled = ready;
+      this.placeCombo.enabled = ready && this.session.look.names;
       this.clearButton.enabled = n > 0;
       for ( const c of [ this.playButton, this.backButton, this.forwardButton ] )
          c.enabled = ready && n > 1;
@@ -654,7 +675,8 @@ var MLRBeforeAfterDialog = class extends Dialog
       }
       this.m_ShowFrames();
       this.showFrame( this.shown );
-      this.m_Status( "" );
+      this.m_Status( s.starNote );
+      s.starNote = "";
       this.m_EnableControls();
       if ( playing )
          this.setPlaying( true );
@@ -721,19 +743,20 @@ var MLRBeforeAfterDialog = class extends Dialog
             tip = (t.as !== k) ? "Brightened exactly as frame " + (t.as + 1) + ", which has the same background." :
                                  ((f.source.length > 1) ? "What the correction took away, from black (nothing) to white (the most)." : "");
          }
-         [ String( k + 1 ), f.caption, s.secondsOf( f ).toFixed( 2 ) + " s", how ].forEach( ( t, c ) => node.setText( c, t ) );
+         [ String( k + 1 ), f.caption, s.secondsOf( f ).toFixed( 2 ) + " s", f.starless ? "yes" : "", how ].forEach( ( t, c ) => node.setText( c, t ) );
          node.setToolTip( 1, (f.source.length > 1) ? f.source[0] + " minus " + f.source[1] : f.source[0] );
          node.setToolTip( 2, (f.seconds !== null) ? "Its own time." : "The time of all frames." );
-         node.setToolTip( 3, tip );
+         node.setToolTip( 3, f.starless ? "Shown without its stars." : ((f.source.length > 1) ? "A correction has no stars: they are the same before and after, and cancel." : "") );
+         node.setToolTip( 4, tip );
          node.selected = this.selected.indexOf( k ) >= 0;
       } );
       this.frameTree.setColumnWidth( 0, this.font.width( "00M" ) );
-      this.frameTree.setColumnWidth( 1, this.logicalPixelsToPhysical( 180 ) );
-      for ( let c = 2; c < 4; ++c )
+      this.frameTree.setColumnWidth( 1, this.logicalPixelsToPhysical( 150 ) );
+      for ( let c = 2; c < 5; ++c )
          this.frameTree.adjustColumnWidthToContents( c );
       this.m_Filling = false;
       if ( !this.nameTyped )
-         this.nameEdit.text = (n > 0) ? s.frames[0].source[0] + "_before_after" : "before_after";
+         this.nameEdit.text = (n > 0) ? s.frames[0].source[0] + "_compare" : "compare";
       const size = s.size();
       this.sizeLabel.text = (size !== null) ? size.width + " x " + size.height + " pixels" : "";
       this.m_ShowOwn();
@@ -749,6 +772,7 @@ var MLRBeforeAfterDialog = class extends Dialog
       this.ownCheck.checked = f !== null && f.seconds !== null;
       this.ownEdit.setValue( (f !== null) ? this.session.secondsOf( f ) : this.session.seconds );
       this.ownStretchCombo.currentItem = (f !== null && f.stretch !== null) ? 1 + MLR_ANIM_STRETCHES.findIndex( q => q.key === f.stretch ) : 0;
+      this.starlessCheck.checked = this.m_ImageFrames().slice( 0, 1 ).some( q => q.starless );
       if ( this.captionEdit.text !== ((f !== null) ? f.caption : "") )
          this.captionEdit.text = (f !== null) ? f.caption : "";
       this.m_Showing = false;
@@ -764,6 +788,9 @@ var MLRBeforeAfterDialog = class extends Dialog
       this.alikeCheck.checked = s.look.alike;
       this.linkedCheck.checked = s.look.linked;
       this.namesCheck.checked = s.look.names;
+      this.placeCombo.currentItem = MLR_ANIM_PLACES.findIndex( p => p.key === s.look.place );
+      if ( this.starTools.length > 0 )
+         this.starToolCombo.currentItem = this.starTools.indexOf( s.starTool );
       this.secondsEdit.setValue( s.seconds );
       this.longestEdit.setValue( s.longest );
       this.m_EnableControls();
@@ -894,9 +921,43 @@ var MLRBeforeAfterDialog = class extends Dialog
          this.changed();
    }
 
+   /*
+    * The selected frames that show one image, not a correction.
+    */
+   m_ImageFrames()
+   {
+      return this.selected.map( k => this.session.frames[k] ).filter( f => f.source.length === 1 );
+   }
+
+   setStarless( on )
+   {
+      if ( this.m_Showing )
+         return;
+      for ( const f of this.m_ImageFrames() )
+         f.starless = on;
+      this.changed();
+   }
+
+   setStarTool( name )
+   {
+      this.session.setStarTool( name );
+      if ( this.session.frames.some( f => f.starless ) )
+         this.changed();
+   }
+
+   /*
+    * The note while a star removal tool runs: it gives no sign of its own.
+    */
+   m_ShowStarsBusy( q )
+   {
+      this.preview.setBusy( [ "Removing the stars of " + q.id, this.session.starTool + " is running on a copy of the image.", "Your image is not changed." ] );
+      CoreApplication.processEvents( true );
+   }
+
    setLook( key, value )
    {
       this.session.look[key] = value;
+      this.m_EnableControls();
       this.changed();
    }
 
@@ -1143,8 +1204,8 @@ var MLRBeforeAfterDialog = class extends Dialog
       try
       {
          const s = this.session;
-         MLRSettingsWriteText( MLRPersistenceKey( "BeforeAfter/State" ), JSON.stringify( {
-            look: s.look, seconds: s.seconds, longest: s.longest, format: MLR_ANIM_FORMATS[this.formatCombo.currentItem].key, quality: this.qualityEdit.value,
+         MLRSettingsWriteText( MLRPersistenceKey( "Compare/State" ), JSON.stringify( {
+            look: s.look, starTool: s.starTool, seconds: s.seconds, longest: s.longest, format: MLR_ANIM_FORMATS[this.formatCombo.currentItem].key, quality: this.qualityEdit.value,
             folder: this.folder, open: this.openCheck.checked, size: [ this.width, this.height ] } ) );
       }
       catch ( x )
@@ -1158,7 +1219,7 @@ var MLRBeforeAfterDialog = class extends Dialog
       let s = null;
       try
       {
-         s = JSON.parse( MLRSettingsReadText( MLRPersistenceKey( "BeforeAfter/State" ) ) );
+         s = JSON.parse( MLRSettingsReadText( MLRPersistenceKey( "Compare/State" ) ) );
       }
       catch ( x )
       {
@@ -1172,6 +1233,10 @@ var MLRBeforeAfterDialog = class extends Dialog
       for ( const key of [ "alike", "linked", "names" ] )
          if ( typeof look[key] === "boolean" )
             mine[key] = look[key];
+      if ( MLR_ANIM_PLACES.some( p => p.key === look.place ) )
+         mine.place = look.place;
+      if ( this.starTools.indexOf( s.starTool ) >= 0 )
+         this.session.starTool = s.starTool;
       if ( s.seconds > 0 )
          this.session.seconds = MLRAnimSeconds( s.seconds );
       if ( s.longest >= MLR_ANIM_SIDE_MIN && s.longest <= MLR_ANIM_SIDE_MAX )
@@ -1190,8 +1255,8 @@ var MLRBeforeAfterDialog = class extends Dialog
    }
 };
 
-#endif   // __MLRBeforeAfterDialog_js
+#endif   // __MLRCompareDialog_js
 
 // ----------------------------------------------------------------------------
-// EOF MLRBeforeAfterDialog.js - Released 2026-12-29
+// EOF MLRCompareDialog.js - Released 2026-12-29
 // ----------------------------------------------------------------------------

@@ -13,7 +13,7 @@
 // ----------------------------------------------------------------------------
 
 /*
- * Tests of MLR BeforeAfter's GIF files (design section 15; MLRAnimGif.js), read
+ * Tests of MLR Compare's GIF files (design section 15; MLRAnimGif.js), read
  * back by a reader of the test's own: the blocks, the times, the LZW codes over
  * every change of their length, the shared colours, and that a place that does
  * not change keeps its colour in every frame.
@@ -166,7 +166,7 @@ function Grey( n, value )
 
 const Deviation = ( a, b ) => Math.max( ...[ 16, 8, 0 ].map( s => Math.abs( ((a >> s) & 255) - ((b >> s) & 255) ) ) );
 
-Test( "BeforeAfter GIF: grey frames come back within one step, with their times, for ever", () =>
+Test( "Compare GIF: grey frames come back within one step, with their times, for ever", () =>
 {
    const w = 90;
    const h = 50;
@@ -178,7 +178,7 @@ Test( "BeforeAfter GIF: grey frames come back within one step, with their times,
    g.frames.forEach( ( f, k ) => f.pixels.forEach( ( v, q ) => assert.ok( Deviation( v, frames[k][q] ) <= 1, k + ": " + q ) ) );
 } );
 
-Test( "BeforeAfter GIF: the codes are right at every length, whatever number of them ends the picture", () =>
+Test( "Compare GIF: the codes are right at every length, whatever number of them ends the picture", () =>
 {
    // (the last codes just before, at and after each change of the length, and past a full table)
    const random = Random( 11 );
@@ -202,7 +202,7 @@ Test( "BeforeAfter GIF: the codes are right at every length, whatever number of 
       Codes( n );
 } );
 
-Test( "BeforeAfter GIF: long even runs, a string that begins and ends alike", () =>
+Test( "Compare GIF: long even runs, a string that begins and ends alike", () =>
 {
    const w = 300;
    const h = 200;
@@ -212,7 +212,7 @@ Test( "BeforeAfter GIF: long even runs, a string that begins and ends alike", ()
    assert.ok( g.frames[1].pixels.every( ( v, q ) => Deviation( v, frames[1][q] ) <= 1 ) );
 } );
 
-Test( "BeforeAfter GIF: only what changed is written, and the rest does not flicker", () =>
+Test( "Compare GIF: only what changed is written, and the rest does not flicker", () =>
 {
    const w = 64;
    const h = 48;
@@ -231,7 +231,7 @@ Test( "BeforeAfter GIF: only what changed is written, and the rest does not flic
    assert.deepEqual( g.frames[2].pixels, g.frames[1].pixels );
 } );
 
-Test( "BeforeAfter GIF: smooth colours keep their colour on the average over a few pixels", () =>
+Test( "Compare GIF: smooth colours keep their colour on the average over a few pixels", () =>
 {
    const w = 128;
    const h = 96;
@@ -261,7 +261,7 @@ Test( "BeforeAfter GIF: smooth colours keep their colour on the average over a f
    assert.ok( worst < 6, "at most " + worst.toFixed( 1 ) + " levels off" );
 } );
 
-Test( "BeforeAfter GIF: a few flat colours are kept as they are", () =>
+Test( "Compare GIF: a few flat colours are kept as they are", () =>
 {
    const colours = [ 0xff000000, 0xffffffff, 0xff2060a0, 0xffd08020 ];
    const pixels = new Uint32Array( 40*40 ).map( ( v, q ) => colours[Math.floor( q/400 )] );
@@ -269,7 +269,7 @@ Test( "BeforeAfter GIF: a few flat colours are kept as they are", () =>
    g.frames[0].pixels.forEach( ( v, q ) => assert.equal( v, pixels[q] & 0xffffff ) );
 } );
 
-Test( "BeforeAfter GIF: no frames, or a size it cannot have, is refused", () =>
+Test( "Compare GIF: no frames, or a size it cannot have, is refused", () =>
 {
    assert.throws( () => G.MLRGifAnimation( [], () => null, 10, 10, 0 ), /no frames/ );
    assert.throws( () => G.MLRGifAnimation( [ 1 ], () => null, 70000, 10, 0 ), /size/ );

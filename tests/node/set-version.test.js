@@ -38,7 +38,7 @@ function Git( dir, args )
 function MakeRepository()
 {
    const files = {};
-   for ( const name of [ "src/MicrolensReflectionRemoval.js", "src/MLRFixStarGlow.js", "src/MLRBeforeAfter.js", "src/core/MLRStore.js", "tools/publish.js" ] )
+   for ( const name of [ "src/MicrolensReflectionRemoval.js", "src/MLRFixStarGlow.js", "src/MLRCompare.js", "src/core/MLRStore.js", "tools/publish.js" ] )
       files[name] = fs.readFileSync( path.join( ROOT, name ), "utf8" );
    const dir = WriteTree( files );
    Git( dir, [ "init", "-q" ] );
@@ -73,7 +73,7 @@ Test( "setVersion: the version line, both dates and VERSION change; a lower vers
    {
       const r = SV.SetVersion( dir, "9.0.0-rc.1", "2026-12-24" );
       assert.equal( r.from, SV.PresentVersion( ROOT ) );
-      assert.deepEqual( r.files, [ "src/MLRBeforeAfter.js", "src/MLRFixStarGlow.js", "src/MicrolensReflectionRemoval.js", "src/core/MLRStore.js", "tools/publish.js" ] );
+      assert.deepEqual( r.files, [ "src/MLRCompare.js", "src/MLRFixStarGlow.js", "src/MicrolensReflectionRemoval.js", "src/core/MLRStore.js", "tools/publish.js" ] );
       for ( const name of r.files )
       {
          const text = Read( dir, name );

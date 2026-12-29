@@ -1,7 +1,7 @@
 // ----------------------------------------------------------------------------
 // MicrolensReflectionRemoval - PixInsight and Node test tooling (not shipped)
 // ----------------------------------------------------------------------------
-// beforeafter-figures.js - Released 2026-12-29
+// compare-figures.js - Released 2026-12-29
 // ----------------------------------------------------------------------------
 //
 // This file is part of MicrolensReflectionRemoval script version 1.0.22
@@ -15,18 +15,18 @@
 #engine v8
 
 /*
- * The figures of docs/beforeafter.md (D415), from made-up images only, as
+ * The figures of docs/compare.md (D415), from made-up images only, as
  * tools/glow-figures.js makes those of FixStarGlow's page. Run it in a new
  * automation instance:
  *
- *    powershell -ExecutionPolicy Bypass -File tools/run-pi.ps1 -Script tools/beforeafter-figures.js -Out dist/figures/beforeafter.txt
+ *    powershell -ExecutionPolicy Bypass -File tools/run-pi.ps1 -Script tools/compare-figures.js -Out dist/figures/compare.txt
  *
  * The files go to docs/figures/ under the names the page gives them. Settings go
  * under the tests' prefix and are removed at the end.
  */
 
 #define MLR_LIBRARY_MODE
-#include "../src/MLRBeforeAfter.js"
+#include "../src/MLRCompare.js"
 
 #define MLR_FIG_JPEG_QUALITY 88
 
@@ -139,9 +139,11 @@ function Main()
 {
    MLR_PROFILE_SETTINGS_PREFIX = "MicrolensReflectionRemoval_Test/";
    s_Dir = Runtime.jsArguments[1] + "/docs/figures";
-   Settings.remove( MLRPersistenceKey( "BeforeAfter/State" ) );
+   Settings.remove( MLRPersistenceKey( "Compare/State" ) );
+   // (the same picture whatever star removal tools are installed)
+   MLR_STAR_TOOLS.splice( 0, MLR_STAR_TOOLS.length, { name: "StarXTerminator", model: false, here: () => true, make: () => null } );
    const windows = [ NewWindow( "OIII", Plane( true ) ), NewWindow( "OIII_mlr", Plane( false ) ) ];
-   const dlg = new MLRBeforeAfterDialog( { auto: false } );
+   const dlg = new MLRCompareDialog( { auto: false } );
    dlg.setFolder( File.systemTempDirectory );
    dlg.start();
    // (no folder of this computer in the picture)
@@ -157,7 +159,7 @@ function Main()
       dlg.session.frames[k].caption = t;
    } );
    dlg.session.frames[2].seconds = 2;
-   Check( "ba-window.jpg", () =>
+   Check( "compare-window.jpg", () =>
    {
       dlg.resize( 1240, 800 );
       dlg.refresh();
@@ -168,9 +170,9 @@ function Main()
       dlg.show();
       CoreApplication.processEvents();
       const b = dlg.render();
-      return Save( b.scaled( Math.min( 1, 1100/b.width ) ), "ba-window.jpg" );
+      return Save( b.scaled( Math.min( 1, 1100/b.width ) ), "compare-window.jpg" );
    } );
-   Check( "ba-frames.jpg", () =>
+   Check( "compare-frames.jpg", () =>
    {
       dlg.longestEdit.onValueUpdated( 270 );
       dlg.session.region = { x: X - 540, y: Y - 540, width: 1080, height: 1080 };
@@ -179,18 +181,18 @@ function Main()
       const out = new Bitmap( 3*p[0].width + 12, p[0].height );
       out.fill( 0xffffffff );
       p.forEach( ( b, k ) => out.copy( new Point( k*(b.width + 6), 0 ), b ) );
-      return Save( out, "ba-frames.jpg" );
+      return Save( out, "compare-frames.jpg" );
    } );
    dlg.hide();
    dlg.m_Closing();
    for ( const w of windows )
       w.forceClose();
-   Settings.remove( MLRPersistenceKey( "BeforeAfter/State" ) );
+   Settings.remove( MLRPersistenceKey( "Compare/State" ) );
    Emit( "DONE " + s_Failed + " failed" );
 }
 
 Main();
 
 // ----------------------------------------------------------------------------
-// EOF beforeafter-figures.js - Released 2026-12-29
+// EOF compare-figures.js - Released 2026-12-29
 // ----------------------------------------------------------------------------

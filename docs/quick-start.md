@@ -112,7 +112,7 @@ If the bright star's glow is uneven in colour once red, green and blue are combi
 
 ## Good to know
 
-- **Show others what the correction did.** With the original and the corrected image open, run **Script > MLR > MLR BeforeAfter**: it makes an animated picture of them for a web page or a forum. **Help** in its window shows the steps.
+- **Show others what the correction did.** With the original and the corrected image open, run **Script > MLR > MLR Compare**: it makes an animated picture of them for a web page or a forum. **Help** in its window shows the steps.
 - **The two sections under Seldom needed** (All Reflections at Once, Geometry) are for the cases that the steps do not solve. The detection has already measured what they show.
 - **Not every ring or shadow is a reflection.** If the same shape lies at the same place in your other filters, or in a sky survey picture of the field, it is part of the sky and should stay.
 - **Be careful with the Shape sliders.** They can take away nebula that lies under a reflection.

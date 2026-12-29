@@ -4,6 +4,17 @@ All notable changes to this project are documented here. The format follows [Kee
 
 Every copy that is handed out has the next number: 1.0.0, 1.0.1, 1.0.2. The number is in the title of the tool's window and beside the buttons at its bottom.
 
+## [1.0.23] - 2026-12-29
+
+### Added
+
+- **MLR Compare: frames without stars** (D422). Tick **Starless** for one frame or several, and the stars are taken out of a copy of the image, so that faint reflections are easy to see. It uses the same tools as the main script (StarXTerminator, StarNet2 or MLStarExtraction), once for each image. The brightness of the rest stays the same.
+- **MLR Compare: the place of the names** (D421): in any of the four corners, or in the middle at the top or the bottom.
+
+### Changed
+
+- **MLR BeforeAfter is now called MLR Compare** (D420), in the menu, in its window and in PixInsight's documentation. Its file is `MLRCompare.js`. What was set in it before is not taken over.
+
 ## [1.0.22] - 2026-12-29
 
 ### Added

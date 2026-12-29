@@ -16,8 +16,8 @@
  * Converts the quick start and the user guide to one PIDoc file (milestone
  * M13, design 11 (a) 3, D275; D388: the quick start is the page's first
  * chapter), and the pages of the other scripts, MLR FixStarGlow (D408) and MLR
- * BeforeAfter (D415), to one each. docs/quick-start.md, docs/user-guide.md,
- * docs/fixstarglow.md and docs/beforeafter.md stay the one source of their text;
+ * Compare (D415), to one each. docs/quick-start.md, docs/user-guide.md,
+ * docs/fixstarglow.md and docs/compare.md stay the one source of their text;
  * this tool changes none of it.
  *
  *    node tools/guide-to-pidoc.js [guide.md] [out.pidoc]
@@ -72,8 +72,8 @@ const GUIDE = path.join( ROOT, "docs", "user-guide.md" );
 const QUICK_START = path.join( ROOT, "docs", "quick-start.md" );
 const GLOW_ID = "MLRFixStarGlow";
 const GLOW_GUIDE = path.join( ROOT, "docs", "fixstarglow.md" );
-const ANIM_ID = "MLRBeforeAfter";
-const ANIM_GUIDE = path.join( ROOT, "docs", "beforeafter.md" );
+const ANIM_ID = "MLRCompare";
+const ANIM_GUIDE = path.join( ROOT, "docs", "compare.md" );
 // the quick start's chapter, and where its link to the guide leads on the page
 const QUICK_START_CHAPTER = "Quick start";
 const QUICK_START_GUIDE_LINK = [ "(user-guide.md)", "(#the-dialog-control-by-control)" ];
@@ -97,7 +97,7 @@ const USAGE_CHAPTERS = [ "Installing and updating", "A first run", "The dialog, 
  */
 const PAGES = [
    { id: ID, guide: GUIDE, quickStart: QUICK_START, keywords: KEYWORDS, description: DESCRIPTION_CHAPTERS, usage: USAGE_CHAPTERS,
-     loose: false, links: { "fixstarglow.md": GLOW_ID, "beforeafter.md": ANIM_ID } },
+     loose: false, links: { "fixstarglow.md": GLOW_ID, "compare.md": ANIM_ID } },
    { id: GLOW_ID, guide: GLOW_GUIDE, quickStart: null,
      keywords: [ "star", "glow", "halo", "colour", "ghost", "reflection", "microlens", "green cast", "colour image" ],
      description: [ "What the script is for", "When to run it", "Step by step" ], usage: [ "The window, control by control" ],

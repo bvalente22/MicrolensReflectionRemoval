@@ -17,7 +17,7 @@
  * (D358, D385, D386): the page is made from docs/quick-start.md, the steps
  * have the same names, and what the quick start calls by name is in the
  * window under that name. The same for the pages of MLR FixStarGlow (D408) and
- * MLR BeforeAfter (D415).
+ * MLR Compare (D415).
  */
 
 "use strict";
@@ -40,7 +40,7 @@ const QUICK_START_WORDS = [
    "Is every reflection gone in After?", "Find stacked reflections: only if you need it.", "Press Analyse.", "Decide about the reflections around the star.",
    "Go through the list,", "A reflection is in the image but not in the list?", "Look once more at the real image.", "Save the pattern for next time (optional).",
    "Choose Create a new image and press Apply,", "Script > MLR > MLR FixStarGlow", "Check that the right star is marked.", "Compare Before and After.",
-   "Look at the edge.", "Press Apply.", "Show others what the correction did.", "Script > MLR > MLR BeforeAfter", "The two sections under Seldom needed", "Not every ring or shadow is a reflection.",
+   "Look at the edge.", "Press Apply.", "Show others what the correction did.", "Script > MLR > MLR Compare", "The two sections under Seldom needed", "Not every ring or shadow is a reflection.",
    "Be careful with the Shape sliders.", "Your own values stay.", "Ctrl", "Shift", "Alt", "%"
 ];
 
@@ -48,9 +48,9 @@ const QUICK_START_WORDS = [
  * The same in the steps of the other scripts' pages.
  */
 const ANIM_WORDS = [
-   "Script > MLR > MLR BeforeAfter", "It takes", "It brightens linear images", "It can make the correction frame itself:",
+   "Script > MLR > MLR Compare", "It takes", "It brightens linear images", "It can make the correction frame itself:",
    "Click the first image, then the others with Ctrl held down.", "Press Add.", "Press Add correction", "Press Play", "Change the order", "Set the time.",
-   "Give the frames short names", "Choose how linear images are brightened:", "Untick Show the file name in the frames",
+   "It can leave the stars out", "Tick Starless", "Give the frames short names", "Choose how linear images are brightened:", "Choose where the names stand:",
    "To show only a part of the images,", "Choose the format:", "Set the longest side", "Choose the folder"
 ];
 const GLOW_WORDS = [
@@ -123,18 +123,18 @@ Test( "glowPage (D408): the steps have the numbers and names of the window's sec
    assert.deepEqual( messages.filter( m => !code.includes( m ) ), [] );
 } );
 
-Test( "beforeAfterPage (D415): the page behind its Help is made from docs/beforeafter.md as it is; the steps have the numbers and names of the window's sections; names and messages are the script's", () =>
+Test( "comparePage (D415): the page behind its Help is made from docs/compare.md as it is; the steps have the numbers and names of the window's sections; names and messages are the script's", () =>
 {
    const page = QS.PAGES[2];
    const text = fs.readFileSync( page.source, "utf8" ).replace( /\r\n/g, "\n" );
    const now = fs.readFileSync( page.target, "utf8" ).replace( /\r\n/g, "\n" );
-   assert.ok( QS.WithPage( now, text, page ) === now, "src/ui/MLRBeforeAfterHelpPage.js is of another docs/beforeafter.md" );
+   assert.ok( QS.WithPage( now, text, page ) === now, "src/ui/MLRCompareHelpPage.js is of another docs/compare.md" );
    const html = QS.QuickStartPage( text, page );
    assert.ok( /<head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; connect-src 'none'; form-action 'none'; base-uri 'none'">/.test( html ), "the policy" );
    assert.ok( !/<(script|img|iframe|link|form|base|object|a)\b|javascript:|https?:|url\(|@import|\son\w+=/i.test( html ), "more than text" );
    assert.ok( html.includes( "<h2>What the script is for</h2>" ) && html.includes( "<h3>4. Output</h3>" ) && !html.includes( "control by control</h2>" ), "the chapters" );
-   const files = [ "MLRBeforeAfterDialog.js", "MLRQuickStart.js" ];
-   const code = files.map( f => "src/ui/" + f ).concat( "src/pi/MLRBeforeAfterSession.js", "src/core/MLRAnimFrames.js" ).map( f => fs.readFileSync( path.join( ROOT, f ), "utf8" ) ).join( "\n" );
+   const files = [ "MLRCompareDialog.js", "MLRQuickStart.js" ];
+   const code = files.map( f => "src/ui/" + f ).concat( "src/pi/MLRCompareSession.js", "src/core/MLRAnimFrames.js" ).map( f => fs.readFileSync( path.join( ROOT, f ), "utf8" ) ).join( "\n" );
    const steps = [ ...text.matchAll( /^### (\d)\. (.+)$/gm ) ].map( m => [ +m[1], m[2] ] );
    assert.deepEqual( steps.map( s => s[0] ), [ 1, 2, 3, 4 ] );
    for ( const [ n, name ] of steps )
@@ -145,6 +145,7 @@ Test( "beforeAfterPage (D415): the page behind its Help is made from docs/before
    assert.deepEqual( missing, [] );
    const messages = [ ...text.slice( text.indexOf( "## Messages" ) ).matchAll( /^\| "([^"]+)" \|/gm ) ].map( m => m[1] );
    assert.equal( messages.length, 7 );
+   assert.ok( text.includes( "\n| \"The stars of\" one or more images \"could not be removed\" |" ) && code.includes( "\"The stars of \" + failed" ), "the message about the stars" );
    assert.deepEqual( messages.filter( m => !code.includes( m ) ), [] );
 } );
 
