@@ -143,7 +143,7 @@ It says how uneven the glow was and how uneven it is now, for example "S1: the g
 - **The triangle:** drag it onto the workspace to make a process icon (see [Process icons and the history](#process-icons-and-the-history)).
 - **The documentation icon** and **Help** open this page in PixInsight's documentation window. Where the page is not installed, and while the script is measuring, they show the steps in a window of their own. Close that window to go on in the script.
 - **Reset to defaults** puts all values of all stars back.
-- **Version** is the number of the copy you are running. Both scripts always have the same number.
+- **Version** is the number of the copy you are running. All the scripts that come together have the same number.
 - **Cancel** stops a measurement. **Apply** writes the image and closes the window. **Close** closes it without changing the image.
 
 ### The mouse

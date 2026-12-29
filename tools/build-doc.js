@@ -13,7 +13,7 @@
 // ----------------------------------------------------------------------------
 
 /*
- * Builds the pages of both scripts (milestone M13, design 11 (a) 3 and 4, D275,
+ * Builds the pages of the three scripts (milestone M13, design 11 (a) 3 and 4, D275,
  * D276; question 137's default; D408: MLR FixStarGlow's) into a documentation
  * tree of our own, dist/doc/tree/, never into the installation's:
  *

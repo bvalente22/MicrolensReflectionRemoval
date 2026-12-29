@@ -14,7 +14,7 @@
 
 /*
  * Sets the tool's version (milestone M13, design 11 (a) 1, D273): the
- * entry scripts' #define VERSION (one number for both scripts, D377) and, in every file git tracks under src/
+ * entry scripts' #define VERSION (one number for all scripts, D377) and, in every file git tracks under src/
  * and tools/, the banner's line "This file is part of
  * MicrolensReflectionRemoval script version ..." and its two "Released"
  * dates (one release, one date, in every file). Run it from the project
