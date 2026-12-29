@@ -4,7 +4,7 @@
 // publish.js - Released 2026-12-29
 // ----------------------------------------------------------------------------
 //
-// This file is part of MicrolensReflectionRemoval script version 1.0.21
+// This file is part of MicrolensReflectionRemoval script version 1.0.22
 //
 // Copyright (c) 2026 Brian Valente
 //

@@ -4,7 +4,7 @@
 // MLRBeforeAfter.js - Released 2026-12-29
 // ----------------------------------------------------------------------------
 //
-// This file is part of MicrolensReflectionRemoval script version 1.0.21
+// This file is part of MicrolensReflectionRemoval script version 1.0.22
 //
 // Copyright (c) 2026 Brian Valente
 //
@@ -23,7 +23,7 @@
    images can be linear or stretched, grey or in colour, and of different \
    sizes. Each frame has its own time, and can show the name of its file.<br/>
 
-#define VERSION "1.0.21"
+#define VERSION "1.0.22"
 #define TITLE   "MLR BeforeAfter"
 #define MLR_BUILD ""
 
