@@ -4,6 +4,13 @@ All notable changes to this project are documented here. The format follows [Kee
 
 Every copy that is handed out has the next number: 1.0.0, 1.0.1, 1.0.2. The number is in the title of the tool's window and beside the buttons at its bottom.
 
+## [1.0.17] - 2026-12-29
+
+### Changed
+
+- **The vanes' shadows are drawn where they lie in each reflection** after Fit edges (D404). A shadow is often up to 20 pixels beside the straight line through the middle, on one side of the hole and not on the other. That left light and dark double lines along the vanes; they are now much fainter. The tool uses such a place only when the inner and the outer half of the shadow agree on it.
+- Settings, process icons and histories of older versions load and give the same result as before. Settings saved with these places cannot be read by older versions.
+
 ## [1.0.16] - 2026-12-29
 
 ### Changed

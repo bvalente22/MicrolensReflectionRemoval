@@ -240,7 +240,18 @@ function MLRColourStack( stack, item, t, orders )
    const out = { copies: stack.copies.map( c => c.slice() ), hole: stack.hole.slice(), outer: stack.outer.slice(),
                  orders: orders.map( q => q[0] + "," + q[1] ), edges: e };
    if ( stack.vanes !== undefined )
-      out.vanes = JSON.parse( JSON.stringify( stack.vanes ) );
+      out.vanes = MLRColourVanes( stack.vanes );
+   return out;
+}
+
+/*
+ * The first pattern's vanes for the second colour's: all but the places of the
+ * single arms (D404), which are each reflection's own.
+ */
+function MLRColourVanes( vanes )
+{
+   const out = JSON.parse( JSON.stringify( vanes ) );
+   delete out.arms;
    return out;
 }
 
@@ -271,7 +282,7 @@ function MLRColourEdges( maps, result, found, key, options )
    // all of them are drawn so: they have one shape, and nothing else to be drawn with
    const entry = Object.assign( {}, fit.stack, { orders: Object.keys( fit.stack.edges.orders ).sort() } );
    if ( first.vanes !== undefined && entry.vanes !== undefined )
-      entry.vanes = Object.assign( JSON.parse( JSON.stringify( first.vanes ) ), { x: entry.vanes.x, y: entry.vanes.y, depth: entry.vanes.depth } );
+      entry.vanes = Object.assign( MLRColourVanes( first.vanes ), { x: entry.vanes.x, y: entry.vanes.y, depth: entry.vanes.depth } );
    found.adjust = MLRAdjustSetStack( MLRAdjustSetStack( found.adjust, second, null ), second, entry );
    found.edges.taken = true;
 }

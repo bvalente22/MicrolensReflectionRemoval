@@ -965,6 +965,8 @@ var MLR_STACK_LIGHT_KNOTS = [ 0.5, 1.06 ];
 #define MLR_STACK_LIGHT_MOST      50     // of a number of the light
 var MLR_STACK_EDGES_NUMBERS = [ 18, 26 ];    // of a reflection: move, hole place, light (three or five harmonics)
 #define MLR_STACK_FRINGE_MOST     0.2    // D310: the fringes' scale (radii)
+#define MLR_STACK_ARM_MOST        0.05   // D404: how far one arm's shadow may lie from its line (radii)
+#define MLR_STACK_ARM_ANGLE       2      // degrees: drawn so at angles this near the ones they were measured at
 #define MLR_STACK_RADIAL_MOST     64     // D311: the knots of the radial profile (2 to this many)
 
 /*
@@ -979,7 +981,10 @@ var MLR_STACK_EDGES_NUMBERS = [ 18, 26 ];    // of a reflection: move, hole plac
  * (D344: the telescope profile's angles these were fitted from) and profile
  * (D347: [ u0, wF, blur ] of MLRVaneProfile(), radii of the fitted pattern: the
  * shadows as the whole image shows them, drawn in place of width, depth and
- * blur) }, and when the
+ * blur) and arms (D404, design 7.88: { angles: [ degrees ], orders: { "m,n":
+ * two numbers per angle } }: how far each arm's shadow lies from its line in
+ * that reflection, radii along ( -sin a, cos a ), the arm along ( cos a,
+ * sin a ) first) }, and when the
  * edges were fitted (D306, design 7.45) edges: { centre: [ x, y ] (the point
  * the light is measured from, radii), channel and amounts: { "i,j": the
  * class's amount in it when they were fitted } (optional: the light stays what
@@ -1034,7 +1039,7 @@ function MLRNewStacks( fields )
       {
          const v = {};
          for ( const k in e.vanes )
-            if ( k !== "measured" && k !== "angles" && k !== "given" && k !== "profile" && MLR_STACK_VANES[k] === undefined )
+            if ( k !== "measured" && k !== "angles" && k !== "given" && k !== "profile" && k !== "arms" && MLR_STACK_VANES[k] === undefined )
                throw new Error( where + ".vanes: unknown field " + k );
          for ( const k in MLR_STACK_VANES )
          {
@@ -1058,6 +1063,21 @@ function MLRNewStacks( fields )
             if ( !Numbers( q, 3 ) || q.some( ( x, j ) => !(x >= MLR_STACK_VANE_PROFILE[j][0] && x <= MLR_STACK_VANE_PROFILE[j][1]) ) )
                throw new Error( where + ".vanes.profile must be [ u0, wF, blur ]" );
             v.profile = q.map( Number );
+         }
+         if ( e.vanes.arms !== undefined && e.vanes.arms !== null )
+         {
+            const q = e.vanes.arms;
+            if ( typeof q !== "object" || !(Numbers( q.angles, 1 ) || Numbers( q.angles, 2 )) || q.orders === null || typeof q.orders !== "object" )
+               throw new Error( where + ".vanes.arms must be { angles, orders }" );
+            const arms = {};
+            for ( const o of Object.keys( q.orders ).sort() )
+            {
+               if ( !/^-?[0-9]+,-?[0-9]+$/.test( o ) || !MLRReflectionKeyValid( o ) || !Numbers( q.orders[o], 2*q.angles.length ) ||
+                    q.orders[o].some( x => !(Math.abs( x ) <= MLR_STACK_ARM_MOST) ) )
+                  throw new Error( where + ".vanes.arms.orders[ \"" + o + "\" ] must be two numbers per angle, up to " + MLR_STACK_ARM_MOST );
+               arms[o] = q.orders[o].map( Number );
+            }
+            v.arms = { angles: q.angles.map( Number ), orders: arms };
          }
          out[key].vanes = v;
       }
@@ -1428,7 +1448,7 @@ function MLRStackLattice( lattice, stack )
    }
    L.vanes = MLRStackVanes( lattice.vanes, stack );
    if ( L.vanes !== null && L.vanes !== undefined && L.vanes.mode !== "mask" )
-      L.vaneLines = MLRStackVaneLines( stack );
+      L.vaneLines = MLRStackVaneLines( stack, L.vanes );
    L.epsilon = Math.min( 0.95, stack.hole[0]/scale );
    L.holeEdgeWidth = stack.hole[1]*R;
    if ( stack.hole[2] !== 0 || stack.hole[3] !== 0 )
@@ -1510,11 +1530,13 @@ function MLRStackVanes( vanes, stack )
 /*
  * D347 (design 7.61): the vane lines (MLRVaneLinesOf()) of a stack whose
  * shadows' profile was measured, or null. In radii of the donut. The same
- * profile is the same object: its tables are kept by it.
+ * profile is the same object: its tables are kept by it. D404 (design 7.88):
+ * for one reflection (MLRStackOrder()) with each arm where its shadow lies,
+ * while vanes, the shadows as drawn, are the ones that was measured on.
  */
 var s_MLRStackProfiles = new Map();
 
-function MLRStackVaneLines( stack )
+function MLRStackVaneLines( stack, vanes )
 {
    const v = stack.vanes;
    if ( v === undefined || v.profile === undefined || v.measured !== true || !(v.depth > 0) || !(stack.hole[0] > 0) )
@@ -1529,7 +1551,11 @@ function MLRStackVaneLines( stack )
       p = { kind: "fresnel", u0: v.profile[0], wF: v.profile[1]/scale, blur: v.profile[2]/scale, wFSeed: NaN };
       s_MLRStackProfiles.set( key, p );
    }
-   return { profile: p, offsets: null, placed: null, blurUnplaced: 0 };
+   const arms = (stack.own !== undefined && v.arms !== undefined) ? v.arms.orders[stack.own.order] : undefined;
+   if ( arms === undefined || vanes.anglesDeg.length !== v.arms.angles.length ||
+        v.arms.angles.some( ( a, k ) => !(Math.abs( a - vanes.anglesDeg[k] ) < MLR_STACK_ARM_ANGLE) ) )
+      return { profile: p, offsets: null, placed: null, blurUnplaced: 0 };
+   return { profile: p, offsets: { [stack.own.order]: arms.map( u => u/scale ) }, placed: { [stack.own.order]: arms.map( u => u !== 0 ) }, blurUnplaced: 0 };
 }
 
 /*
@@ -1619,7 +1645,8 @@ function MLRAdjustStackLines( adjust )
                                              ((e.hole[0] > 0) ? ", the hole's at " + P( e.hole[0] ) : "") + " of the radius; " : "") +
                   ((v !== undefined) ? "vanes " + (v.measured ? "measured" : "not measured") + ", crossing at (" + v.x.toFixed( 3 ) + ", " +
                                        v.y.toFixed( 3 ) + ") radii, depth " + v.depth.toFixed( 2 ) +
-                                       ((v.profile !== undefined) ? ", their profile measured" : "") + "; " : "") +
+                                       ((v.profile !== undefined) ? ", their profile measured" : "") +
+                                       ((v.arms !== undefined) ? ", each arm in its place in " + Object.keys( v.arms.orders ).length + " of the reflections" : "") + "; " : "") +
                   // D312: the reflection in the middle
                   ((e.edges !== undefined && e.edges.ghosts !== undefined) ? Object.keys( e.edges.ghosts ).map( k =>
                      "around the star " + ((e.edges.ghosts[k].copies !== undefined) ? e.edges.ghosts[k].copies.length + " donuts" : "a donut") + " of " +

@@ -178,10 +178,16 @@ function Ring( img, m, n, d, dx, dy, weight )
             for ( const g of d.vanes.angles )
                if ( Math.abs( (v - d.y)*Math.cos( g*Math.PI/180 ) - (u - d.x)*Math.sin( g*Math.PI/180 ) ) < d.vanes.half )
                   shade *= 1 - d.vanes.depth;
-         // d.strips: { angles, u0, w (radii) }: the same as thin strips cast it
+         // d.strips: { angles, u0, w (radii) }: the same as thin strips cast it;
+         // d.arms (D404): how far each arm lies beside its line, two per angle
          if ( d.strips !== undefined )
-            for ( const g of d.strips.angles )
-               shade *= STRIP( (v - d.y)*Math.cos( g*Math.PI/180 ) - (u - d.x)*Math.sin( g*Math.PI/180 ), d.strips.u0, d.strips.w );
+            d.strips.angles.forEach( ( g, k ) =>
+            {
+               const c1 = Math.cos( g*Math.PI/180 );
+               const s1 = Math.sin( g*Math.PI/180 );
+               const arm = (d.arms === undefined) ? 0 : d.arms[((u - d.x)*c1 + (v - d.y)*s1 >= 0) ? 2*k : 2*k + 1];
+               shade *= STRIP( (v - d.y)*c1 - (u - d.x)*s1 - arm, d.strips.u0, d.strips.w );
+            } );
          const value = shade*lit*Math.exp( -d.fall*(u*a + v*b)/len - side*(v*a - u*b)/len );
          at.push( [ j*N + i, value ] );
          mean += value;
@@ -986,6 +992,118 @@ Test( "found (D347): the shadows of thin strips, with their fringes, measured on
    const After = f => Left( scene, Q.MLRApplyStack( Q.MLRNewAdjust( {} ), f, scene.result ) );
    assert.ok( After( found ) < 0.9*After( plain ), After( found ) + " against " + After( plain ) );
    assert.equal( Fit( { images: null } ).stack.vanes.profile, undefined );
+}, { slow: true } );
+
+Test( "the arms' places in the adjust (D404): kept through JSON; each arm's shadow drawn beside its line, in that reflection alone, while the vanes are at the angles it was measured at; a bad value is an error, named", () =>
+{
+   const L = Lattice( { vanes: { anglesDeg: [ 40, 130 ], width: 0.03, depth: 0.6, flank: 0, mode: "model", source: "profile" } } );
+   const ROW = [ 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0 ];
+   const With = ( arms, more ) => Adjust( { hole: [ 0.5, 0.05, 0, 0 ], outer: [ 1, 0.05 ], orders: [ "1,0", "-1,0" ],
+                                            vanes: Object.assign( {}, VANED, { x: 0, angles: undefined, profile: [ 0.3, 0.06, 0.008 ] }, arms ),
+                                            edges: { centre: [ 0, 0 ], orders: { "1,0": ROW, "-1,0": ROW } } }, more );
+   const Arms = ( list, angles ) => ({ arms: { angles: angles || [ 40, 130 ], orders: { "1,0": list } } });
+   const a = With( Arms( [ 0.045, 0, 0, -0.03 ] ) );
+   assert.equal( Q.MLRAdjustToJSON( Q.MLRAdjustFromJSON( Q.MLRAdjustToJSON( a ) ) ), Q.MLRAdjustToJSON( a ) );
+   assert.deepEqual( Array.from( a.stacks.S1.vanes.arms.orders["1,0"] ), [ 0.045, 0, 0, -0.03 ] );
+   assert.throws( () => With( Arms( [ 0.045, 0 ] ) ), /vanes\.arms\.orders\[ "1,0" \]/ );
+   assert.throws( () => With( Arms( [ 0.2, 0, 0, 0 ] ) ), /vanes\.arms\.orders\[ "1,0" \]/ );
+   assert.throws( () => With( { arms: { angles: [ 40, 130, 200 ], orders: {} } } ), /vanes\.arms/ );
+   const Draw = ( adjust, lattice ) => Layer( { lattices: [ lattice || L ], sources: [ { id: "S1", x: N/2, y: N/2, lattices: [ lattice || L ], ghosts: [] } ] }, adjust );
+   const layer = Draw( a );
+   const plain = Draw( With( {} ) );
+   // where the light missing across an arm has its middle, radii from the line
+   const Middle = ( image, m, angle ) =>
+   {
+      const at = Q.MLROrderPosition( m, 0, Q.MLRLatticeGeometry( L ), 0, 0 );
+      const none = s_none;
+      const c = Math.cos( angle*Math.PI/180 );
+      const s = Math.sin( angle*Math.PI/180 );
+      let sum = 0;
+      let mean = 0;
+      for ( let t = -0.12; t <= 0.1201; t += 0.004 )
+         for ( let r = 0.62; r < 0.9; r += 0.004 )
+         {
+            const q = Math.round( N/2 + at.y + R*(r*s + t*c) )*N + Math.round( N/2 + at.x + R*(r*c - t*s) );
+            const d = Math.max( 0, 0.8 - image[q]/none[q] );
+            sum += d;
+            mean += d*t;
+         }
+      return mean/sum;
+   };
+   const s_none = Draw( With( { depth: 0 } ) );
+   const line = [ 40, 220, 130, 310 ].map( g => Middle( plain, 1, g ) );
+   const own = [ 40, 220, 130, 310 ].map( g => Middle( layer, 1, g ) );
+   // (measured along each arm's own normal: turned round on the second arm of a line)
+   [ 0.045, 0, 0, 0.03 ].forEach( ( d, k ) => Near( own[k] - line[k], d, 0.006, "arm " + k ) );
+   Near( Middle( layer, -1, 40 ), Middle( plain, -1, 40 ), 1e-9, "another reflection" );
+   // vanes at other angles than these were measured at: on their lines
+   assert.deepEqual( Draw( With( Arms( [ 0.045, 0, 0, -0.03 ], [ 50, 140 ] ) ) ), plain, "measured at other angles" );
+   assert.ok( Q.MLRAdjustStackLines( a ).join( "\n" ).includes( "each arm in its place in 1 of the reflections" ) );
+} );
+
+Test( "the arms' places (D404): believed only when each half of an arm bears out the other's: on noise none, halves that say different things none, else those that gain", () =>
+{
+   const o = { vaneStep: 0.005, vaneMean: 0.09, vaneArms: 0.006, vaneArmsMost: 0.03, sure: 3 };
+   const table = Q.MLRVaneTable( { u0: 0.3, wF: 0.05, blur: 0.01 }, 0.003, 0, 0 );
+   // At( order, arm, part ): the shadow's place (radii along the row)
+   const Find = ( At, noise, seed ) =>
+   {
+      let s = seed;
+      const U = () => ((s = (s*1103515245 + 12345) % 2147483648) + 0.5)/2147483648;
+      const rows = [];
+      for ( const order of [ "1,0", "0,1", "-1,0", "0,-1", "1,1", "-1,-1" ] )
+         for ( let arm = 0; arm < 4; ++arm )
+            for ( const part of [ 0, 1 ] )
+               rows.push( { order, arm, part, side: (arm % 2 === 0) ? 1 : -1, at: 0, y: Array.from( { length: 53 }, ( unused, t ) =>
+                  0.8*(Q.MLRVaneTableAt( table, Math.abs( (t - 26)*o.vaneStep - At( order, arm, part ) ) ) - 1) +
+                  noise*Math.sqrt( -2*Math.log( U() ) )*Math.cos( 2*Math.PI*U() ) ) } );
+      return Q.MLREdgesArms( rows, table, 4, o, () => {} );
+   };
+   for ( let seed = 1; seed <= 20; ++seed )
+   {
+      assert.equal( Find( () => 0, 0.1, seed ), null, "on their lines, noise " + seed );
+      assert.equal( Find( ( order, arm, part ) => (part === 0) ? 0.008 : -0.008, 0.1, seed ), null, "halves apart, noise " + seed );
+      const own = Find( ( order, arm ) => (order === "1,0" && arm < 2) ? 0.012 : 0, 0.05, seed );
+      assert.ok( own !== null, "two arms beside their lines, noise " + seed );
+      // (along the line's normal: the second arm's row runs the other way)
+      Near( own["1,0"][0], 0.012, 0.003, "arm 0" );
+      Near( own["1,0"][1], -0.012, 0.003, "arm 1" );
+      for ( const order of Object.keys( own ) )
+         if ( order !== "1,0" )
+            own[order].forEach( v => Near( v, 0, 0.004, "another, (" + order + ")" ) );
+   }
+} );
+
+Test( "found (D404): shadows of single arms beside their lines, each reflection its own; less is left than with all on the lines", () =>
+{
+   const strips = { angles: [ 40, 130 ], u0: 0.35, w: 0.055 };
+   const ARMS = { "1,0": [ 0.014, 0, 0, -0.012 ], "-1,0": [ -0.012, 0.014, 0, 0 ], "0,1": [ 0, -0.014, 0.012, 0 ], "1,1": [ 0, 0.013, 0, 0.013 ] };
+   const scene = Scene( { donut: { fringe: 0.03, soft: 0.03, strips }, orders: INNER, seed: 5,
+                          odd: Object.fromEntries( Object.keys( ARMS ).map( o => [ o, { donut: { arms: ARMS[o] } } ] ) ),
+                          lattice: { maxOrder: 1, vanes: { anglesDeg: [ 40, 130 ], width: 0.03, depth: 0.6, flank: 0, mode: "model", source: "profile" } } } );
+   const Fit = more => Q.MLRFitEdges( scene.maps, scene.result, Q.MLRNewAdjust( {} ),
+                                      Object.assign( { centre: false, binning: 12, images: { data: [ scene.image ], width: N, height: N } }, more || {} ) );
+   const found = Fit();
+   assert.ok( found.found, found.reason );
+   const arms = found.stack.vanes.arms;
+   assert.ok( arms !== undefined, "measured" );
+   // where every shadow lies, from the middle of its reflection: its line through
+   // the hole's middle (each fitted a little beside the true one), and the arm
+   const Lies = ( x, y, own, k ) =>
+   {
+      const g = strips.angles[k >> 1]*Math.PI/180;
+      return -x*Math.sin( g ) + y*Math.cos( g ) + own;
+   };
+   for ( const o of INNER.map( q => q[0] + "," + q[1] ) )
+      for ( let k = 0; k < 4; ++k )
+      {
+         const v = found.stack.edges.orders[o];
+         Near( Lies( v[2], v[3], (arms.orders[o] || [ 0, 0, 0, 0 ])[k], k ), Lies( TRUE.x, TRUE.y, (ARMS[o] || [ 0, 0, 0, 0 ])[k], k ), 0.006, "(" + o + ") arm " + k );
+      }
+   const lines = Fit( { vaneArms: 0 } );
+   assert.equal( lines.stack.vanes.arms, undefined );
+   const After = f => Left( scene, Q.MLRApplyStack( Q.MLRNewAdjust( {} ), f, scene.result ) );
+   assert.ok( After( found ) < 0.95*After( lines ), After( found ) + " against " + After( lines ) );
 }, { slow: true } );
 
 Test( "not found (D316, D317): filled discs get no hole, a ring without vanes no cross; vanes by hand or of a profile are not looked for", () =>

@@ -116,6 +116,8 @@ var MLR_EDGES_OPTIONS = {
    vaneStep:       0.005,
    vaneArm:        [ 0.1, 0.9 ],   // along it, from this far outside the hole's edge to this radius
    vaneShapeLeast: 9,       // what the profile has to gain (chi-square, in units of what it leaves)
+   vaneArms:       0.006,   // D404: how far one arm's shadow lies from its line (sigma, radii; 0: all on the lines)
+   vaneArmsMost:   0.03,    // looked for this far
    onlyVanes:      false,   // D335: nothing but these shadows is wanted (MLRVaneLook())
    lightOwn:       [ 0.1, 0.3, 1 ],       // D398: that last number is one of these, by
    sectors:        16,      // a reflection's cells in so many sectors
@@ -542,6 +544,7 @@ function MLREdgesDonuts( r, R, g, Each )
    const sn = g.angles.map( a => Math.sin( a ) );
    const cs = g.angles.map( a => Math.cos( a ) );
    const beside = g.angles.map( ( a, k ) => -hx*sn[k] + hy*cs[k] );
+   const arms = (r.arms !== undefined && r.arms.length === 2*lines) ? r.arms : null;   // D404
    const wide = 2*g.half/ro;
    const soft = Math.sqrt( Wo*Wo/(R*R) + g.blur*g.blur )/ro;
    const vaneReach = (wide + soft)/2;
@@ -606,7 +609,8 @@ function MLREdgesDonuts( r, R, g, Each )
             e *= MLRRadialValue( radial, a );
          for ( let k = 0; k < lines; ++k )
          {
-            const x = Math.abs( a*(sp*cs[k] - cp*sn[k]) - beside[k] );
+            const own = (arms === null) ? 0 : arms[(cp*cs[k] + sp*sn[k] >= 0) ? 2*k : 2*k + 1]/ro;
+            const x = Math.abs( a*(sp*cs[k] - cp*sn[k]) - beside[k] - own );
             if ( strip !== null )
                e *= MLRVaneTableAt( strip, x );
             else if ( x < vaneReach )
@@ -1698,7 +1702,9 @@ function MLREdgesAround( images, result, adjust, ref, at, pupil, known, Log )
  * of the light there, less a straight line through both ends. Their mean (the
  * quiet rows count most, what lies far off is left out) is fitted by the strip's
  * half width u0, the fringes' scale wF (near fringe, radii: sqrt( lambda 2 h ),
- * the light goes through the gap h twice) and a blur.
+ * the light goes through the gap h twice) and a blur. Then (D404) where the
+ * shadow of each arm lies (MLREdgesArms()), and the profile again with every
+ * row moved there.
  *
  * images: as MLREdgesAround()'s; With( entry ): the controls with the entry;
  * entry: with its vanes, as fitted; at( order ): the middle of its hole (px);
@@ -1808,7 +1814,7 @@ function MLREdgesStrip( images, result, With, entry, orders, at, angles, ref, R,
                   }
                } );
                if ( noise < 0.8 && sum < 0 )
-                  rows.push( { y: line, f: drawn, at: mean/sum, w: 1/Math.pow( Math.max( 0.05, noise ), 2 ) } );
+                  rows.push( { y: line, f: drawn, at: mean/sum, w: 1/Math.pow( Math.max( 0.05, noise ), 2 ), order, part, side, arm: 2*angles.indexOf( a ) + ((side > 0) ? 0 : 1) } );
             }
    }
    if ( rows.length < 6 )
@@ -1844,7 +1850,7 @@ function MLREdgesStrip( images, result, With, entry, orders, at, angles, ref, R,
             e += q[1]*q[1]*(q[0] - a/b)*(q[0] - a/b);
       return { v: a/b, e: Math.max( 0.005, Math.sqrt( e )/b ) };
    } );
-   const real = Mean( "y" );
+   let real = Mean( "y" );
    const drawn = Mean( "f" ).map( q => q.v );
    // the sky under the rows is free
    const Left = m =>
@@ -1867,35 +1873,41 @@ function MLREdgesStrip( images, result, With, entry, orders, at, angles, ref, R,
    };
    const lo = [ 0.03, 0.4*fringe, 0.002 ].map( Math.log );
    const hi = [ 2.5, 2.5*fringe, 0.05 ].map( Math.log );
-   let best = null;
-   for ( const u of [ 0.15, 0.4, 1 ] )
+   const Fitted = () =>
    {
-      let p = [ Math.log( u ), Math.log( fringe ), Math.log( 0.015 ) ];
-      let cost = Cost( p );
-      let step = 0.3;
-      while ( step > 0.01 )
+      real = Mean( "y" );
+      let best = null;
+      for ( const u of [ 0.15, 0.4, 1 ] )
       {
-         MLRHeartbeat( "edges" );
-         let moved = false;
-         for ( let i = 0; i < 3; ++i )
-            for ( const q of [ step, -step ] )
-            {
-               const p1 = p.slice();
-               p1[i] = Math.min( hi[i], Math.max( lo[i], p1[i] + q ) );
-               const c1 = Cost( p1 );
-               if ( c1 < cost )
+         let p = [ Math.log( u ), Math.log( fringe ), Math.log( 0.015 ) ];
+         let cost = Cost( p );
+         let step = 0.3;
+         while ( step > 0.01 )
+         {
+            MLRHeartbeat( "edges" );
+            let moved = false;
+            for ( let i = 0; i < 3; ++i )
+               for ( const q of [ step, -step ] )
                {
-                  p = p1;
-                  cost = c1;
-                  moved = true;
+                  const p1 = p.slice();
+                  p1[i] = Math.min( hi[i], Math.max( lo[i], p1[i] + q ) );
+                  const c1 = Cost( p1 );
+                  if ( c1 < cost )
+                  {
+                     p = p1;
+                     cost = c1;
+                     moved = true;
+                  }
                }
-            }
-         if ( !moved )
-            step /= 2;
+            if ( !moved )
+               step /= 2;
+         }
+         if ( best === null || cost < best.cost )
+            best = { p, cost };
       }
-      if ( best === null || cost < best.cost )
-         best = { p, cost };
-   }
+      return best;
+   };
+   const best = Fitted();
    const before = Left( drawn );
    const least = Math.max( 1, best.cost/(D.length - 4) );
    const table = Table( best.p );
@@ -1906,8 +1918,131 @@ function MLREdgesStrip( images, result, With, entry, orders, at, angles, ref, R,
         best.p.map( q => Math.exp( q ).toFixed( 4 ) ).join( ", " ) + " (fringes of " + fringe.toFixed( 4 ) + " expected)" );
    if ( !(before - best.cost >= o.vaneShapeLeast*least) )
       return null;
-   return { u0: Math.exp( best.p[0] ), wF: Math.exp( best.p[1] ), blur: Math.exp( best.p[2] ),
-            depth: 1 - Math.min( ...table.values ), rows: rows.length, before, after: best.cost };
+   // D404: with every row moved to where its shadow lies, the profile is sharper
+   const arms = (o.vaneArms > 0) ? MLREdgesArms( rows, table, 2*angles.length, o, Log ) : null;
+   let sharp = best;
+   if ( arms !== null )
+   {
+      for ( const r of rows )
+         r.at += ((arms[r.order] !== undefined) ? arms[r.order][r.arm] : 0)*r.side/o.vaneStep;
+      sharp = Fitted();
+      Log( "   and with every arm where its shadow lies: " + Row( real.map( q => q.v ) ) + "; " + sharp.p.map( q => Math.exp( q ).toFixed( 4 ) ).join( ", " ) );
+   }
+   return { u0: Math.exp( sharp.p[0] ), wF: Math.exp( sharp.p[1] ), blur: Math.exp( sharp.p[2] ),
+            depth: 1 - Math.min( ...Table( sharp.p ).values ), rows: rows.length, before, after: best.cost, arms };
+}
+
+/*
+ * D404 (design 7.88): how far the shadow of each arm of the vanes lies from
+ * its line, in each reflection: not quite on it, and not the same in all.
+ * rows: MLREdgesStrip()'s (an arm's inner and its outer half, a row each);
+ * table: the shadows' profile; count: arms. For every row what is left with
+ * the profile moved across it, its depth and the light under it free; for an
+ * arm the place that leaves least on its rows, held near the line. It has to
+ * bear out: the place that one half gives must leave less on the other half,
+ * over all of them by o.sure times the error, and then for the arms that gain
+ * themselves. Returns { "m,n": [ radii along ( -sin a, cos a ), by arm; 0: on
+ * the line ] } or null.
+ */
+function MLREdgesArms( rows, table, count, o, Log )
+{
+   const step = 0.0005;
+   const most = Math.round( o.vaneArmsMost/step );
+   const n = (rows[0].y.length - 1)/2;
+   const span = Math.min( n, Math.round( o.vaneMean/o.vaneStep ) );
+   const cells = 2*span + 1;
+   const Mean = list => list.reduce( ( s, v ) => s + v, 0 )/list.length;
+   const Dot = ( a, b ) => a.reduce( ( s, v, t ) => s + v*b[t], 0 );
+   const Less = ( a, b, k ) => a.map( ( v, t ) => v - k*b[t] );
+   const together = new Float64Array( span + 1 );   // of the rows' noise with itself, so many cells apart
+   for ( const r of rows )
+   {
+      const cut = r.y.slice( n - span, n + span + 1 );
+      const my = Mean( cut );
+      const y = cut.map( v => v - my );
+      const Shadow = k =>
+      {
+         const q = y.map( ( v, t ) => MLRVaneTableAt( table, Math.abs( (t - span - r.at)*o.vaneStep - k*step ) ) );
+         const mq = Mean( q );
+         return q.map( v => v - mq );
+      };
+      const line = Shadow( 0 );
+      let least = null;
+      r.left = [];
+      r.rise = [];
+      for ( let k = -most; k <= most; ++k )
+      {
+         const f = Shadow( k );
+         const deep = Math.max( 0, Dot( f, y )/Math.max( 1e-12, Dot( f, f ) ) );
+         const e = Less( y, f, deep );
+         const left = Dot( e, e );
+         const d = Less( f, line, 1 );
+         r.left.push( left );
+         r.rise.push( Dot( d, d ) );
+         if ( least === null || left < least.left )
+            least = { left, e, deep };
+      }
+      const unit = Math.max( 1e-12, least.left )/(cells - 3);
+      r.left = r.left.map( v => v/unit );
+      // what a shadow of that depth leaves on the line when it is drawn at k
+      r.rise = r.rise.map( v => v*least.deep*least.deep/unit );
+      for ( let k = 0; k <= span; ++k )
+         together[k] += Dot( least.e.slice( k ), least.e.slice( 0, cells - k ) )/unit;
+   }
+   // the cells of a row are not independent
+   let factor = 1;
+   for ( let k = 1; k <= span && together[k] > 0.05*together[0]; ++k )
+      factor += 2*together[k]/together[0];
+   const Left = ( r, k ) => r.left[k + most]/factor;
+   const Place = list =>
+   {
+      let best = { cost: Infinity, k: 0 };
+      for ( let k = -most; k <= most; ++k )
+      {
+         const cost = list.reduce( ( s, r ) => s + Left( r, k ), 0 ) + Math.pow( k*step/o.vaneArms, 2 );
+         if ( cost < best.cost )
+            best = { cost, k };
+      }
+      return best.k;
+   };
+   const own = {};
+   const text = [];
+   let sum = 0;
+   let error = 0;
+   for ( const order of Array.from( new Set( rows.map( r => r.order ) ) ) )
+   {
+      MLRHeartbeat( "edges" );
+      for ( let arm = 0; arm < count; ++arm )
+      {
+         const halves = rows.filter( r => r.order === order && r.arm === arm );
+         if ( halves.length !== 2 )
+            continue;
+         let gain = 0;
+         let noise = 0;
+         halves.forEach( ( r, i ) =>
+         {
+            const k = Place( [ halves[1 - i] ] );
+            gain += Left( r, 0 ) - Left( r, k );
+            // moved so far, what is left rises by q when the shadow is on the
+            // line, and noise changes that by 2 sqrt( q )
+            noise += 4*r.rise[k + most]/factor;
+         } );
+         sum += gain;
+         error += noise;
+         const k = Place( halves );
+         // (the end of the search is no place)
+         if ( k !== 0 && Math.abs( k ) < most && gain > Math.sqrt( noise ) )
+         {
+            if ( own[order] === undefined )
+               own[order] = new Array( count ).fill( 0 );
+            own[order][arm] = k*step*halves[0].side;
+            text.push( "(" + order + ") " + arm + ": " + (1000*k*step*halves[0].side).toFixed( 1 ) + " [" + gain.toFixed( 1 ) + " +- " + Math.sqrt( noise ).toFixed( 1 ) + "]" );
+         }
+      }
+   }
+   error = Math.sqrt( error );
+   Log( "arms beside their lines (1/1000 radii; " + factor.toFixed( 1 ) + " cells together): " + sum.toFixed( 1 ) + " +- " + error.toFixed( 1 ) + " on the other half of each; " + text.join( ", " ) );
+   return (text.length > 0 && sum >= o.sure*error) ? own : null;
 }
 
 // ----------------------------------------------------------------------------
@@ -2389,6 +2524,16 @@ function MLRFitEdges( maps, result, adjust, options )
          out.vanes.depth = strip.depth;
          out.vanes.profile = strip;
          shared.strip = MLRVaneTable( { u0: strip.u0, wF: strip.wF/z.outer, blur: strip.blur/z.outer }, grid.f/(R*z.outer), 0, 0 );
+         if ( strip.arms !== null )
+         {
+            const list = {};
+            for ( const order of Object.keys( strip.arms ) )
+               list[order] = strip.arms[order].map( v => Round( v, 4 ) );
+            entry.vanes.arms = { angles: angles.map( a => Round( a, 2 ) ), orders: list };
+            for ( const r of whole )
+               if ( list[r.order] !== undefined )
+                  r.arms = list[r.order];
+         }
          Lit();
          Orders();
       }

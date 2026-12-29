@@ -247,6 +247,14 @@ Test( "drawn: one ring at t times the angle, the size and the hole the pattern's
 // A click
 // ----------------------------------------------------------------------------
 
+Test( "the pattern's vanes for the second grid (D404): all but the places of single arms, which are each reflection's own; the pattern's stay", () =>
+{
+   const vanes = { x: 0, y: 0, width: 0.03, depth: 0.5, blur: 0, measured: true, angles: [ 40, 130 ], profile: [ 0.3, 0.05, 0.01 ] };
+   const first = Object.assign( {}, vanes, { arms: { angles: [ 40, 130 ], orders: { "1,0": [ 0.01, 0, 0, 0 ] } } } );
+   assert.equal( JSON.stringify( Q.MLRColourVanes( first ) ), JSON.stringify( vanes ) );
+   assert.ok( first.arms !== undefined );
+} );
+
 Test( "a click: the t that has a place there; none on the pattern itself or far from every place", () =>
 {
    const L = Lattice();
