@@ -98,7 +98,7 @@ Test( "xri: updates.xri of a made-up archive parses; fileName, sha1, releaseDate
    assert.equal( x.package.releaseDate, "20261206" );
    assert.deepEqual( x.platform, { os: "all", arch: "noarch", version: "1.9.6:1.9.6" } );
    assert.deepEqual( x.remove, [ "src/scripts/MicrolensReflectionRemoval", "rsc/icons/script/MicrolensReflectionRemoval",
-                                 "doc/scripts/MicrolensReflectionRemoval", "doc/scripts/MLRFixStarGlow" ] );
+                                 "doc/scripts/MicrolensReflectionRemoval", "doc/scripts/MLRFixStarGlow", "doc/scripts/MLRBeforeAfter" ] );
    assert.equal( x.title, "MicrolensReflectionRemoval script version 1.0.0-rc.1" );
    assert.ok( !/https?:|serverURL|<Signature/.test( text ), "an address or a signature" );
    // the reader refuses what PixInsight would
@@ -121,22 +121,23 @@ Test( "signatures (D383): each goes to its own entry script whatever its file is
 {
    // the real entry scripts, whose feature ids the signatures name
    const scripts = P.ENTRIES.map( e => ( { name: path.basename( e ), text: fs.readFileSync( path.join( ROOT, e ), "utf8" ) } ) );
-   assert.deepEqual( scripts.map( s => s.name ), [ "MicrolensReflectionRemoval.js", "MLRFixStarGlow.js" ] );
+   assert.deepEqual( scripts.map( s => s.name ), [ "MicrolensReflectionRemoval.js", "MLRFixStarGlow.js", "MLRBeforeAfter.js" ] );
    const changed = new Date( "2026-12-28T11:00:00-00:00" );
    const Match = list => P.MatchSignatures( list.map( ( [ file, text ] ) => ( { file, text } ) ), scripts, changed );
    const main = [ "a.xsgn", MadeUpSignature( "MicrolensReflectionRemoval" ) ];
    const glow = [ "b.xsgn", MadeUpSignature( "MLRFixStarGlow" ) ];
+   const anim = [ "d.xsgn", MadeUpSignature( "MLRBeforeAfter" ) ];
    assert.deepEqual( Match( [] ), [] );
-   for ( const list of [ [ main, glow ], [ glow, main ] ] )
-      assert.deepEqual( Match( list ).map( s => s.file + " " + s.name ), [ "a.xsgn MicrolensReflectionRemoval.xsgn", "b.xsgn MLRFixStarGlow.xsgn" ] );
-   assert.throws( () => Match( [ main ] ), /no signature of MLRFixStarGlow\.js/ );
-   assert.throws( () => Match( [ glow ] ), /no signature of MicrolensReflectionRemoval\.js/ );
-   assert.throws( () => Match( [ main, main, glow ] ), /two signatures/ );
-   assert.throws( () => Match( [ main, glow, [ "c.xsgn", MadeUpSignature( "Another" ) ] ] ), /signs Another/ );
-   assert.throws( () => Match( [ main, [ "b.xsgn", MadeUpSignature( "MLRFixStarGlow", { time: "2026-12-28T10:59:00.000Z" } ) ] ] ), /older.*sign MLRFixStarGlow\.js again/ );
-   assert.throws( () => Match( [ main, [ "b.xsgn", MadeUpSignature( "MLRFixStarGlow", { developer: "Other" } ) ] ] ), /different developers/ );
+   for ( const list of [ [ main, glow, anim ], [ anim, glow, main ] ] )
+      assert.deepEqual( Match( list ).map( s => s.file + " " + s.name ), [ "a.xsgn MicrolensReflectionRemoval.xsgn", "b.xsgn MLRFixStarGlow.xsgn", "d.xsgn MLRBeforeAfter.xsgn" ] );
+   assert.throws( () => Match( [ main, anim ] ), /no signature of MLRFixStarGlow\.js/ );
+   assert.throws( () => Match( [ glow, anim ] ), /no signature of MicrolensReflectionRemoval\.js/ );
+   assert.throws( () => Match( [ main, main, glow, anim ] ), /two signatures/ );
+   assert.throws( () => Match( [ main, glow, anim, [ "c.xsgn", MadeUpSignature( "Another" ) ] ] ), /signs Another/ );
+   assert.throws( () => Match( [ main, anim, [ "b.xsgn", MadeUpSignature( "MLRFixStarGlow", { time: "2026-12-28T10:59:00.000Z" } ) ] ] ), /older.*sign MLRFixStarGlow\.js again/ );
+   assert.throws( () => Match( [ main, anim, [ "b.xsgn", MadeUpSignature( "MLRFixStarGlow", { developer: "Other" } ) ] ] ), /different developers/ );
    for ( const bad of [ "", "<xsgn version=\"1.0\"></xsgn>", MadeUpSignature( "MLRFixStarGlow", { code: "" } ), MadeUpSignature( "MLRFixStarGlow", { time: "x" } ) ] )
-      assert.throws( () => Match( [ main, [ "b.xsgn", bad ] ] ), /not a signature file/ );
+      assert.throws( () => Match( [ main, anim, [ "b.xsgn", bad ] ] ), /not a signature file/ );
 } );
 
 Test( "signatures: --xsgn takes files and folders; a folder without any and a missing file are refused", () =>

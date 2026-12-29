@@ -1,0 +1,299 @@
+// ----------------------------------------------------------------------------
+// MicrolensReflectionRemoval - Node.js test (not shipped)
+// ----------------------------------------------------------------------------
+// MLRAnimFrames.test.js - Released 2026-12-29
+// ----------------------------------------------------------------------------
+//
+// This file is part of MicrolensReflectionRemoval script version 0.0.1
+//
+// Copyright (c) 2026 Brian Valente
+//
+// Use of this source code is governed by the MIT License, which can be found
+// in the LICENSE file at the root of this distribution.
+// ----------------------------------------------------------------------------
+
+/*
+ * Tests of MLR BeforeAfter's frames (design section 15; MLRAnimFrames.js): the
+ * canvas of images that differ in size, the region, the size of the output,
+ * the reduction by areas, linear or not, and how each frame is brightened.
+ */
+
+"use strict";
+
+const path = require( "node:path" );
+const { ROOT, assert, Test, Near } = require( "./harness.js" );
+const PJSRNode = require( "../../tools/pjsr-node.js" );
+
+const F = PJSRNode.Load( path.join( ROOT, "src", "core", "MLRAnimFrames.js" ) ).context;
+const Plain = x => JSON.parse( JSON.stringify( x ) );
+
+function Stats( med, sigma, nc )
+{
+   const c = [];
+   for ( let k = 0; k < (nc || 1); ++k )
+      c.push( { med, sigma, count: 1000 } );
+   return { channels: c, median: med };
+}
+
+/*
+ * An image reduced whole, its rows given in portions of so many.
+ */
+function Reduce( image, w, h, canvas, region, out, rows )
+{
+   const size = { width: w, height: h };
+   const r = new F.MLRAnimReducer( size, F.MLRAnimPlace( canvas, size ), region, out );
+   for ( let y = r.y0; y < r.y1; y += rows )
+   {
+      const n = Math.min( rows, r.y1 - y );
+      const a = new Float32Array( n*(r.x1 - r.x0) );
+      for ( let j = 0, q = 0; j < n; ++j )
+         for ( let x = r.x0; x < r.x1; ++x, ++q )
+            a[q] = image[(y + j)*w + x];
+      r.addRows( a, y, n );
+   }
+   return r.result();
+}
+
+Test( "BeforeAfter: the canvas takes the largest width and the largest height; a smaller image lies in its middle", () =>
+{
+   const canvas = F.MLRAnimCanvas( [ { width: 100, height: 40 }, { width: 60, height: 80 }, { width: 61, height: 41 } ] );
+   assert.deepEqual( Plain( canvas ), { width: 100, height: 80 } );
+   assert.deepEqual( Plain( F.MLRAnimPlace( canvas, { width: 60, height: 80 } ) ), { x: 20, y: 0 } );
+   assert.deepEqual( Plain( F.MLRAnimPlace( canvas, { width: 61, height: 41 } ) ), { x: 19, y: 19 } );
+} );
+
+Test( "BeforeAfter: a region is kept inside the canvas; none, or a click, is the whole", () =>
+{
+   const canvas = { width: 100, height: 80 };
+   const whole = { x: 0, y: 0, width: 100, height: 80 };
+   assert.deepEqual( Plain( F.MLRAnimRegion( canvas, null ) ), whole );
+   assert.deepEqual( Plain( F.MLRAnimRegion( canvas, { x: 10, y: 10, width: 3, height: 50 } ) ), whole );
+   assert.deepEqual( Plain( F.MLRAnimRegion( canvas, { x: -5.2, y: 30.4, width: 45.2, height: 100 } ) ), { x: 0, y: 30, width: 40, height: 50 } );
+} );
+
+Test( "BeforeAfter: the output is reduced to its longest side and never enlarged", () =>
+{
+   assert.deepEqual( Plain( F.MLRAnimOutputSize( { width: 9576, height: 6388 }, 1200 ) ), { width: 1200, height: 801 } );
+   assert.deepEqual( Plain( F.MLRAnimOutputSize( { width: 300, height: 700 }, 1200 ) ), { width: 300, height: 700 } );
+   assert.deepEqual( Plain( F.MLRAnimOutputSize( { width: 5000, height: 2 }, 100 ) ), { width: 100, height: 1 } );
+} );
+
+Test( "BeforeAfter: the reduction gives the means over the areas, in any portions of rows, and keeps the light", () =>
+{
+   const w = 23;
+   const h = 17;
+   const image = new Float32Array( w*h ).map( ( v, q ) => ((q*7919) % 101)/101 );
+   const whole = { x: 0, y: 0, width: w, height: h };
+   const same = Reduce( image, w, h, { width: w, height: h }, whole, { width: w, height: h }, 5 );
+   assert.ok( same.every( ( v, q ) => Math.abs( v - image[q] ) < 1e-6 ), "at its own size: the image itself" );
+   const out = { width: 9, height: 7 };
+   const a = Reduce( image, w, h, { width: w, height: h }, whole, out, 1 );
+   const b = Reduce( image, w, h, { width: w, height: h }, whole, out, 100 );
+   assert.ok( a.every( ( v, q ) => Math.abs( v - b[q] ) < 1e-6 ), "the portions make no difference" );
+   const mean = c => c.reduce( ( s, v ) => s + v, 0 )/c.length;
+   Near( mean( a ), mean( image ), 1e-6 );
+   const flat = Reduce( new Float32Array( w*h ).fill( 0.3 ), w, h, { width: w, height: h }, whole, out, 4 );
+   assert.ok( flat.every( v => Math.abs( v - 0.3 ) < 1e-6 ), "an even image stays even" );
+   // by hand: 4 pixels in a row to 3
+   const four = Reduce( Float32Array.from( [ 1, 2, 3, 4 ] ), 4, 1, { width: 4, height: 1 }, { x: 0, y: 0, width: 4, height: 1 }, { width: 3, height: 1 }, 1 );
+   [ (1 + 2/3)/(4/3), (4/3 + 2)/(4/3), (1 + 4)/(4/3) ].forEach( ( v, k ) => Near( four[k], v, 1e-6 ) );
+} );
+
+Test( "BeforeAfter: around a smaller image is black, and a region cuts the same place out of every image", () =>
+{
+   const canvas = { width: 8, height: 6 };
+   const small = new Float32Array( 4*2 ).fill( 1 );
+   const out = Reduce( small, 4, 2, canvas, { x: 0, y: 0, width: 8, height: 6 }, { width: 8, height: 6 }, 2 );
+   for ( let y = 0; y < 6; ++y )
+      for ( let x = 0; x < 8; ++x )
+         assert.equal( out[8*y + x], (x >= 2 && x < 6 && y >= 2 && y < 4) ? 1 : 0, x + ", " + y );
+   const large = new Float32Array( 48 ).map( ( v, q ) => q );
+   const part = Reduce( large, 8, 6, canvas, { x: 3, y: 2, width: 4, height: 3 }, { width: 4, height: 3 }, 2 );
+   assert.deepEqual( Array.from( part ), [ 19, 20, 21, 22, 27, 28, 29, 30, 35, 36, 37, 38 ] );
+   const partSmall = Reduce( small, 4, 2, canvas, { x: 5, y: 3, width: 3, height: 3 }, { width: 3, height: 3 }, 2 );
+   assert.deepEqual( Array.from( partSmall ), [ 1, 0, 0, 0, 0, 0, 0, 0, 0 ] );
+   // a region beside the small image altogether
+   const none = Reduce( small, 4, 2, canvas, { x: 0, y: 0, width: 2, height: 2 }, { width: 2, height: 2 }, 2 );
+   assert.ok( none.every( v => v === 0 ) );
+} );
+
+Test( "BeforeAfter: samples that are no numbers count as nothing", () =>
+{
+   const out = Reduce( Float32Array.from( [ NaN, 1, Infinity, 1 ] ), 4, 1, { width: 4, height: 1 }, { x: 0, y: 0, width: 4, height: 1 }, { width: 2, height: 1 }, 1 );
+   assert.deepEqual( Array.from( out ), [ 0.5, 0.5 ] );
+} );
+
+Test( "BeforeAfter: linear or not, by the background and by the history", () =>
+{
+   assert.equal( F.MLRAnimIsLinear( Stats( 0.01, 0.001 ), [ "ImageIntegration", "BlurXTerminator" ] ), true );
+   assert.equal( F.MLRAnimIsLinear( Stats( 0.21, 0.01 ), [] ), false );
+   assert.equal( F.MLRAnimIsLinear( Stats( 0.05, 0.001 ), [ "HistogramTransformation" ] ), false );
+   const s = F.MLRAnimStatistics( [ Float32Array.from( [ 0, 0.2, 0.3, 0.4, 1 ] ) ] );
+   Near( s.median, 0.3, 1e-6 );
+   assert.equal( s.channels[0].count, 3 );
+} );
+
+Test( "BeforeAfter: basic is PixInsight's screen stretch, boosted is brighter, and a stretched image stays as it is", () =>
+{
+   const frame = ( linear, stretch ) => ( { stretch, linear, stats: Stats( 0.01, 0.0005 ), correction: false, light: null } );
+   const show = ( s, v ) => F.MLRDisplayMapValue( v, 0, s.mapping[0] );
+   const o = { stretch: "basic", linked: false, alike: false };
+   const [ basic, done, asked ] = F.MLRAnimStretches( [ frame( true, null ), frame( false, null ), frame( false, "boosted" ) ], o );
+   Near( show( basic, 0.01 ), 0.25, 0.005 );
+   assert.equal( done.key, "none" );
+   Near( show( done, 0.4 ), 0.4, 1e-9 );
+   Near( show( asked, 0.01 ), 0.75, 0.005 );
+   assert.equal( F.MLRAnimStretches( [ frame( true, null ) ], { stretch: "none", linked: false, alike: true } )[0].key, "none" );
+   // an even image has no noise to stretch by
+   assert.equal( F.MLRAnimStretches( [ { stretch: null, linear: true, stats: Stats( 0.01, 0 ), correction: false, light: null } ], o )[0].key, "none" );
+} );
+
+Test( "BeforeAfter: images with the same background share one stretch, so what was corrected shows", () =>
+{
+   const f = ( med, sigma, nc ) => ( { stretch: null, linear: true, stats: Stats( med, sigma, nc ), correction: false, light: null } );
+   const frames = [ f( 0.0100, 0.0005 ), f( 0.0099, 0.0005 ), f( 0.0300, 0.0005 ), f( 0.0100, 0.0005, 3 ), f( 0.0100, 0.0500 ) ];
+   const o = { stretch: "basic", linked: false, alike: true };
+   const alike = F.MLRAnimStretches( frames, o );
+   assert.deepEqual( Plain( alike.map( s => s.as ) ), [ 0, 0, 2, 3, 0 ] );
+   assert.equal( alike[1].mapping, alike[0].mapping );
+   assert.deepEqual( Plain( F.MLRAnimStretches( frames, Object.assign( {}, o, { alike: false } ) ).map( s => s.as ) ), [ 0, 1, 2, 3, 4 ] );
+   // a frame shown twice changes nothing
+   const twice = F.MLRAnimStretches( [ frames[0], frames[1], frames[1] ], o );
+   assert.deepEqual( Plain( twice[0].mapping ), Plain( F.MLRAnimStretches( [ frames[0], frames[1] ], o )[0].mapping ) );
+} );
+
+Test( "BeforeAfter: reflections over nearly half of an image do not part before and after: one stretch, the same sky equally bright, nothing cut off", () =>
+{
+   let seed = 7;
+   const Noise = () => (seed = (seed*48271) % 2147483647)/2147483647 - 0.5;
+   const after = new Float32Array( 60000 ).map( () => 0.0012 + 5e-5*(Noise() + Noise() + Noise()) );
+   const before = after.map( ( v, q ) => (q % 100 < 45) ? v + 2.4e-4 : v );
+   const frames = [ before, after ].map( a => ( { stretch: null, linear: true, stats: F.MLRAnimStatistics( [ a ] ), correction: false, light: null } ) );
+   for ( const stretch of [ "basic", "boosted" ] )
+      for ( const order of [ frames, frames.slice().reverse() ] )
+      {
+         const [ a, b ] = F.MLRAnimStretches( order, { stretch, linked: false, alike: true } );
+         assert.ok( b.as === 0 && a.mapping === b.mapping, stretch );
+         const show = v => F.MLRDisplayMapValue( v, 0, a.mapping[0] );
+         assert.ok( show( 0.0012 ) > 0.1 && show( 0.0012 + 2.4e-4 ) > show( 0.0012 ) + 0.1 && show( 0.0012 + 2.4e-4 ) < 0.97, stretch + " " + show( 0.0012 ) + " " + show( 0.00144 ) );
+         assert.ok( show( 0.0012 - 4e-5 ) > 0, "the shadows" );
+      }
+} );
+
+Test( "BeforeAfter: linked, the three colours keep their balance; not linked, the background turns grey", () =>
+{
+   const stats = { channels: [ { med: 0.02, sigma: 0.001 }, { med: 0.01, sigma: 0.001 }, { med: 0.01, sigma: 0.001 } ], median: 0.0133 };
+   const frame = [ { stretch: null, linear: true, stats, correction: false, light: null } ];
+   const value = linked => F.MLRAnimStretches( frame, { stretch: "basic", linked, alike: false } )[0].mapping.map( ( m, c ) => F.MLRDisplayMapValue( stats.channels[c].med, 0, m ) );
+   const each = value( false );
+   Near( each[0], each[1], 0.005 );
+   const one = value( true );
+   assert.ok( one[0] > one[1] + 0.1 );
+} );
+
+Test( "BeforeAfter: a correction is shown up to its brightest light, its typical light well visible, also when the images came the other way round", () =>
+{
+   // a ghost a hundred times brighter than the reflections, on nothing
+   const d = new Float32Array( 10000 );
+   d.fill( 0.2, 0, 50 );
+   d.fill( 0.002, 50, 3000 );
+   const plus = F.MLRAnimLight( [ d ] );
+   assert.equal( plus.sign, 1 );
+   Near( plus.white, 0.2, 1e-7 );
+   Near( plus.typical, 0.01, 1e-7 );
+   const minus = F.MLRAnimLight( [ d.map( v => -v ) ] );
+   assert.equal( minus.sign, -1 );
+   Near( minus.white, 0.2, 1e-7 );
+   Near( minus.typical, 0.01, 1e-7 );
+   const f = ( stretch, light, correction ) => ( { stretch, linear: true, stats: Stats( 0.01, 0.001 ), correction: correction !== false, light } );
+   const show = ( frame, stretch, v ) =>
+   {
+      const s = F.MLRAnimStretches( [ frame ], { stretch, linked: false, alike: true } )[0];
+      return F.MLRDisplayMapValue( v/s.white, 0, s.mapping[0] );
+   };
+   Near( show( f( null, plus ), "basic", 0.002 ), 0.35, 1e-6 );
+   Near( show( f( null, plus ), "none", 0.002 ), 0.35, 1e-6 );
+   Near( show( f( null, plus ), "boosted", 0.002 ), 0.65, 1e-6 );
+   Near( show( f( "none", plus ), "basic", 0.002 ), 0.01, 1e-6 );
+   for ( const s of [ "none", "basic", "boosted" ] )
+   {
+      Near( show( f( s, plus ), "basic", 0.2 ), 1, 1e-6 );
+      assert.equal( show( f( s, plus ), "basic", 0 ), 0 );
+   }
+   Near( show( f( null, { white: 0.2, typical: 0.6, sign: 1 } ), "basic", 0.12 ), 0.6, 1e-6 );
+   assert.equal( show( f( null, F.MLRAnimLight( [ new Float32Array( 10 ) ] ) ), "boosted", 1e-6 ), 1e-6, "nothing removed: black, not noise" );
+} );
+
+Test( "BeforeAfter: a mask of what was removed, black for a good part, is shown as a correction is; a sky with a border is not", () =>
+{
+   const mask = new Float32Array( 1000 );
+   mask.fill( 0.001, 0, 400 );
+   const stats = F.MLRAnimStatistics( [ mask ] );
+   Near( stats.light.white, 0.001, 1e-9 );
+   assert.equal( F.MLRAnimIsLinear( stats, [] ), true );
+   const frame = stretch => [ { stretch, linear: true, stats, correction: false, light: stats.light } ];
+   const o = { stretch: "basic", linked: false, alike: true };
+   Near( F.MLRAnimStretches( frame( null ), o )[0].white, 0.001, 1e-9 );
+   assert.equal( F.MLRAnimStretches( frame( "none" ), o )[0].white, 1, "None leaves an image as it is" );
+   assert.equal( F.MLRAnimStatistics( [ mask.map( ( v, q ) => (q < 200) ? 0 : 0.001 ) ] ).light, null );
+} );
+
+Test( "BeforeAfter: pixels of grey and of colour frames, and what is outside an image is black under any stretch", () =>
+{
+   const s = F.MLRAnimStretches( [ { stretch: null, linear: true, stats: Stats( 0.01, 0.0005 ), correction: false, light: null } ], { stretch: "boosted", linked: false, alike: false } )[0];
+   const out = new Uint32Array( 3 );
+   F.MLRAnimPixels( [ Float32Array.from( [ 0, 0.01, 1 ] ) ], s, 3, 1, out );
+   assert.deepEqual( Array.from( out ), [ 0xff000000, 0xffc0c0c0, 0xffffffff ] );
+   const none = { mapping: F.MLRAnimIdentity( 3 ), white: 1 };
+   F.MLRAnimPixels( [ Float32Array.from( [ 1 ] ), Float32Array.from( [ 0.2 ] ), Float32Array.from( [ 0 ] ) ], none, 1, 1, out );
+   assert.equal( out[0], 0xffff3300 );
+} );
+
+Test( "BeforeAfter: images are added in the order they were picked", () =>
+{
+   assert.deepEqual( Plain( F.MLRAnimPicked( [], [ 2 ] ) ), [ 2 ] );
+   assert.deepEqual( Plain( F.MLRAnimPicked( [ 2 ], [ 0, 2 ] ) ), [ 2, 0 ] );
+   assert.deepEqual( Plain( F.MLRAnimPicked( [ 2, 0 ], [ 0, 1, 2, 3 ] ) ), [ 2, 0, 1, 3 ] );
+   assert.deepEqual( Plain( F.MLRAnimPicked( [ 2, 0, 1 ], [ 1, 2 ] ) ), [ 2, 1 ] );
+} );
+
+Test( "BeforeAfter: frames move, are doubled and removed, one or several at once", () =>
+{
+   const list = "abcde".split( "" ).map( c => ( { source: [ c ], seconds: null, stretch: null, caption: c } ) );
+   const Text = r => r.frames.map( f => f.source[0] ).join( "" ) + " " + r.selected.join( "," );
+   assert.equal( Text( F.MLRAnimMove( list, [ 2 ], -1 ) ), "acbde 1" );
+   assert.equal( Text( F.MLRAnimMove( list, [ 2 ], 1 ) ), "abdce 3" );
+   assert.equal( Text( F.MLRAnimMove( list, [ 0, 1 ], -1 ) ), "abcde 0,1" );
+   assert.equal( Text( F.MLRAnimMove( list, [ 1, 2 ], 1 ) ), "adbce 2,3" );
+   assert.equal( Text( F.MLRAnimMove( list, [ 0, 2, 4 ], 1 ) ), "badce 1,3,4" );
+   assert.equal( Text( F.MLRAnimDuplicate( list, [ 1, 0 ] ) ), "ababcde 2,3" );
+   assert.equal( Text( F.MLRAnimDuplicate( list, [ 0, 4 ] ) ), "abcdeae 5,6" );
+   const twice = F.MLRAnimDuplicate( list, [ 0 ] ).frames;
+   twice[1].caption = "other";
+   assert.equal( list[0].caption, "a", "a copy is a frame of its own" );
+   assert.equal( Text( F.MLRAnimRemove( list, [ 1, 3 ] ) ), "ace 1" );
+   assert.equal( Text( F.MLRAnimRemove( list, [ 4 ] ) ), "abcd 3" );
+   assert.equal( Text( F.MLRAnimRemove( list, [ 0, 1, 2, 3, 4 ] ) ), " " );
+} );
+
+Test( "BeforeAfter: a file's name holds nothing a file system refuses", () =>
+{
+   assert.equal( F.MLRAnimFileName( "M42: a/b?.WEBP" ), "M42_ a_b_" );
+   assert.equal( F.MLRAnimFileName( "x.gif" ), "x" );
+   assert.equal( F.MLRAnimFileName( " \\ .. " ), "_" );
+   assert.equal( F.MLRAnimFileName( "" ), "before_after" );
+} );
+
+Test( "BeforeAfter: times and sizes in words", () =>
+{
+   assert.equal( F.MLRAnimSeconds( 1.2345 ), 1.23 );
+   assert.equal( F.MLRAnimSeconds( 0 ), 0.05 );
+   assert.equal( F.MLRAnimSeconds( "x" ), 0.05 );
+   assert.equal( F.MLRAnimSeconds( 1000 ), 60 );
+   assert.equal( F.MLRAnimBytesText( 2345678 ), "2.3 MB" );
+   assert.equal( F.MLRAnimBytesText( 45678 ), "46 KB" );
+} );
+
+// ----------------------------------------------------------------------------
+// EOF MLRAnimFrames.test.js - Released 2026-12-29
+// ----------------------------------------------------------------------------

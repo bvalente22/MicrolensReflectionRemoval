@@ -41,7 +41,7 @@ const path = require( "node:path" );
 const { execFileSync } = require( "node:child_process" );
 
 const ENTRY = "src/MicrolensReflectionRemoval.js";
-const ENTRIES = [ ENTRY, "src/MLRFixStarGlow.js" ];
+const ENTRIES = [ ENTRY, "src/MLRFixStarGlow.js", "src/MLRBeforeAfter.js" ];
 const VERSION_LINE = /(This file is part of MicrolensReflectionRemoval script version )(\S+)/;
 const RELEASED_LINE = /^(\s*(?:\/\/|#)\s*(?:EOF\s+)?\S+ - Released )(\d{4}-\d{2}-\d{2})(\s*)$/gm;
 const DEFINE_LINE = /#define VERSION "([^"]*)"/;

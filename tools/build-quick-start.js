@@ -16,13 +16,15 @@
  * The pages that the Help buttons show where PixInsight's documentation does not
  * have them, from the Markdown that stays the one source of their text: the
  * tool's (D385) from docs/quick-start.md, MLR FixStarGlow's (D408) from
- * docs/fixstarglow.md up to the chapter on its controls. Run it from the project
+ * docs/fixstarglow.md and MLR BeforeAfter's (D415) from docs/beforeafter.md, both
+ * up to the chapter on the script's controls. Run it from the project
  * root after every change of one of them:
  *
  *    node tools/build-quick-start.js [--check]
  *
- * It writes the lines between the two marks of src/ui/MLRQuickStartPage.js and
- * src/ui/MLRGlowHelpPage.js, and nothing else of those files; --check only
+ * It writes the lines between the two marks of src/ui/MLRQuickStartPage.js,
+ * MLRGlowHelpPage.js and MLRBeforeAfterHelpPage.js, and nothing else of those
+ * files; --check only
  * compares them (as tests/node/quick-start.test.js does) and exits 1 when they
  * differ.
  *
@@ -31,7 +33,7 @@
  * address. The Markdown it takes: #, ## and ### headings, paragraphs, lists
  * (nested, with paragraphs and tables in their items), tables, **strong**,
  * *emphasis*, `code`, and links, of which the text alone is kept. Of
- * FixStarGlow's page the figures are left out. Anything else stops it.
+ * the other scripts' pages the figures are left out. Anything else stops it.
  */
 
 "use strict";
@@ -45,6 +47,8 @@ const TARGET = path.join( ROOT, "src", "ui", "MLRQuickStartPage.js" );
 const PAGES = [
    { source: SOURCE, target: TARGET, title: "Quick start", until: null },
    { source: path.join( ROOT, "docs", "fixstarglow.md" ), target: path.join( ROOT, "src", "ui", "MLRGlowHelpPage.js" ), title: "MLR FixStarGlow",
+     until: "## The window, control by control" },
+   { source: path.join( ROOT, "docs", "beforeafter.md" ), target: path.join( ROOT, "src", "ui", "MLRBeforeAfterHelpPage.js" ), title: "MLR BeforeAfter",
      until: "## The window, control by control" }
 ];
 const BEGIN = "   // the page: made by tools/build-quick-start.js from docs/";   // and the source's name

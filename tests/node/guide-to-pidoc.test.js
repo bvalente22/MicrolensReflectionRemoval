@@ -151,6 +151,19 @@ Test( "guideConverts: docs/user-guide.md converts without a stop, and every figu
       assert.ok( r.chapters.includes( want ), "no chapter " + want );
 } );
 
+Test( "guideConverts (D415): MLR BeforeAfter's page: its own script, steps, figures that are there, a link to the tool's page and one back", () =>
+{
+   const r = G.PagePidoc( G.PAGES[2] );
+   assert.match( r.pidoc, /\\script MLRBeforeAfter\n/ );
+   assert.match( r.pidoc, /\\relatedscript MicrolensReflectionRemoval\n/ );
+   for ( const n of [ 1, 2, 3, 4 ] )
+      assert.ok( r.pidoc.includes( "Step " + n + ": " ), "step " + n );
+   assert.deepEqual( r.chapters, [ "What the script is for", "Step by step", "The window, control by control", "Messages", "Limits" ] );
+   assert.ok( r.figures.length > 0, "no figure" );
+   assert.deepEqual( r.figures.filter( f => !fs.existsSync( path.join( ROOT, "docs", f ) ) ), [], "figures missing from docs/figures/" );
+   assert.match( G.PagePidoc().pidoc, /\\sref MLRBeforeAfter \{[^}]+\}[\s\S]*\\relatedscript MLRBeforeAfter\n/ );
+} );
+
 Test( "guideConverts (D408): MLR FixStarGlow's page: its own script, steps, a link to the other page with the script listed as related; both scripts' pages have their feature ids", () =>
 {
    const page = G.PAGES[1];
@@ -168,7 +181,7 @@ Test( "guideConverts (D408): MLR FixStarGlow's page: its own script, steps, a li
    // the user guide names the page, so the tool's page links to it too
    assert.match( G.PagePidoc().pidoc, /\\sref MLRFixStarGlow \{[^}]+\}[\s\S]*\\relatedscript MLRFixStarGlow\n/ );
    // PixInsight finds a page by the script's feature id
-   const ids = [ "MicrolensReflectionRemoval.js", "MLRFixStarGlow.js" ].map( n =>
+   const ids = [ "MicrolensReflectionRemoval.js", "MLRFixStarGlow.js", "MLRBeforeAfter.js" ].map( n =>
       /^#feature-id\s+([^\s:]+)/m.exec( fs.readFileSync( path.join( ROOT, "src", n ), "utf8" ) )[1] );
    assert.deepEqual( G.PAGES.map( p => p.id ), ids );
    // a page the script does not know is still refused

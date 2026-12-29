@@ -20,13 +20,13 @@ The tool finds the pattern, fits a physical model of it, and shows the correctio
 <the update repository's address, given with the first public release>
 ```
 
-Then use **Resources > Updates > Check for Updates**, and restart PixInsight when it asks. The tool is under **Script > MLR > MicrolensReflectionRemoval**, and its documentation opens from the dialog's Help button and from PixInsight's documentation browser. A second script in the same menu, **MLR FixStarGlow**, evens out the colour of a corrected star's glow in the combined colour image; it has a documentation page and a Help button of its own.
+Then use **Resources > Updates > Check for Updates**, and restart PixInsight when it asks. The tool is under **Script > MLR > MicrolensReflectionRemoval**, and its documentation opens from the dialog's Help button and from PixInsight's documentation browser. A second script in the same menu, **MLR FixStarGlow**, evens out the colour of a corrected star's glow in the combined colour image; it has a documentation page and a Help button of its own. A third one, **MLR BeforeAfter**, makes an animated picture (WebP or GIF) of images before and after a correction, to show what it did.
 
 **A test version by hand:** unzip it into a folder of your own, then in **Script > Feature Scripts...** press **Add** and choose the folder `src/scripts/MicrolensReflectionRemoval` inside it.
 
 ## The guide
 
-For the short version, one page of steps in order, see [`docs/quick-start.md`](docs/quick-start.md). The user guide is [`docs/user-guide.md`](docs/user-guide.md). PixInsight shows both as one page of its documentation, the quick start first, once the tool is installed from the update repository. The second script's page is [`docs/fixstarglow.md`](docs/fixstarglow.md): when to run it, the steps in order, and every control. The user guide covers which image to give the tool, a first run, every control, the outputs, the messages, what is kept on your computer (the tool uses the network for one thing only: to download sky survey pictures of the field, which you can switch off), and the limits.
+For the short version, one page of steps in order, see [`docs/quick-start.md`](docs/quick-start.md). The user guide is [`docs/user-guide.md`](docs/user-guide.md). PixInsight shows both as one page of its documentation, the quick start first, once the tool is installed from the update repository. The second script's page is [`docs/fixstarglow.md`](docs/fixstarglow.md): when to run it, the steps in order, and every control. The third script's is [`docs/beforeafter.md`](docs/beforeafter.md). The user guide covers which image to give the tool, a first run, every control, the outputs, the messages, what is kept on your computer (the tool uses the network for one thing only: to download sky survey pictures of the field, which you can switch off), and the limits.
 
 ## For developers
 

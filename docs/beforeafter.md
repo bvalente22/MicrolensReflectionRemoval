@@ -1,0 +1,115 @@
+# MLR BeforeAfter: show what a correction did
+
+Makes an animated picture of images that are open in PixInsight, one after the other in the same place: before, after, and the correction alone. The result is one file, WebP or GIF, for a web page, a forum or a message.
+
+It is the third script of [MicrolensReflectionRemoval](user-guide.md) and comes with it, in the same menu: **Script > MLR > MLR BeforeAfter**. **Help**, at the bottom of its window, shows this page.
+
+## What the script is for
+
+The difference that a correction makes is hard to see in two pictures side by side. When the two change places in the same frame, the eye sees at once what went away and what stayed. This script puts open images into such an animation. It was made for MicrolensReflectionRemoval, but it takes any images: before and after a noise reduction, a sharpening, or a different fit.
+
+![Three frames of an animation of a made-up star: before the correction, after it, and the correction alone.](figures/ba-frames.jpg)
+
+- **It takes** linear and stretched images, grey and in colour, of any size, in one animation.
+- **It brightens linear images** for the animation only. Your images are not changed.
+- **It can make the correction frame itself:** what the first image has more than the second one.
+
+## Step by step
+
+The steps have the same numbers and names as the sections of the script's window.
+
+### Before you start
+
+Open the images you want to compare: for a correction, the original and the corrected image. They need not be saved. The script lists what is open when it starts, so open everything first. Then start it: Script > MLR > MLR BeforeAfter.
+
+### 1. Open Images
+
+1. **Click the first image, then the others with Ctrl held down.** The numbers in front show the order in which they will appear: the order of your clicks.
+2. **Press Add.** The images are now frames, and the preview shows the first of them.
+3. **Press Add correction** for a frame that shows only what the correction took away. Select the image before and the image after for it, in this order; if you have just added them, they are still selected.
+
+### 2. Frames
+
+1. **Press Play** under the preview to see the animation with its times.
+2. **Change the order** with **Up** and **Down**. **Duplicate** shows an image once more, for example the image before again at the end. **Remove** takes a frame out.
+3. **Set the time.** **Seconds per frame** is for all frames. To hold one frame longer, select it, tick **This one** and give its own time.
+4. **Give the frames short names** if you like: select a frame and type under **Its name**, for example Before and After instead of two long file names.
+
+### 3. Look
+
+1. **Choose how linear images are brightened:** **Basic STF** looks as PixInsight's automatic stretch. **Boosted STF** is much brighter and shows faint reflections. **None** leaves them as they are.
+2. **Untick Show the file name in the frames** if you do not want names in the picture.
+3. **To show only a part of the images,** drag a rectangle over the preview. Every frame is cut to it. **Whole image** takes it back. A part around the star usually shows a correction much better than the whole field.
+
+### 4. Output
+
+1. **Choose the format:** **Animated WebP** for web pages, **Animated GIF** where WebP is not taken.
+2. **Set the longest side** of the picture in pixels. 1200 suits most web pages.
+3. **Choose the folder** and the file's name, and press **Create**. With **Open the folder when done** ticked, the folder opens with the new file in it. The window stays open, so you can change something and write another file.
+
+## The window, control by control
+
+![The window with three frames made from made-up images.](figures/ba-window.jpg)
+
+### The preview
+
+- **The picture** is the frame exactly as it will be written: its size, its brightness and its name. A small picture is shown enlarged, and a large one reduced, to fill the space.
+- **Drag a rectangle** over it to keep only that part of the images, in every frame. You can do it again inside the part. **Whole image** goes back to all of it.
+- **Play** runs through the frames with their times, and **Stop** ends that. **<** and **>** go one frame back or on.
+
+### The open images
+
+The list shows the images that are open in PixInsight, with their size and kind:
+
+- **Grey** or **Colour**. An animation can hold both.
+- **Linear** or **stretched**. An image counts as stretched when its history has a stretch in it, or when its background is bright. If the script is wrong about an image, choose the stretch of its frame yourself (**Its stretch**).
+
+**Add** puts the selected images into the animation after the selected frame, and so does a double-click on one image. An image can be added as often as you like.
+
+**Add correction** makes a frame from two images of the same size: the first minus the second one. It takes the first two images you selected, or, with fewer than two selected, the first two images among the frames. It is black where nothing was changed, and its brightest light is white. Light that the correction added is not shown, unless the correction added more than it took away: then you see what it added.
+
+### The frames
+
+- **Up, Down, Duplicate, Remove** work on the selected frames, one or several. **Clear** removes all of them.
+- **Seconds per frame:** from 0.05 to 60.
+- **This one:** a time of its own for the selected frames. Untick it to give them the time of all frames again.
+- **Its stretch:** how the selected frames are brightened, whatever step 3 says. For a correction, **None** shows its light evenly from black to white; the other two lift the faint parts.
+- **Its name:** the text shown in the frame. At first it is the image's file name, or its identifier when it was never saved.
+- **The column Stretch** says how each frame is brightened. "Basic STF, as 1" means: exactly as frame 1.
+
+### The look
+
+- **Stretch linear images:** None, Basic STF or Boosted STF. Stretched images stay as they are.
+- **Same stretch for images alike:** images with the same background are brightened in exactly the same way. Before and after a correction are such images, so only what was corrected changes between them. Untick it to brighten every image on its own.
+- **Link the colour channels:** brightens red, green and blue alike. Leave it off for images whose colour is not calibrated yet: their background then turns grey instead of red or green.
+- **Show the file name in the frames** writes each frame's name in its lower left corner.
+
+### The output
+
+- **Animated WebP** files are small and in full colour, and every current web browser shows them. **Quality** goes from 1 to 100; at 100 every pixel is kept exactly.
+- **Animated GIF** files work everywhere, also in old programs and forums. They hold at most 255 colours, so smooth colours are made of fine dots, and the files are larger. Grey images look the same as in WebP.
+- **Longest side:** from 100 to 4000 pixels. Images are made smaller for it, but never larger.
+- **Images of different sizes:** the picture is as wide as the widest image and as high as the highest one. Smaller images lie in its middle, not enlarged, and the space around them is black.
+- **The file** repeats without end. A file that is there already is never replaced: the new one gets a number.
+- **Open the folder when done** shows the folder in your system's file browser.
+
+What you set is kept for the next time, also the folder. The frames are not.
+
+## Messages
+
+| Message | What to do |
+|---|---|
+| "Select two images first, the one before and the one after the correction:" | Click the image before the correction in the list of open images, then the image after it with Ctrl held down, and press **Add correction** again |
+| "A correction needs two images of the same size:" | The two images were cropped or scaled differently. Use two of the same size |
+| "A correction needs two images of the same kind:" | One image is grey and the other has colours. Use two grey ones or two in colour |
+| "One frame. An animation needs two or more:" | Add another image |
+| "The images differ in size" | Nothing, if you want it so. The smaller images lie in the middle, on black |
+| "The folder is not there any more. Choose another one." | Choose a folder that exists |
+| "The file could not be written:" | The rest of the message says why. Often the folder is write-protected or the disk is full: choose another folder |
+
+## Limits
+
+- **The images are not aligned.** Before and after must show the same part of the sky in the same place. Register them first if they do not.
+- **Only whole images are listed,** no previews. Drag a rectangle over the picture for a part.
+- **The open images are read when the window opens.** To add one that you open later, close the window and start the script again.
+- **An animated picture has no sound and no pause button.** For long sequences a video is better.

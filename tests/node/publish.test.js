@@ -27,6 +27,7 @@ const SV = require( "../../tools/set-version.js" );
 
 const ENTRY = "src/MicrolensReflectionRemoval.js";
 const SECOND = "src/MLRFixStarGlow.js";
+const THIRD = "src/MLRBeforeAfter.js";
 
 function Git( dir, args )
 {
@@ -44,7 +45,7 @@ Test( "nextVersion (D331): the last number one higher; a pre-release's own relea
 Test( "publish (D331): the copy has the plain version and its commit apart; a used number, a lower one and one without a changelog section are refused", () =>
 {
    const files = { "LICENSE": "MIT\n", "CHANGELOG.md": "# Changelog\n\n## [9.0.0] - 2026-12-26\n" };
-   for ( const name of [ ENTRY, SECOND, "src/core/MLRStore.js" ] )
+   for ( const name of [ ENTRY, SECOND, THIRD, "src/core/MLRStore.js" ] )
       files[name] = fs.readFileSync( path.join( ROOT, name ), "utf8" );
    const dir = WriteTree( files );
    const Commit = text =>
@@ -73,10 +74,13 @@ Test( "publish (D331): the copy has the plain version and its commit apart; a us
       assert.ok( text.includes( "#define VERSION \"9.0.0\"\n" ), "VERSION is not the plain number" );
       assert.ok( text.includes( "#define MLR_BUILD \"" + first + "\"\n" ), "the commit is not in MLR_BUILD" );
       assert.ok( /#feature-info[\s\S]*<br\/>Version 9\.0\.0 \(\d{4}-\d{2}-\d{2}\)\.\n\n#define VERSION/.test( text ), "the description" );
-      // the second script the same (D377)
-      text = fs.readFileSync( path.join( to, "MLRFixStarGlow.js" ), "utf8" );
-      assert.ok( text.includes( "#define VERSION \"9.0.0\"\n" ) && text.includes( "#define MLR_BUILD \"" + first + "\"\n" ), "the second script's stamp" );
-      assert.ok( /#feature-info[\s\S]*<br\/>Version 9\.0\.0 \(\d{4}-\d{2}-\d{2}\)\.\n\n#define VERSION/.test( text ), "the second script's description" );
+      // the other scripts the same (D377, D415)
+      for ( const name of [ SECOND, THIRD ] )
+      {
+         text = fs.readFileSync( path.join( to, path.basename( name ) ), "utf8" );
+         assert.ok( text.includes( "#define VERSION \"9.0.0\"\n" ) && text.includes( "#define MLR_BUILD \"" + first + "\"\n" ), name + ": the stamp" );
+         assert.ok( /#feature-info[\s\S]*<br\/>Version 9\.0\.0 \(\d{4}-\d{2}-\d{2}\)\.\n\n#define VERSION/.test( text ), name + ": the description" );
+      }
       assert.ok( fs.readFileSync( path.join( to, "PUBLISHED.txt" ), "utf8" ).startsWith( "MicrolensReflectionRemoval 9.0.0\nCommit " + first ) );
 
       // the same src/ again, after a commit of something else: allowed

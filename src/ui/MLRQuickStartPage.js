@@ -141,13 +141,15 @@ var MLR_QUICK_START_PAGE = [
    "star</b> and click it.</li><li><b>Compare Before and After.</b> The glow should be white or grey, with no coloured ",
    "parts.</li><li><b>Look at the edge.</b> If you can see where the correction ends, move <b>Soft edge</b> to the right. ",
    "Make <b>Reach</b> larger if colour is left near or outside the circle. If green is left in the glow, move <b>Keep ",
-   "nebula</b> to the left.</li><li><b>Press Apply.</b> You get a new image.</li></ol><h2>Good to know</h2><ul><li><b>The ",
-   "two sections under Seldom needed</b> (All Reflections at Once, Geometry) are for the cases that the steps do not solve. ",
-   "The detection has already measured what they show.</li><li><b>Not every ring or shadow is a reflection.</b> If the same ",
-   "shape lies at the same place in your other filters, or in a sky survey picture of the field, it is part of the sky and ",
-   "should stay.</li><li><b>Be careful with the Shape sliders.</b> They can take away nebula that lies under a ",
-   "reflection.</li><li><b>Your own values stay.</b> Analyse and the edge fit do not overwrite what you set by hand. When ",
-   "you start the tool again on the same image, they are there again.</li></ul></body></html>"
+   "nebula</b> to the left.</li><li><b>Press Apply.</b> You get a new image.</li></ol><h2>Good to know</h2><ul><li><b>Show ",
+   "others what the correction did.</b> With the original and the corrected image open, run <b>Script &gt; MLR &gt; MLR ",
+   "BeforeAfter</b>: it makes an animated picture of them for a web page or a forum. <b>Help</b> in its window shows the ",
+   "steps.</li><li><b>The two sections under Seldom needed</b> (All Reflections at Once, Geometry) are for the cases that ",
+   "the steps do not solve. The detection has already measured what they show.</li><li><b>Not every ring or shadow is a ",
+   "reflection.</b> If the same shape lies at the same place in your other filters, or in a sky survey picture of the ",
+   "field, it is part of the sky and should stay.</li><li><b>Be careful with the Shape sliders.</b> They can take away ",
+   "nebula that lies under a reflection.</li><li><b>Your own values stay.</b> Analyse and the edge fit do not overwrite ",
+   "what you set by hand. When you start the tool again on the same image, they are there again.</li></ul></body></html>"
    // the end of the page
 ].join( "" );
 

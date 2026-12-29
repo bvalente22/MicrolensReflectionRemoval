@@ -32,13 +32,13 @@ function Git( dir, args )
 }
 
 /*
- * A repository holding copies of both entry scripts, one core file and one
+ * A repository holding copies of the entry scripts, one core file and one
  * tool, committed.
  */
 function MakeRepository()
 {
    const files = {};
-   for ( const name of [ "src/MicrolensReflectionRemoval.js", "src/MLRFixStarGlow.js", "src/core/MLRStore.js", "tools/publish.js" ] )
+   for ( const name of [ "src/MicrolensReflectionRemoval.js", "src/MLRFixStarGlow.js", "src/MLRBeforeAfter.js", "src/core/MLRStore.js", "tools/publish.js" ] )
       files[name] = fs.readFileSync( path.join( ROOT, name ), "utf8" );
    const dir = WriteTree( files );
    Git( dir, [ "init", "-q" ] );
@@ -73,7 +73,7 @@ Test( "setVersion: the version line, both dates and VERSION change; a lower vers
    {
       const r = SV.SetVersion( dir, "9.0.0-rc.1", "2026-12-24" );
       assert.equal( r.from, SV.PresentVersion( ROOT ) );
-      assert.deepEqual( r.files, [ "src/MLRFixStarGlow.js", "src/MicrolensReflectionRemoval.js", "src/core/MLRStore.js", "tools/publish.js" ] );
+      assert.deepEqual( r.files, [ "src/MLRBeforeAfter.js", "src/MLRFixStarGlow.js", "src/MicrolensReflectionRemoval.js", "src/core/MLRStore.js", "tools/publish.js" ] );
       for ( const name of r.files )
       {
          const text = Read( dir, name );
@@ -106,7 +106,7 @@ Test( "setVersion: the version line, both dates and VERSION change; a lower vers
       assert.equal( Git( dir, [ "status", "--porcelain" ] ).trim(), "" );
       // the release itself
       const r2 = SV.SetVersion( dir, "9.0.2", "2026-12-25" );
-      assert.equal( r2.files.length, 4 );
+      assert.equal( r2.files.length, 5 );
       assert.ok( Read( dir, "tools/publish.js" ).includes( "script version 9.0.2\n" ) );
    }
    finally

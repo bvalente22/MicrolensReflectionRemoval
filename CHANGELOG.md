@@ -4,6 +4,17 @@ All notable changes to this project are documented here. The format follows [Kee
 
 Every copy that is handed out has the next number: 1.0.0, 1.0.1, 1.0.2. The number is in the title of the tool's window and beside the buttons at its bottom.
 
+## [1.0.22] - 2026-12-29
+
+### Added
+
+- **A third script: MLR BeforeAfter** (D415), in the same menu, **Script > MLR**. It makes an animated picture of open images, to show what a correction did: before, after, and the correction alone.
+  - Choose the images in the order you want, move, double or remove them, and give all frames one time or a frame its own. The preview shows each frame exactly as it will be written, and plays the animation.
+  - **Add correction** makes a frame that shows only what was taken away, bright enough to see the faint reflections beside the bright ghost around the star.
+  - It takes linear and stretched images, grey and in colour. Linear ones are brightened for the picture, with a basic or a boosted stretch; before and after get exactly the same one. Images of different sizes lie in the middle of the largest, on black.
+  - It writes animated WebP or GIF, with the file names in the frames if you like, and opens the folder when it is done. Drag a rectangle over the preview to keep only a part of the images.
+  - It has its own page in PixInsight's documentation, which **Help** opens.
+
 ## [1.0.21] - 2026-12-29
 
 ### Fixed

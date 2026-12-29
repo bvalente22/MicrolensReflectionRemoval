@@ -153,7 +153,7 @@ function Main()
       "Published " + new Date().toISOString() + " by tools/publish.js from the src/ tree of that commit.\n\n" +
       "Use: in PixInsight, Script > Feature Scripts > Add this folder (and remove the development src/ folder if it\n" +
       "is listed: both use the feature id MicrolensReflectionRemoval); the scripts are then under Script > MLR.\n" +
-      "Or run MicrolensReflectionRemoval.js or MLRFixStarGlow.js here with Script > Execute Script File.\n\n" +
+      "Or run MicrolensReflectionRemoval.js, MLRFixStarGlow.js or MLRBeforeAfter.js here with Script > Execute Script File.\n\n" +
       files.length + " files.\n" );
    console.log( "published " + version[1] + " (commit " + commit + ") to " + to + " (" + files.length + " files)" );
 }

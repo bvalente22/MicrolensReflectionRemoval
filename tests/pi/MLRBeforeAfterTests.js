@@ -1,0 +1,582 @@
+#engine v8
+
+// ----------------------------------------------------------------------------
+// MicrolensReflectionRemoval - PixInsight tests (not shipped)
+// ----------------------------------------------------------------------------
+// MLRBeforeAfterTests.js - Released 2026-12-29
+// ----------------------------------------------------------------------------
+//
+// This file is part of MicrolensReflectionRemoval script version 1.0.21
+//
+// Copyright (c) 2026 Brian Valente
+//
+// Use of this source code is governed by the MIT License, which can be found
+// in the LICENSE file at the root of this distribution.
+// ----------------------------------------------------------------------------
+
+/*
+ * The third script's window (design section 15) on made-up images: a linear
+ * grey pair before and after a correction, the same in colour, a stretched
+ * image, a smaller one and one of 16-bit integers.
+ *
+ *    powershell -ExecutionPolicy Bypass -File tools/run-pi.ps1 -Script tests/pi/MLRBeforeAfterTests.js
+ *    python tests/pi/check-animations.py <the output folder>/animations
+ *
+ * The second command reads the files written here with another program
+ * (Pillow): the number of frames, their times, and the pixels.
+ *
+ * -ScriptArgs "file=<path>;<path>": also the window on images of one's own,
+ * with pictures of it; nothing is written to them.
+ */
+
+#define MLR_LIBRARY_MODE
+#include "../../src/MLRBeforeAfter.js"
+
+const BW = 900, BH = 700, BX = 430, BY = 360, BR = 150;
+
+var s_Lines = [];
+var s_OutDir = "";
+
+function Emit( line )
+{
+   s_Lines.push( line );
+   console.writeln( line );
+   console.flush();
+   File.writeTextFile( Runtime.jsArguments[0], s_Lines.join( "\n" ) + "\n" );
+}
+
+function Check( name, fn )
+{
+   try
+   {
+      const note = fn();
+      Emit( "PASS " + name + ((note !== undefined) ? ": " + note : "") );
+   }
+   catch ( x )
+   {
+      Emit( "FAIL " + name + ": " + (String( x ) + " " + String( x.stack || "" )).replace( /\n/g, " | " ) );
+   }
+}
+
+function Assert( ok, text )
+{
+   if ( !ok )
+      throw new Error( text );
+}
+
+function Shot( control, name )
+{
+   control.render().save( s_OutDir + "/" + name + ".png" );
+   return name + ".png";
+}
+
+/*
+ * A star, a sky with noise, and with ghost > 0 the ring of a reflection.
+ */
+function Plane( w, h, sky, ghost, seed )
+{
+   const a = new Float32Array( w*h );
+   let s = seed;
+   const Noise = () =>
+   {
+      s = (s*1103515245 + 12345) & 0x7fffffff;
+      return s/0x7fffffff - 0.5;
+   };
+   for ( let y = 0; y < h; ++y )
+      for ( let x = 0; x < w; ++x )
+      {
+         const r = Math.hypot( x - BX, y - BY );
+         const g = Math.hypot( x - BX - 200, y - BY + 60 );
+         a[y*w + x] = Math.min( 1, sky*(1 + 0.05*(Noise() + Noise() + Noise())) + 0.8/(1 + Math.pow( r/6, 3 )) +
+                                   ((g < BR && g > 0.4*BR) ? ghost : 0) );
+      }
+   return a;
+}
+
+function NewWindow( id, w, h, planes, bits )
+{
+   const window = new ImageWindow( w, h, planes.length, bits || 32, (bits || 32) === 32, planes.length > 1, id );
+   window.mainView.beginProcess( UndoFlag_NoSwapFile );
+   for ( let c = 0; c < planes.length; ++c )
+      window.mainView.image.setSamples( planes[c], new Rect( w, h ), c );
+   window.mainView.endProcess();
+   return window;
+}
+
+/*
+ * A picture's pixel as [ r, g, b ].
+ */
+function At( bitmap, x, y )
+{
+   const v = new Uint32Array( bitmap.pixelData() )[y*bitmap.width + x];
+   return [ (v >>> 16) & 255, (v >>> 8) & 255, v & 255 ];
+}
+
+/*
+ * The mean of a square of 21 px of a picture's channel.
+ */
+function Mean( bitmap, x, y, c )
+{
+   const p = new Uint32Array( bitmap.pixelData() );
+   let s = 0;
+   for ( let j = -10; j <= 10; ++j )
+      for ( let i = -10; i <= 10; ++i )
+         s += (p[(y + j)*bitmap.width + x + i] >>> (16 - 8*c)) & 255;
+   return s/441;
+}
+
+/*
+ * Clicks rows of a list one after the other, as with Ctrl.
+ */
+function Pick( tree, rows, update )
+{
+   for ( let k = 0; k < tree.numberOfChildren; ++k )
+      tree.child( k ).selected = false;
+   update();
+   for ( const k of rows )
+   {
+      tree.child( k ).selected = true;
+      update();
+   }
+}
+
+function Synthetic()
+{
+   const sky = 0.002;
+   const ghost = 0.0006;
+   NewWindow( "ba_before", BW, BH, [ Plane( BW, BH, sky, ghost, 1 ) ] );
+   NewWindow( "ba_after", BW, BH, [ Plane( BW, BH, sky, 0, 1 ) ] );
+   const Colour = g => [ Plane( BW, BH, 1.5*sky, 0, 2 ), Plane( BW, BH, sky, g, 3 ), Plane( BW, BH, 0.8*sky, 0, 4 ) ];
+   NewWindow( "ba_rgb_before", BW, BH, Colour( ghost ) );
+   NewWindow( "ba_rgb_after", BW, BH, Colour( 0 ) );
+   NewWindow( "ba_stretched", BW, BH, [ Plane( BW, BH, 0.2, 0.06, 5 ) ] );
+   NewWindow( "ba_small", 500, 400, [ Plane( 500, 400, sky, 0, 6 ) ], 16 );
+   const folder = s_OutDir + "/animations";
+   if ( !File.directoryExists( folder ) )
+      File.createDirectory( folder, true );
+   for ( const f of searchDirectory( folder + "/*" ) )
+      File.remove( f );
+
+   const dlg = new MLRBeforeAfterDialog( { auto: false } );
+   let opened = "";
+   dlg.openFolder = f => { opened = f; };
+   dlg.setFolder( folder );
+   const Row = id => dlg.session.images.findIndex( q => q.id === id );
+   const PickImages = ids => Pick( dlg.imageTree, ids.map( Row ), () => dlg.m_ImagesSelected() );
+   const PickFrames = rows => Pick( dlg.frameTree, rows, () => dlg.m_FramesSelected() );
+   const Order = () => dlg.session.frames.map( f => f.source.join( "-" ).replace( /ba_/g, "" ) ).join( " " );
+
+   Check( "the open images: size, grey or colour, linear or stretched, also of 16-bit integers", () =>
+   {
+      Assert( !dlg.createButton.enabled && !dlg.panel.enabled, "ready before it looked" );
+      dlg.start();
+      const kinds = dlg.session.images.map( q => q.id + ":" + q.width + "x" + q.height + ":" + q.channels + (q.linear ? "l" : "s") );
+      for ( const k of [ "ba_before:900x700:1l", "ba_rgb_after:900x700:3l", "ba_stretched:900x700:1s", "ba_small:500x400:1l" ] )
+         Assert( kinds.indexOf( k ) >= 0, k + " not in " + kinds.join( ", " ) );
+      Assert( dlg.imageTree.numberOfChildren === 6 && !dlg.addButton.enabled && !dlg.createButton.enabled, "the list or the buttons" );
+      Assert( Math.abs( dlg.session.image( "ba_small" ).stats.median - sky ) < 0.1*sky, "16 bits: " + dlg.session.image( "ba_small" ).stats.median );
+      return kinds.join( ", " );
+   } );
+   Check( "images are added in the order they were clicked, with the numbers in front; then the correction", () =>
+   {
+      PickImages( [ "ba_after", "ba_before" ] );
+      Assert( dlg.imageTree.child( Row( "ba_after" ) ).text( 0 ) === "1" && dlg.imageTree.child( Row( "ba_before" ) ).text( 0 ) === "2", "the numbers" );
+      PickImages( [ "ba_before", "ba_after" ] );
+      dlg.addButton.onClick();
+      Assert( Order() === "before after", Order() );
+      dlg.correctionButton.onClick();
+      Assert( Order() === "before after before-after", Order() );
+      dlg.refresh();
+      Assert( dlg.pictures.length === 3 && dlg.createButton.enabled && dlg.shown === 2, "after the refresh: " + dlg.pictures.length );
+      return dlg.statusLabel.text;
+   } );
+   Check( "before and after have one stretch: the same outside the reflection, different in it; the correction is black outside", () =>
+   {
+      const s = dlg.session.stretches();
+      Assert( s[1].as === 0 && s[0].key === "basic", JSON.stringify( s.map( q => [ q.key, q.as ] ) ) );
+      const [ a, b, c ] = dlg.pictures;
+      Assert( a.width === BW && a.height === BH, a.width + " x " + a.height );
+      const at = [ [ 130, 130 ], [ BX + 300, BY - 60 ] ];
+      const v = [ a, b, c ].map( p => at.map( q => Mean( p, q[0], q[1], 0 ) ) );
+      const note = v.map( q => q.map( u => u.toFixed( 1 ) ).join( "/" ) ).join( ", " );
+      Assert( v[0][0] === v[1][0] && Math.abs( v[0][0] - 64 ) < 8 && v[0][1] > v[1][1] + 30 && v[2][0] === 0 && v[2][1] > 200, note );
+      return note;
+   } );
+   Check( "boosted is brighter, none leaves a linear image dark; a frame's own stretch wins", () =>
+   {
+      const Sky = () => Mean( dlg.pictures[0], 130, 130, 0 );
+      dlg.setLook( "stretch", "boosted" );
+      dlg.refresh();
+      const boosted = Sky();
+      dlg.setLook( "stretch", "none" );
+      dlg.refresh();
+      const none = Sky();
+      PickFrames( [ 0 ] );
+      dlg.ownStretchCombo.onItemSelected( 2 );
+      dlg.refresh();
+      const own = Sky();
+      const other = Mean( dlg.pictures[1], 130, 130, 0 );
+      dlg.setOwnStretch( null );
+      dlg.setLook( "stretch", "basic" );
+      dlg.refresh();
+      const note = [ boosted, none, own, other ].map( v => v.toFixed( 1 ) ).join( ", " );
+      Assert( boosted > own + 60 && none < 2 && Math.abs( own - 64 ) < 8 && other < 2, note );
+      return note;
+   } );
+   Check( "names: in the lower left corner, only when ticked, and as typed", () =>
+   {
+      const Bright = b =>
+      {
+         const p = new Uint32Array( b.pixelData() );
+         let n = 0;
+         for ( let y = BH - 40; y < BH; ++y )
+            for ( let x = 0; x < 140; ++x )
+               if ( (p[y*BW + x] & 255) > 220 )
+                  ++n;
+         return n;
+      };
+      const named = Bright( dlg.pictures[0] );
+      Assert( dlg.session.frames[0].caption === "ba_before" && dlg.session.frames[2].caption === "Correction", dlg.session.frames.map( f => f.caption ).join( ", " ) );
+      PickFrames( [ 0 ] );
+      // the panel is not locked meanwhile: the field would lose the keyboard
+      const run = dlg.m_Run;
+      let locked = 0;
+      dlg.m_Run = ( ...a ) => { ++locked; return run.apply( dlg, a ); };
+      dlg.captionEdit.onTextUpdated( "Before" );
+      dlg.refresh();
+      dlg.m_Run = run;
+      Assert( locked === 0, "the panel was locked while a name was typed" );
+      const typed = Bright( dlg.pictures[0] );
+      Assert( dlg.frameTree.child( 0 ).text( 1 ) === "Before" && dlg.captionEdit.text === "Before", "the list: " + dlg.frameTree.child( 0 ).text( 1 ) );
+      dlg.setLook( "names", false );
+      dlg.refresh();
+      const off = Bright( dlg.pictures[0] );
+      dlg.setLook( "names", true );
+      dlg.refresh();
+      const note = named + ", " + typed + ", " + off;
+      Assert( named > 100 && typed > 60 && typed !== named && off < 5, note );
+      return note;
+   } );
+   Check( "frames: up, down, duplicate (one and several), remove; a click shows the frame", () =>
+   {
+      PickFrames( [ 2 ] );
+      Assert( dlg.shown === 2, "shown " + dlg.shown );
+      dlg.upButton.onClick();
+      Assert( Order() === "before before-after after" && dlg.selected.join() === "1", Order() );
+      dlg.downButton.onClick();
+      PickFrames( [ 0, 1 ] );
+      dlg.duplicateButton.onClick();
+      Assert( Order() === "before after before after before-after" && dlg.selected.join() === "2,3", Order() + " " + dlg.selected.join() );
+      dlg.refresh();
+      Assert( dlg.pictures[0] === dlg.pictures[2] && dlg.pictures[1] === dlg.pictures[3], "the copies are drawn twice" );
+      dlg.removeButton.onClick();
+      dlg.refresh();
+      Assert( Order() === "before after before-after", Order() );
+   } );
+   Check( "times: for all frames, and one of its own; the round's length", () =>
+   {
+      dlg.secondsEdit.onValueUpdated( 0.5 );
+      PickFrames( [ 2 ] );
+      dlg.setOwnTime( 2 );
+      Assert( dlg.session.total() === 3 && dlg.frameTree.child( 2 ).text( 2 ) === "2.00 s" && dlg.frameTree.child( 0 ).text( 2 ) === "0.50 s", String( dlg.session.total() ) );
+      Assert( dlg.ownCheck.checked && dlg.ownEdit.value === 2, "the controls" );
+      PickFrames( [ 0 ] );
+      Assert( !dlg.ownCheck.checked && dlg.ownEdit.value === 0.5, "of the first frame" );
+      return dlg.statusLabel.text;
+   } );
+   Check( "Play shows every frame for its time, over and over; Stop", () =>
+   {
+      dlg.show();
+      CoreApplication.processEvents();
+      dlg.secondsEdit.onValueUpdated( 0.2 );
+      PickFrames( [ 2 ] );
+      dlg.setOwnTime( 0.5 );
+      dlg.showFrame( 0 );
+      const seen = [];
+      const T = new ElapsedTime;
+      dlg.playButton.onClick();
+      let last = -1;
+      while ( T.value < 3 )
+      {
+         CoreApplication.processEvents();
+         if ( dlg.shown !== last )
+         {
+            last = dlg.shown;
+            seen.push( [ last, T.value ] );
+         }
+      }
+      Assert( dlg.playing && dlg.playButton.text === "Stop", "not playing" );
+      dlg.playButton.onClick();
+      Assert( !dlg.playing && dlg.playButton.text === "Play", "still playing" );
+      const note = seen.map( q => q[0] + "@" + q[1].toFixed( 2 ) ).join( " " );
+      Assert( seen.length >= 7 && seen.every( ( q, k ) => q[0] === k % 3 ), note );
+      const third = seen[3][1] - seen[2][1];
+      Assert( third > 0.45 && third < 0.75, "the third frame's time " + third + ": " + note );
+      return note;
+   } );
+   Check( "pictures of the window", () =>
+   {
+      PickFrames( [ 0 ] );
+      CoreApplication.processEvents();
+      const files = [ Shot( dlg, "beforeafter-window" ) ];
+      const room = dlg.availableScreenRect;
+      const least = [ dlg.width, dlg.height ];
+      dlg.resize( 100, 100 );
+      CoreApplication.processEvents();
+      files.push( Shot( dlg, "beforeafter-smallest" ) );
+      const small = [ dlg.width, dlg.height ];
+      dlg.resize( least[0], least[1] );
+      CoreApplication.processEvents();
+      return files.join( ", " ) + "; " + least.join( " x " ) + ", smallest " + small.join( " x " ) + ", screen " + room.width + " x " + room.height;
+   } );
+   let whole = null;
+   Check( "Create: WebP; the status says what was written; the folder is opened; a second one gets a number", () =>
+   {
+      dlg.secondsEdit.onValueUpdated( 0.5 );
+      PickFrames( [ 2 ] );
+      dlg.setOwnTime( 2 );
+      dlg.formatCombo.currentItem = 0;
+      dlg.nameEdit.text = "grey";
+      dlg.nameEdit.onTextUpdated( "grey" );
+      whole = dlg.create();
+      Assert( whole !== null && File.exists( whole.path ) && whole.frames === 3 && whole.seconds === 3, dlg.statusLabel.text );
+      Assert( opened === folder, "opened: " + opened );
+      dlg.pictures.forEach( ( p, k ) => p.save( folder + "/grey-" + (k + 1) + ".png" ) );
+      opened = "";
+      dlg.openCheck.checked = false;
+      dlg.qualityEdit.setValue( 100 );
+      const again = dlg.create();
+      Assert( File.extractNameAndExtension( again.path ) === "grey_2.webp" && again.bytes > whole.bytes && opened === "", again.path + " " + again.bytes + " " + whole.bytes );
+      return dlg.statusLabel.text;
+   } );
+   Check( "GIF of the same frames", () =>
+   {
+      dlg.formatCombo.currentItem = 1;
+      const T = new ElapsedTime;
+      const r = dlg.create();
+      Assert( r !== null && File.extractExtension( r.path ) === ".gif", dlg.statusLabel.text );
+      return dlg.statusLabel.text + " " + T.value.toFixed( 2 ) + " s";
+   } );
+   Check( "different sizes, grey with colour: the largest size, the smaller image in the middle on black", () =>
+   {
+      dlg.clearFrames();
+      dlg.addImages( [ "ba_rgb_before", "ba_small", "ba_rgb_after", "ba_stretched" ] );
+      PickImages( [ "ba_rgb_before", "ba_rgb_after" ] );
+      PickFrames( [ 3 ] );
+      dlg.addCorrection();
+      dlg.setLook( "names", false );
+      dlg.refresh();
+      const [ a, small, b, stretched, c ] = dlg.pictures;
+      Assert( dlg.pictures.every( p => p.width === BW && p.height === BH ), "the sizes" );
+      Assert( At( small, 199, 350 ).join() === "0,0,0" && At( small, 700, 350 ).join() === "0,0,0" && At( small, 450, 149 ).join() === "0,0,0", "not black around" );
+      Assert( Mean( small, 300, 200, 0 ) > 30, "the small image: " + Mean( small, 300, 200, 0 ) );
+      const s = [ 0, 1, 2 ].map( k => Mean( stretched, 130, 130, k ) );
+      Assert( Math.abs( s[0] - 51 ) < 2 && s[0] === s[1], "the stretched image is not as it is: " + s.join() );
+      const red = [ 0, 1, 2 ].map( k => Mean( c, BX + 300, BY - 60, k ) );
+      Assert( red[1] > 200 && red[0] === 0 && red[2] === 0, "the correction's colour: " + red.join() );
+      Assert( Mean( a, BX + 300, BY - 60, 1 ) > Mean( b, BX + 300, BY - 60, 1 ) + 30, "the reflection" );
+      Assert( dlg.statusLabel.text.indexOf( "500 x 400" ) > 0, dlg.statusLabel.text );
+      dlg.nameEdit.text = "mixed";
+      const g = dlg.create();
+      dlg.formatCombo.currentItem = 0;
+      const w = dlg.create();
+      dlg.pictures.forEach( ( p, k ) => p.save( folder + "/mixed-" + (k + 1) + ".png" ) );
+      CoreApplication.processEvents();
+      Shot( dlg, "beforeafter-mixed" );
+      return "GIF " + MLRAnimBytesText( g.bytes ) + ", WebP " + MLRAnimBytesText( w.bytes ) + "; " + dlg.statusLabel.text;
+   } );
+   Check( "a part of the images: a rectangle dragged over the preview, again in it, Whole image", () =>
+   {
+      const p = dlg.preview.place();
+      dlg.preview.onMousePress( p.x + 300*p.scale, p.y + 200*p.scale, 1, 1, 0 );
+      dlg.preview.onMouseMove( p.x + 600*p.scale, p.y + 400*p.scale, 1, 0 );
+      dlg.preview.onMouseRelease( p.x + 700*p.scale, p.y + 500*p.scale, 1, 0, 0 );
+      dlg.refresh();
+      const r = dlg.session.shownRegion();
+      Assert( [ r.x - 300, r.y - 200, r.width - 400, r.height - 300 ].every( v => Math.abs( v ) <= 2 ), JSON.stringify( r ) );
+      Assert( dlg.pictures[0].width === r.width, "the picture " + dlg.pictures[0].width );
+      dlg.setRegion( 100, 100, 200, 180 );
+      dlg.refresh();
+      const q = dlg.session.shownRegion();
+      Assert( q.x === r.x + 100 && q.width === 100 && q.height === 80, JSON.stringify( q ) );
+      Assert( dlg.wholeButton.enabled, "Whole image" );
+      dlg.wholeButton.onClick();
+      dlg.refresh();
+      Assert( dlg.pictures[0].width === BW && !dlg.wholeButton.enabled, "not whole again" );
+   } );
+   Check( "Longest side: smaller, and never enlarged", () =>
+   {
+      dlg.longestEdit.onValueUpdated( 300 );
+      dlg.refresh();
+      Assert( dlg.pictures[0].width === 300 && dlg.pictures[0].height === 233, dlg.pictures[0].width + " x " + dlg.pictures[0].height );
+      dlg.longestEdit.onValueUpdated( 4000 );
+      dlg.refresh();
+      Assert( dlg.pictures[0].width === BW, String( dlg.pictures[0].width ) );
+   } );
+   Check( "what cannot be a correction is refused in words; a folder that is gone; one frame alone", () =>
+   {
+      PickImages( [ "ba_before", "ba_small" ] );
+      const n = dlg.session.frames.length;
+      dlg.addCorrection();
+      const size = dlg.statusLabel.text;
+      PickImages( [ "ba_before", "ba_rgb_after" ] );
+      dlg.addCorrection();
+      const kind = dlg.statusLabel.text;
+      Assert( dlg.session.frames.length === n && size.indexOf( "same size" ) > 0 && kind.indexOf( "same kind" ) > 0, size + " | " + kind );
+      dlg.setFolder( folder + "/gone" );
+      Assert( dlg.create() === null && dlg.statusLabel.text.indexOf( "folder is not there" ) > 0, dlg.statusLabel.text );
+      dlg.setFolder( folder );
+      dlg.clearFrames();
+      dlg.addImages( [ "ba_before" ] );
+      dlg.refresh();
+      Assert( !dlg.createButton.enabled && dlg.create() === null, "one frame" );
+      return dlg.statusLabel.text;
+   } );
+   Check( "Help and the documentation icon: the installed page (told so here), without it the page of the window itself", () =>
+   {
+      let browsed = 0;
+      dlg.guideInstalled = () => true;
+      dlg.browseGuide = () => { ++browsed; return true; };
+      dlg.pageButton.onClick();
+      dlg.helpButton.onClick();
+      Assert( browsed === 2 && dlg.help === null, "the installed page: " + browsed );
+      dlg.guideInstalled = () => false;
+      dlg.helpButton.onClick();
+      Assert( browsed === 2 && dlg.help.visible, "without the page" );
+      const T = new ElapsedTime;
+      while ( T.value < 10 && !dlg.help.loaded )
+         CoreApplication.processEvents();
+      let text = null;
+      dlg.help.web.onScriptResultAvailable = v => { text = String( v ); };
+      dlg.help.web.evaluateScript( "JSON.stringify( [ document.querySelectorAll( 'h2' ).length, document.querySelectorAll( 'h3' ).length, document.body.innerText.length ] )" );
+      while ( T.value < 20 && text === null )
+         CoreApplication.processEvents();
+      Shot( dlg.help, "beforeafter-help" );
+      dlg.help.cancel();
+      const n = JSON.parse( text );
+      Assert( n[0] >= 2 && n[1] >= 4 && n[2] > 1500, "the page: " + text );
+      return text;
+   } );
+   Check( "what was set comes back the next time; closing while it works stops it", () =>
+   {
+      dlg.setLook( "stretch", "boosted" );
+      dlg.setLook( "linked", true );
+      dlg.formatCombo.currentItem = 1;
+      dlg.longestEdit.onValueUpdated( 777 );
+      dlg.secondsEdit.onValueUpdated( 0.7 );
+      dlg.m_Closing();
+      dlg.hide();
+      const d = new MLRBeforeAfterDialog( { auto: false } );
+      const got = [ d.stretchCombo.currentItem, d.linkedCheck.checked, d.formatCombo.currentItem, d.longestEdit.value, d.secondsEdit.value, d.openCheck.checked, d.folder === folder ];
+      Assert( got.join() === "2,true,1,777,0.7,false,true", got.join() );
+      d.start();
+      d.addImages( [ "ba_before", "ba_after" ] );
+      const run = d.m_Run;
+      d.m_Run = ( title, fn ) => run.call( d, title, () =>
+      {
+         d.m_Closing();
+         return fn();
+      } );
+      d.refresh();
+      Assert( d.closed && d.pictures.length === 0, "it went on" );
+   } );
+   Check( "shown, the window looks at the images by itself; a change shows after its pause", () =>
+   {
+      const d = new MLRBeforeAfterDialog();
+      d.show();
+      const T = new ElapsedTime;
+      while ( T.value < 10 && !d.started )
+         CoreApplication.processEvents();
+      Assert( d.started && d.session.images.length === 6 && d.imageTree.numberOfChildren === 6, "not started" );
+      d.addImages( [ "ba_before", "ba_after" ] );
+      while ( T.value < 20 && d.pictures.length === 0 )
+         CoreApplication.processEvents();
+      Assert( d.pictures.length === 2 && d.preview.bitmap !== null, "no pictures" );
+      d.closeButton.onClick();
+      Assert( d.closed && !d.visible, "not closed" );
+   } );
+   Check( "nothing stays behind in the temporary folder", () =>
+   {
+      const left = searchDirectory( File.systemTempDirectory + "/mlr_before_after_*.webp" );
+      Assert( left.length === 0, left.join( ", " ) );
+   } );
+   for ( const w of ImageWindow.windows )
+      w.forceClose();
+}
+
+/*
+ * The window on images of one's own.
+ */
+function Own( paths )
+{
+   Check( "own images", () =>
+   {
+      const T = new ElapsedTime;
+      for ( const p of paths )
+         ImageWindow.open( p )[0].show();
+      const opened = T.value;
+      T.reset();
+      const dlg = new MLRBeforeAfterDialog( { auto: false } );
+      dlg.openFolder = () => {};
+      dlg.setFolder( s_OutDir + "/animations" );
+      dlg.start();
+      const listed = T.value;
+      T.reset();
+      dlg.addImages( dlg.session.images.map( q => q.id ) );
+      if ( paths.length > 1 )
+      {
+         Pick( dlg.imageTree, [ 0, 1 ], () => dlg.m_ImagesSelected() );
+         dlg.addCorrection();
+      }
+      dlg.session.frames.forEach( ( f, k ) => { f.caption = [ "Before", "After", "Correction" ][k] || f.caption; } );
+      dlg.refresh();
+      const read = T.value;
+      dlg.show();
+      CoreApplication.processEvents();
+      Shot( dlg, "beforeafter-own" );
+      dlg.pictures.forEach( ( p, k ) => p.save( s_OutDir + "/beforeafter-own-" + (k + 1) + ".png" ) );
+      const times = [];
+      for ( const f of [ 0, 1 ] )
+      {
+         T.reset();
+         dlg.formatCombo.currentItem = f;
+         dlg.nameEdit.text = "own";
+         dlg.create();
+         times.push( T.value.toFixed( 1 ) + " s: " + dlg.statusLabel.text );
+      }
+      dlg.hide();
+      for ( const w of ImageWindow.windows )
+         w.forceClose();
+      return "opened " + opened.toFixed( 1 ) + " s, listed " + listed.toFixed( 1 ) + " s, first pictures " + read.toFixed( 1 ) + " s; " + times.join( " | " );
+   } );
+}
+
+(function()
+{
+   s_OutDir = File.extractDrive( Runtime.jsArguments[0] ) + File.extractDirectory( Runtime.jsArguments[0] );
+   MLR_PROFILE_SETTINGS_PREFIX = "MicrolensReflectionRemoval_Test/BeforeAfter/";
+   try
+   {
+      Settings.remove( MLRPersistenceKey( "BeforeAfter/State" ) );
+   }
+   catch ( x )
+   {
+   }
+   try
+   {
+      const own = Runtime.jsArguments.slice( 2 ).find( a => a.startsWith( "file=" ) );
+      if ( own === undefined )
+         Synthetic();
+      else
+         Own( own.substring( 5 ).split( ";" ) );
+   }
+   catch ( x )
+   {
+      Emit( "FAIL the run: " + String( x ) + " " + String( x.stack || "" ).replace( /\n/g, " | " ) );
+   }
+   Emit( "DONE" );
+})();
+
+// ----------------------------------------------------------------------------
+// EOF MLRBeforeAfterTests.js - Released 2026-12-29
+// ----------------------------------------------------------------------------

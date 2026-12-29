@@ -15,9 +15,10 @@
 /*
  * Converts the quick start and the user guide to one PIDoc file (milestone
  * M13, design 11 (a) 3, D275; D388: the quick start is the page's first
- * chapter), and the page of the second script, MLR FixStarGlow (D408), to
- * another. docs/quick-start.md, docs/user-guide.md and docs/fixstarglow.md stay
- * the one source of their text; this tool changes none of it.
+ * chapter), and the pages of the other scripts, MLR FixStarGlow (D408) and MLR
+ * BeforeAfter (D415), to one each. docs/quick-start.md, docs/user-guide.md,
+ * docs/fixstarglow.md and docs/beforeafter.md stay the one source of their text;
+ * this tool changes none of it.
  *
  *    node tools/guide-to-pidoc.js [guide.md] [out.pidoc]
  *
@@ -37,10 +38,10 @@
  *    | a | b |               tables, with the |---| line under the header
  *    [text](#heading)        a link to a heading of the guide
  *    [text](https://...)     a link out
- *    [text](user-guide.md)   a link to the other script's page (PAGES' links)
+ *    [text](user-guide.md)   a link to another script's page (PAGES' links)
  *    ![caption](figures/f.png)   a figure, alone in its paragraph
  *
- * In the quick start and in FixStarGlow's page, besides: blank lines between
+ * In the quick start and in the other scripts' pages, besides: blank lines between
  * the items of a numbered list, and after an item's text a table or a paragraph
  * indented under it.
  *
@@ -56,8 +57,8 @@
  * escaped: the backslash, braces, square brackets and the percent sign;
  * the ampersand and the angle brackets are written as character entities,
  * as are a second hyphen (two or three hyphens would become a dash) and a
- * number sign before a colon ("#:" opens a verbatim block). FixStarGlow's page
- * has the same frame with chapters of its own (PAGES).
+ * number sign before a colon ("#:" opens a verbatim block). The other scripts'
+ * pages have the same frame with chapters of their own (PAGES).
  */
 
 "use strict";
@@ -71,6 +72,8 @@ const GUIDE = path.join( ROOT, "docs", "user-guide.md" );
 const QUICK_START = path.join( ROOT, "docs", "quick-start.md" );
 const GLOW_ID = "MLRFixStarGlow";
 const GLOW_GUIDE = path.join( ROOT, "docs", "fixstarglow.md" );
+const ANIM_ID = "MLRBeforeAfter";
+const ANIM_GUIDE = path.join( ROOT, "docs", "beforeafter.md" );
 // the quick start's chapter, and where its link to the guide leads on the page
 const QUICK_START_CHAPTER = "Quick start";
 const QUICK_START_GUIDE_LINK = [ "(user-guide.md)", "(#the-dialog-control-by-control)" ];
@@ -94,10 +97,14 @@ const USAGE_CHAPTERS = [ "Installing and updating", "A first run", "The dialog, 
  */
 const PAGES = [
    { id: ID, guide: GUIDE, quickStart: QUICK_START, keywords: KEYWORDS, description: DESCRIPTION_CHAPTERS, usage: USAGE_CHAPTERS,
-     loose: false, links: { "fixstarglow.md": GLOW_ID } },
+     loose: false, links: { "fixstarglow.md": GLOW_ID, "beforeafter.md": ANIM_ID } },
    { id: GLOW_ID, guide: GLOW_GUIDE, quickStart: null,
      keywords: [ "star", "glow", "halo", "colour", "ghost", "reflection", "microlens", "green cast", "colour image" ],
      description: [ "What the script is for", "When to run it", "Step by step" ], usage: [ "The window, control by control" ],
+     loose: true, links: { "user-guide.md": ID, "quick-start.md": ID } },
+   { id: ANIM_ID, guide: ANIM_GUIDE, quickStart: null,
+     keywords: [ "before and after", "comparison", "blink", "animation", "WebP", "GIF", "correction", "reflection", "microlens" ],
+     description: [ "What the script is for", "Step by step" ], usage: [ "The window, control by control" ],
      loose: true, links: { "user-guide.md": ID, "quick-start.md": ID } }
 ];
 

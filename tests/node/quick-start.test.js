@@ -16,7 +16,8 @@
  * The quick start, its page in the dialog and the dialog itself say the same
  * (D358, D385, D386): the page is made from docs/quick-start.md, the steps
  * have the same names, and what the quick start calls by name is in the
- * window under that name. The same for MLR FixStarGlow's page (D408).
+ * window under that name. The same for the pages of MLR FixStarGlow (D408) and
+ * MLR BeforeAfter (D415).
  */
 
 "use strict";
@@ -39,13 +40,19 @@ const QUICK_START_WORDS = [
    "Is every reflection gone in After?", "Find stacked reflections: only if you need it.", "Press Analyse.", "Decide about the reflections around the star.",
    "Go through the list,", "A reflection is in the image but not in the list?", "Look once more at the real image.", "Save the pattern for next time (optional).",
    "Choose Create a new image and press Apply,", "Script > MLR > MLR FixStarGlow", "Check that the right star is marked.", "Compare Before and After.",
-   "Look at the edge.", "Press Apply.", "The two sections under Seldom needed", "Not every ring or shadow is a reflection.",
+   "Look at the edge.", "Press Apply.", "Show others what the correction did.", "Script > MLR > MLR BeforeAfter", "The two sections under Seldom needed", "Not every ring or shadow is a reflection.",
    "Be careful with the Shape sliders.", "Your own values stay.", "Ctrl", "Shift", "Alt", "%"
 ];
 
 /*
- * The same in the steps of MLR FixStarGlow's page.
+ * The same in the steps of the other scripts' pages.
  */
+const ANIM_WORDS = [
+   "Script > MLR > MLR BeforeAfter", "It takes", "It brightens linear images", "It can make the correction frame itself:",
+   "Click the first image, then the others with Ctrl held down.", "Press Add.", "Press Add correction", "Press Play", "Change the order", "Set the time.",
+   "Give the frames short names", "Choose how linear images are brightened:", "Untick Show the file name in the frames",
+   "To show only a part of the images,", "Choose the format:", "Set the longest side", "Choose the folder"
+];
 const GLOW_WORDS = [
    "Script > MLR > MLR FixStarGlow", "It changes", "It leaves alone", "after MicrolensReflectionRemoval, and only when the glow around the star is uneven in the combined colour image",
    "linear", "Keep the three corrected images open, if you can.", "Do not crop, turn or mirror the images between the correction and this script.",
@@ -113,6 +120,31 @@ Test( "glowPage (D408): the steps have the numbers and names of the window's sec
    const code = window + [ "src/pi/MLRGlowSession.js", "src/core/MLRGlow.js" ].map( f => fs.readFileSync( path.join( ROOT, f ), "utf8" ) ).join( "\n" );
    const messages = [ ...text.slice( text.indexOf( "## Messages" ) ).matchAll( /^\| "([^"]+)" \|/gm ) ].map( m => m[1].replace( /^S1: /, "" ) );
    assert.ok( messages.length >= 10, messages.length + " messages" );
+   assert.deepEqual( messages.filter( m => !code.includes( m ) ), [] );
+} );
+
+Test( "beforeAfterPage (D415): the page behind its Help is made from docs/beforeafter.md as it is; the steps have the numbers and names of the window's sections; names and messages are the script's", () =>
+{
+   const page = QS.PAGES[2];
+   const text = fs.readFileSync( page.source, "utf8" ).replace( /\r\n/g, "\n" );
+   const now = fs.readFileSync( page.target, "utf8" ).replace( /\r\n/g, "\n" );
+   assert.ok( QS.WithPage( now, text, page ) === now, "src/ui/MLRBeforeAfterHelpPage.js is of another docs/beforeafter.md" );
+   const html = QS.QuickStartPage( text, page );
+   assert.ok( /<head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; connect-src 'none'; form-action 'none'; base-uri 'none'">/.test( html ), "the policy" );
+   assert.ok( !/<(script|img|iframe|link|form|base|object|a)\b|javascript:|https?:|url\(|@import|\son\w+=/i.test( html ), "more than text" );
+   assert.ok( html.includes( "<h2>What the script is for</h2>" ) && html.includes( "<h3>4. Output</h3>" ) && !html.includes( "control by control</h2>" ), "the chapters" );
+   const files = [ "MLRBeforeAfterDialog.js", "MLRQuickStart.js" ];
+   const code = files.map( f => "src/ui/" + f ).concat( "src/pi/MLRBeforeAfterSession.js", "src/core/MLRAnimFrames.js" ).map( f => fs.readFileSync( path.join( ROOT, f ), "utf8" ) ).join( "\n" );
+   const steps = [ ...text.matchAll( /^### (\d)\. (.+)$/gm ) ].map( m => [ +m[1], m[2] ] );
+   assert.deepEqual( steps.map( s => s[0] ), [ 1, 2, 3, 4 ] );
+   for ( const [ n, name ] of steps )
+      assert.ok( code.includes( "\"" + n + "  " + name + ((n === 4) ? ":" : "") + "\"" ), n + " " + name );
+   const names = new Set( [ ...code.matchAll( /"((?:[^"\\\n]|\\.)*)"/g ) ].map( m => m[1].replace( /:$/, "" ).trim() ).concat( ANIM_WORDS ) );
+   const missing = [ ...text.slice( 0, text.indexOf( page.until ) ).matchAll( /\*\*([^*]+)\*\*/g ) ].map( m => m[1] ).
+      filter( w => !names.has( w ) && !names.has( w.replace( /[.,:?]+$/, "" ).trim() ) );
+   assert.deepEqual( missing, [] );
+   const messages = [ ...text.slice( text.indexOf( "## Messages" ) ).matchAll( /^\| "([^"]+)" \|/gm ) ].map( m => m[1] );
+   assert.equal( messages.length, 7 );
    assert.deepEqual( messages.filter( m => !code.includes( m ) ), [] );
 } );
 
