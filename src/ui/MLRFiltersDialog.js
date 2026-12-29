@@ -4,7 +4,7 @@
 // MLRFiltersDialog.js - Released 2026-12-29
 // ----------------------------------------------------------------------------
 //
-// This file is part of MicrolensReflectionRemoval script version 1.0.17
+// This file is part of MicrolensReflectionRemoval script version 1.0.18
 //
 // Copyright (c) 2026 Brian Valente
 //
