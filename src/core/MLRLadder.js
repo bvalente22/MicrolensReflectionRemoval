@@ -4,7 +4,7 @@
 // MLRLadder.js - Released 2026-12-29
 // ----------------------------------------------------------------------------
 //
-// This file is part of MicrolensReflectionRemoval script version 1.0.19
+// This file is part of MicrolensReflectionRemoval script version 1.0.20
 //
 // Copyright (c) 2026 Brian Valente
 //

@@ -4,7 +4,7 @@
 // MLRFixStarGlow.js - Released 2026-12-29
 // ----------------------------------------------------------------------------
 //
-// This file is part of MicrolensReflectionRemoval script version 1.0.19
+// This file is part of MicrolensReflectionRemoval script version 1.0.20
 //
 // Copyright (c) 2026 Brian Valente
 //
@@ -25,7 +25,7 @@
    the corrected stars, measures the star's own colour close to it, and brings \
    the glow to that colour.<br/>
 
-#define VERSION "1.0.19"
+#define VERSION "1.0.20"
 #define TITLE   "MLR FixStarGlow"
 #define MLR_BUILD ""
 
