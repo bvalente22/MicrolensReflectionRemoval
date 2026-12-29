@@ -71,7 +71,7 @@ The order is fixed, because each step seals the one before:
 
 - [x] Where, under which name, with what history: GitHub, `bvalente22/MicrolensReflectionRemoval` (owner, 2026-12-08), one fresh commit of the release tree (question 138, owner, 2026-12-06).
 - [x] Move `CLAUDE.md`'s private folder line to this computer's own notes (2026-12-06, `23d1501`).
-- [ ] Rewrite the history before the first push: the commits before 2026-11-30 hold research files. From the repository root, after step 3:
+- [x] (2026-12-28, at 1.0.15) Rewrite the history before the first push: the commits before 2026-11-30 hold research files. From the repository root, after step 3:
 
   ```
   # 1. the present history, kept outside the repository and never pushed
@@ -86,7 +86,8 @@ The order is fixed, because each step seals the one before:
   ```
 
   The fresh commit holds the same tree, so the switch changes no file. Work goes on from the new `main`. The old history stays in the bundle and on the local branches `history-before-1.0` and `m9b-…`, none of which is ever pushed. The scan must find nothing.
-- [ ] Make the repository and push `main` only. Never use `--all`: that would push the old history and the `m9b-…` side branches. **This is yours:**
+- [x] (2026-12-28: made **private** at the owner's word, with `main` alone.) Make the repository and push `main` only. Never use `--all`: that would push the old history and the `m9b-…` side branches.
+- [ ] Make it public, once the release is signed. **This is yours:** GitHub, Settings > General > Change visibility. The commits after the first one become public with it: run `node tools/check-public.js --history main` first. The commands were, with `--private` in place of `--public`:
 
   ```
   gh repo create bvalente22/MicrolensReflectionRemoval --public --description "PixInsight script: removes the CMOS microlens reflection pattern around bright stars"
