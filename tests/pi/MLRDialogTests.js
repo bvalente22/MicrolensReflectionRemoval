@@ -8702,9 +8702,9 @@ function MLRTestAutoEdges( entry, half )
          return out.join( ", " );
       } );
 
-      // (D352: seed 3's edges come off better on 16 of 17 reflections, the
-      // first scene's on 4 of 18: the one is drawn, the other left)
-      Check( 2, "autoEdges: the real fit after a detection gives what Fit edges gives after the same detection without it; edges that suit only a few reflections are left", () =>
+      // (D352, D399: seed 3's edges come off better on the parts left out, the
+      // first scene's do not: the one is drawn, the other left)
+      Check( 2, "autoEdges: the real fit after a detection gives what Fit edges gives after the same detection without it; edges that the parts left out do not bear out are left", () =>
       {
          const clear = MLRTestScene( Object.assign( {}, entry, { options: Object.assign( {}, entry.options, { seed: 3 } ) } ) );
          const v = MLRTestWindow( clear.composite, clear.width, clear.height, "MLRDlg_autoEdgesReal", MLRTestKeywords( entry ) ).mainView;
@@ -8723,7 +8723,7 @@ function MLRTestAutoEdges( entry, half )
             const better = found.rows.filter( q => q.ticked ).length;
             MLRTestAssert( found.found && 2*better > found.rows.length, "a fit to draw: " + found.reason );
             MLRTestAssert( f.runDetection() && MLRAdjustToJSON( f.adjust ).indexOf( "stacks" ) < 0 &&
-                           /the edges were left as they are: only \d+ of \d+ measured reflections come off better/.test( f.statusLabel.details ) &&
+                           /the edges were left as they are: other edges were fitted, but the reflections do not clearly come off better with them/.test( f.statusLabel.details ) &&
                            !/edges/.test( f.statusLabel.label.text ), "left: " + f.statusLabel.label.text + " / " + f.statusLabel.details );
             return "fitted, " + better + " of " + found.rows.length + "; " + seconds.toFixed( 1 ) + " s for both detections";
          }

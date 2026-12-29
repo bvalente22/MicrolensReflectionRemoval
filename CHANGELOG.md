@@ -4,6 +4,18 @@ All notable changes to this project are documented here. The format follows [Kee
 
 Every copy that is handed out has the next number: 1.0.0, 1.0.1, 1.0.2. The number is in the title of the tool's window and beside the buttons at its bottom.
 
+## [1.0.16] - 2026-12-29
+
+### Changed
+
+- **More accurate edges and light of the reflections** (D397 to D401, D403). The fit that follows every detection now knows that reflections at mirrored places are lit from opposite sides, follows the light round a reflection more finely, follows small displacements of single reflections better, and uses the reflections that the frame cuts. In tests with a known pattern put into a real image, the error left fell by a third on average (14 to 9 % of the pattern's light), and by more than half on the best; 11 of 12 came out closer to the truth, one was slightly worse.
+- **Fitted edges are used more often, and only where they help** (D399). The tool now tries them on parts of the reflections that it did not use for the fit. Before, it refused them for the whole pattern when fewer than half of the reflections came off better. On one OIII master this left a dark ring, which is now gone but for a thin rim. The fit takes somewhat longer.
+- Settings, process icons and histories of older versions load and give the same result as before. Settings saved with fitted edges in this version cannot be read by older ones.
+
+### Fixed
+
+- **The second line of the vanes' cross** is found more surely, and at its true angle, when the first is known (D402).
+
 ## [1.0.15] - 2026-12-28
 
 ### Added

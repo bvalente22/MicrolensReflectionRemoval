@@ -111,6 +111,10 @@ Test( "D335: one line of the cross known: the other is found across it; at a wro
    const One = a => L => { L.vanes = { anglesDeg: [ a ], width: 0.025, depth: 0.5, flank: 0, mode: "model", source: "found" }; };
    const r = Look( d, One( 129.2 ) );
    assert.ok( r.taken === 1 && AtTrue( r.L.vanes.anglesDeg, 0.6 ) && r.L.vaneRule.look.line === 129.2, JSON.stringify( r.L.vanes ) );
+   // (D402: the line itself, not any line near it)
+   assert.ok( Math.abs( r.L.vanes.anglesDeg[0] - 40 ) < 0.2 && r.L.vaneRule.look.lines[1].depth > 0.3, JSON.stringify( r.L.vaneRule.look ) );
+   const o = Look( d, One( 40 ) );
+   assert.ok( o.taken === 1 && Math.abs( o.L.vanes.anglesDeg[1] - 129.5 ) < 0.2, JSON.stringify( o.L.vanes ) );
    const w = Look( d, One( 75 ) );
    assert.ok( w.taken === 0 && w.L.vanes.anglesDeg[0] === 75 && w.L.vaneRule.look.found === false, JSON.stringify( w.L.vanes ) );
    assert.deepEqual( Array.from( w.L.amplitudes ), Array.from( d.run.lattices[0].amplitudes ) );

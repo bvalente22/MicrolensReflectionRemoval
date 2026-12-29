@@ -957,12 +957,13 @@ var MLR_STACK_VANE_PROFILE = [ [ 0.01, 5 ], [ 0.005, 0.5 ], [ 0, 0.2 ] ];   // D
  * D306 (design 7.45): the light across a donut whose edges were fitted: on
  * two circles (disc radii of the fitted pattern; linear between them), a
  * mean and MLR_STACK_LIGHT_HARMONICS harmonics round each, about the
- * order's outward direction, relative to the class's amount.
+ * order's outward direction, relative to the class's amount. D401 (design
+ * 7.87): fitted since with five; settings made before have three.
  */
 var MLR_STACK_LIGHT_KNOTS = [ 0.5, 1.06 ];
 #define MLR_STACK_LIGHT_HARMONICS 3
 #define MLR_STACK_LIGHT_MOST      50     // of a number of the light
-#define MLR_STACK_EDGES_NUMBERS   18     // of a reflection: move, hole place, light
+var MLR_STACK_EDGES_NUMBERS = [ 18, 26 ];    // of a reflection: move, hole place, light (three or five harmonics)
 #define MLR_STACK_FRINGE_MOST     0.2    // D310: the fringes' scale (radii)
 #define MLR_STACK_RADIAL_MOST     64     // D311: the knots of the radial profile (2 to this many)
 
@@ -982,7 +983,7 @@ var MLR_STACK_LIGHT_KNOTS = [ 0.5, 1.06 ];
  * edges were fitted (D306, design 7.45) edges: { centre: [ x, y ] (the point
  * the light is measured from, radii), channel and amounts: { "i,j": the
  * class's amount in it when they were fitted } (optional: the light stays what
- * it was when the amounts are measured again), orders: { "m,n": 18 numbers: the
+ * it was when the amounts are measured again), orders: { "m,n": 18 or 26 numbers: the
  * reflection's move (px), its hole's place (radii), its light
  * (MLR_STACK_LIGHT_KNOTS) }, and optional (design 7.46) fringe (D310: the scale
  * of the edges' diffraction fringes, radii; MLRFringeEdge()) and radial (D311:
@@ -1079,9 +1080,9 @@ function MLRNewStacks( fields )
          for ( const o of Object.keys( e.edges.orders ).sort() )
          {
             const v = e.edges.orders[o];
-            if ( !/^-?[0-9]+,-?[0-9]+$/.test( o ) || !MLRReflectionKeyValid( o ) || !Numbers( v, MLR_STACK_EDGES_NUMBERS ) ||
+            if ( !/^-?[0-9]+,-?[0-9]+$/.test( o ) || !MLRReflectionKeyValid( o ) || !MLR_STACK_EDGES_NUMBERS.some( n => Numbers( v, n ) ) ||
                  v.some( ( x, j ) => !(Math.abs( x ) <= ((j < 2) ? MLR_STACK_MAX_PX : ((j < 4) ? 0.4 : MLR_STACK_LIGHT_MOST))) ) )
-               throw new Error( where + ".edges.orders[ \"" + o + "\" ] must be " + MLR_STACK_EDGES_NUMBERS + " numbers in their ranges" );
+               throw new Error( where + ".edges.orders[ \"" + o + "\" ] must be " + MLR_STACK_EDGES_NUMBERS.join( " or " ) + " numbers in their ranges" );
             own[o] = v.map( Number );
          }
          const more = {};
@@ -1397,9 +1398,12 @@ function MLRStackLattice( lattice, stack )
       discRadius: R*scale, edgeWidth: stack.outer[1]*R, interior: null, ownRings: null, align: null, vaneLines: null } );
    const own = (stack.own !== undefined) ? stack.own : null;
    if ( own !== null )
+   {
+      const light = MLRStackLightNow( lattice, own );
       L.interior = { orders: { [own.order]: {
          rho0: MLR_STACK_LIGHT_KNOTS[0]/scale, step: (MLR_STACK_LIGHT_KNOTS[1] - MLR_STACK_LIGHT_KNOTS[0])/scale, count: 2,
-         harmonics: MLR_STACK_LIGHT_HARMONICS, coef: MLRStackLightNow( lattice, own ), mirror: false, centre: MLRStackLightCentre( lattice, own, scale ) } } };
+         harmonics: (light.length - 2)/4, coef: light, mirror: false, centre: MLRStackLightCentre( lattice, own, scale ) } } };
+   }
    // D343 (design 7.60): Fit edges measures the donut in the light of one
    // wavelength, and so it is drawn: the lattice fit's band, spread along the
    // direction to the star, would wash out the vanes across it

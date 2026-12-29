@@ -138,7 +138,9 @@ function ClassOf( m, n )
 
 /*
  * One reflection added to img: d ({ outer, hole (-1: none), x, y, soft, fall }), its
- * middle moved by (dx, dy) px, times weight.
+ * middle moved by (dx, dy) px, times weight. d.side: light that falls across the
+ * order's direction too, as the grid's mirror image has it (D397): (2, 1) and
+ * (2, -1) lit from opposite sides, none along the grid's own axes.
  */
 function Ring( img, m, n, d, dx, dy, weight )
 {
@@ -150,6 +152,7 @@ function Ring( img, m, n, d, dx, dy, weight )
    const x0 = N/2 + K*a/z;
    const y0 = N/2 + K*b/z;
    const len = Math.hypot( a, b );
+   const side = (d.side || 0)*Math.sign( m*n*(Math.abs( m ) - Math.abs( n )) );
    const Step = t => (t <= 0) ? 0 : ((t >= 1) ? 1 : t);
    const reach = Math.ceil( 1.6*R );
    let mean = 0;
@@ -179,7 +182,7 @@ function Ring( img, m, n, d, dx, dy, weight )
          if ( d.strips !== undefined )
             for ( const g of d.strips.angles )
                shade *= STRIP( (v - d.y)*Math.cos( g*Math.PI/180 ) - (u - d.x)*Math.sin( g*Math.PI/180 ), d.strips.u0, d.strips.w );
-         const value = shade*lit*Math.exp( -d.fall*(u*a + v*b)/len );
+         const value = shade*lit*Math.exp( -d.fall*(u*a + v*b)/len - side*(v*a - u*b)/len );
          at.push( [ j*N + i, value ] );
          mean += value;
          count += lit;
@@ -210,6 +213,7 @@ function Middle( img, d )
 /*
  * o: places ([ [ dx, dy, share ] ]; default one), donut (TRUE), seed,
  * lattice (the fitted lattice's extra fields), clean (no noise), orders,
+ * odd (by order: { donut, dx, dy }, what this reflection has of its own),
  * middle (Middle()), glow (of the star: its light at its middle).
  */
 function Scene( o )
@@ -217,7 +221,10 @@ function Scene( o )
    const img = new Float32Array( N*N );
    for ( const p of o.places || [ [ 0, 0, 1 ] ] )
       for ( const [ m, n ] of o.orders || ORDERS )
-         Ring( img, m, n, Object.assign( {}, TRUE, o.donut || {} ), p[0], p[1], p[2] );
+      {
+         const odd = (o.odd || {})[m + "," + n] || {};
+         Ring( img, m, n, Object.assign( {}, TRUE, o.donut || {}, odd.donut || {} ), p[0] + (odd.dx || 0), p[1] + (odd.dy || 0), p[2] );
+      }
    const ghosts = [];
    if ( o.middle !== undefined )
       ghosts.push( Middle( img, o.middle ) );
@@ -304,15 +311,62 @@ Test( "edges (D306) in the adjust: kept through JSON; one place only with them; 
    const V = ENTRY.edges.orders["1,0"];
    Bad( { centre: [ 3, 0 ], orders: {} }, /edges must be/ );
    Bad( { centre: [ 0, 0 ] }, /edges must be/ );
-   Bad( { centre: [ 0, 0 ], orders: { "1,0": V.slice( 1 ) } }, /18 numbers/ );
-   Bad( { centre: [ 0, 0 ], orders: { "0,0": V } }, /18 numbers/ );
-   Bad( { centre: [ 0, 0 ], orders: { "1,0": [ 2, -1, 0.5 ].concat( V.slice( 3 ) ) } }, /18 numbers/ );
+   Bad( { centre: [ 0, 0 ], orders: { "1,0": V.slice( 1 ) } }, /18 or 26 numbers/ );
+   Bad( { centre: [ 0, 0 ], orders: { "0,0": V } }, /18 or 26 numbers/ );
+   Bad( { centre: [ 0, 0 ], orders: { "1,0": [ 2, -1, 0.5 ].concat( V.slice( 3 ) ) } }, /18 or 26 numbers/ );
    Bad( { centre: [ 0, 0 ], amounts: { "1,0": 0 }, orders: {} }, /amounts/ );
    Bad( { centre: [ 0, 0 ], amounts: { "x": 1 }, orders: {} }, /amounts/ );
    Bad( { centre: [ 0, 0 ], channel: 1.5, orders: {} }, /channel/ );
    const more = Adjust( { edges: { centre: [ 0, 0 ], channel: 1, amounts: { "1,0": 0.004 }, orders: { "1,0": V } } } );
    assert.deepEqual( JSON.parse( Q.MLRAdjustToJSON( more ) ).stacks.S1.edges, { centre: [ 0, 0 ], channel: 1, amounts: { "1,0": 0.004 }, orders: { "1,0": V } } );
-   Bad( { centre: [ 0, 0 ], orders: { "1,0": V.slice( 0, 17 ).concat( [ 99 ] ) } }, /18 numbers/ );
+   Bad( { centre: [ 0, 0 ], orders: { "1,0": V.slice( 0, 17 ).concat( [ 99 ] ) } }, /18 or 26 numbers/ );
+   Bad( { centre: [ 0, 0 ], orders: { "1,0": V.concat( [ 0, 0, 0, 0 ] ) } }, /18 or 26 numbers/ );
+} );
+
+Test( "five harmonics (D401): the light's 26 numbers kept through JSON; without the fourth and fifth drawn as the 18 of before; with them where they say", () =>
+{
+   const { result } = One();
+   const V = ENTRY.edges.orders["1,0"];
+   const Wide = ( inner, outer ) => ({ centre: ENTRY.edges.centre, orders: { "1,0": V.slice( 0, 11 ).concat( inner, V.slice( 11 ), outer ) } });
+   const none = Adjust( { edges: Wide( [ 0, 0, 0, 0 ], [ 0, 0, 0, 0 ] ) } );
+   const text = Q.MLRAdjustToJSON( none );
+   assert.equal( JSON.parse( text ).stacks.S1.edges.orders["1,0"].length, 26 );
+   assert.equal( Q.MLRAdjustToJSON( Q.MLRAdjustFromJSON( text ) ), text, "round trip" );
+   const before = Layer( result, Adjust() );
+   const same = Layer( result, none );
+   const more = Layer( result, Adjust( { edges: Wide( [ 0, 0, 0.2, 0 ], [ 0, 0, 0.2, 0 ] ) } ) );
+   let most = 0;
+   for ( let q = 0; q < before.length; ++q )
+      most = Math.max( most, Math.abs( before[q] - same[q] ) );
+   assert.ok( most < 1e-9, "the same light: " + most );
+   // the fifth harmonic: five bright and five dark directions about the order's
+   for ( let k = 0; k < 10; ++k )
+   {
+      const t = PHI + k*Math.PI/5;
+      const a = S*Math.cos( PHI ) + (0.1 + 0.8*Math.cos( t ))*R/K;
+      const b = S*Math.sin( PHI ) + (-0.2 + 0.8*Math.sin( t ))*R/K;
+      const z = Math.sqrt( 1 - a*a - b*b );
+      const q = Math.round( N/2 + K*b/z - 1 )*N + Math.round( N/2 + K*a/z + 2 );
+      if ( before[q] > 0 && Math.hypot( 0.04 + 0.8*Math.cos( t ), -0.16 + 0.8*Math.sin( t ) ) > 0.56 )
+         Near( (more[q] - before[q])/AMPLITUDES[0], (k % 2 === 0) ? 0.2 : -0.2, 0.03, "the light in direction " + k );
+   }
+} );
+
+Test( "seen in a mirror (D397): which orders are the others' mirror images; there and back is the same light", () =>
+{
+   // the grid's eight symmetries: (2, 1) turned by quarter turns keeps its side, mirrored it changes
+   for ( const [ m, n ] of [ [ 2, 1 ], [ -1, 2 ], [ -2, -1 ], [ 1, -2 ], [ 3, 1 ], [ 3, 2 ] ] )
+      assert.equal( Q.MLREdgesMirror( m, n )*Q.MLREdgesMirror( n, m ), -1, m + "," + n );
+   for ( const [ m, n ] of [ [ 2, 1 ], [ -1, 2 ], [ -2, -1 ], [ 1, -2 ] ] )
+      assert.equal( Q.MLREdgesMirror( m, n ), Q.MLREdgesMirror( 2, 1 ), m + "," + n );
+   for ( const [ m, n ] of [ [ 1, 0 ], [ 0, -2 ], [ 1, 1 ], [ -2, 2 ], [ -1, -1 ] ] )
+      assert.equal( Q.MLREdgesMirror( m, n ), 1, "its own mirror image: " + m + "," + n );
+   const light = Array.from( { length: 22 }, ( q, k ) => k + 1 );
+   const seen = Q.MLREdgesMirrored( light, -1 );
+   assert.deepEqual( Array.from( Q.MLREdgesMirrored( seen, -1 ) ), light );
+   assert.deepEqual( Array.from( Q.MLREdgesMirrored( light, 1 ) ), light );
+   for ( const t of [ 0.3, 1.7, 4 ] )
+      Near( Q.MLREdgesLightAt( seen, 0.4, Math.cos( t ), Math.sin( t ) ), Q.MLREdgesLightAt( light, 0.4, Math.cos( t ), -Math.sin( t ) ), 1e-9, "the light on the other side" );
 } );
 
 Test( "drawn (D306): a reflection has its own place, hole and light, each where the numbers say; Interior: ramp leaves the light away; the others are bit-identical", () =>
@@ -376,6 +430,54 @@ Test( "found (D306), single donuts: the outer edge, the hole and its place, the 
    const after = Left( One(), adjust );
    console.log( "      left (RMS): " + (1e6*before).toFixed( 0 ) + "e-6 before, " + (1e6*after).toFixed( 0 ) + "e-6 after" );
    assert.ok( after < before/3, "left: " + before + " -> " + after );
+   assert.equal( found.tests.own, 0.1, "all lit alike (D398): next to nothing of its own" );
+   assert.equal( s.edges.orders["1,0"].length, 26 );
+}, { slow: true } );
+
+Test( "found (D397): (2, 1) and (2, -1) lit from opposite sides, as each other's mirror images", () =>
+{
+   const scene = Scene( { donut: { side: 0.6 }, seed: 21 } );
+   const found = Q.MLRFitEdges( scene.maps, scene.result, Q.MLRNewAdjust( {} ), PLAIN );
+   assert.ok( found.found, found.reason );
+   // the light across the order's direction on the outer edge, in shares of the mean there
+   const Side = o => found.stack.edges.orders[o][4 + 11 + 2]/found.stack.edges.orders[o][4 + 11];
+   for ( const o of [ "2,1", "-1,2" ] )
+      Near( Side( o ), -0.55, 0.08, "(" + o + ")" );
+   for ( const o of [ "2,-1", "1,2", "-2,1" ] )
+      Near( Side( o ), 0.55, 0.08, "(" + o + ")" );
+   Near( Side( "1,0" ), 0, 0.05, "(1,0)" );
+   const before = Left( scene, Q.MLRNewAdjust( {} ) );
+   const after = Left( scene, Q.MLRApplyStack( Q.MLRNewAdjust( {} ), found, scene.result ) );
+   console.log( "      left (RMS): " + (1e6*before).toFixed( 0 ) + "e-6 before, " + (1e6*after).toFixed( 0 ) + "e-6 after" );
+   assert.ok( after < before/8, "left: " + before + " -> " + after );
+}, { slow: true } );
+
+Test( "found (D398): three reflections lit unlike the others of their class: the light is their own as far as the parts left out show it", () =>
+{
+   const scene = Scene( { odd: { "0,1": { donut: { fall: -0.6 } }, "-1,0": { donut: { fall: 0.1 } }, "1,1": { donut: { fall: 0.2 } } }, seed: 22 } );
+   const found = Q.MLRFitEdges( scene.maps, scene.result, Q.MLRNewAdjust( {} ), PLAIN );
+   assert.ok( found.found, found.reason );
+   assert.equal( found.tests.own, 1 );
+   const v = found.stack.edges.orders["0,1"];
+   Near( v[4 + 11 + 1]/v[4 + 11], 0.6, 0.06, "brighter on the outer side" );
+   const after = Left( scene, Q.MLRApplyStack( Q.MLRNewAdjust( {} ), found, scene.result ) );
+   console.log( "      left (RMS): " + (1e6*after).toFixed( 0 ) + "e-6" );
+   assert.ok( after < 0.00013, "left: " + after + " (0.00043 with next to nothing of their own)" );
+}, { slow: true } );
+
+Test( "found (D400): reflections cut by the frame take part and get their own places", () =>
+{
+   const scene = Scene( { odd: { "2,2": { dx: 2, dy: -1.5 }, "-2,2": { dx: -2, dy: 1 } }, seed: 23 } );
+   const log = [];
+   // (all but those wholly inside count as cut)
+   const found = Q.MLRFitEdges( scene.maps, scene.result, Q.MLRNewAdjust( {} ), Object.assign( {}, PLAIN, { wholeCells: 0.95, log: t => log.push( t ) } ) );
+   assert.ok( found.found, found.reason );
+   assert.match( log[0], /^(\d+) reflections, \1 for the shape/ );
+   const o = found.stack.edges.orders;
+   Near( o["2,2"][0], 2, 0.6, "its place, x" );
+   Near( o["2,2"][1], -1.5, 0.6, "its place, y" );
+   Near( o["-2,2"][0], -2, 0.6, "the other's, x" );
+   Near( o["-2,2"][1], 1, 0.6, "the other's, y" );
 }, { slow: true } );
 
 Test( "found on a stack (D306): two places a few px off and the ramp's donut: the places come right, every donut has the edges", () =>
@@ -423,9 +525,10 @@ Test( "not found (D306): donuts as the tool draws them; too few reflections in t
    }
    const adjust = Q.MLRNewAdjust( {} );
    const same = Q.MLRFitEdges( Q.MLRBuildMaps( [ img ], N, N, FACTOR ), result, adjust, PLAIN );
-   assert.ok( !same.found && /fit as well/.test( same.reason ), JSON.stringify( [ same.found, same.reason, same.rows ] ) );
+   assert.ok( !same.found && /do not clearly come off better/.test( same.reason ), JSON.stringify( [ same.found, same.reason, same.rows ] ) );
+   assert.ok( same.rows.every( q => q.gain < 10 ), "on the parts left out nothing comes off better by chance (D399): " + same.rows.map( q => q.gain.toFixed( 1 ) ).join( " " ) );
    assert.equal( Q.MLRApplyStack( adjust, same, result ), adjust, "nothing is set" );
-   assert.equal( Q.MLRStackText( same ), "The edges were left as they are: the edges as they are drawn now fit as well." );
+   assert.equal( Q.MLRStackText( same ), "The edges were left as they are: other edges were fitted, but the reflections do not clearly come off better with them." );
    const few = Lattice( { K: 9000 } );
    const off = Q.MLRFitEdges( One().maps, { sources: [ Object.assign( {}, source, { lattices: [ few ] } ) ], lattices: [ few ], located: { skyModels: [] } },
                               adjust, {} );
@@ -447,7 +550,7 @@ Test( "few (D373): a pattern almost as wide as the image, with fewer than three 
    assert.ok( !none.found && none.reason === "Only 0 reflections lie far enough inside the image; the edges need 2.", none.reason );
 }, { slow: true } );
 
-Test( "not found (D352): edges that suit only a few of the reflections are not the pattern's: the few are not drawn with them either", () =>
+Test( "a few only (D399): edges that suit three of the reflections: these are drawn with them, where the tool's own suit they stay", () =>
 {
    const L = Lattice();
    const source = { id: "S1", x: N/2, y: N/2, rCore: 0, lattices: [ L ], ghosts: [], halo: null };
@@ -460,6 +563,7 @@ Test( "not found (D352): edges that suit only a few of the reflections are not t
    const img = Layer( result, Q.MLRNewAdjust( { reflections: { S1: without } } ) );
    for ( const [ m, n ] of odd )
       Ring( img, m, n, TRUE, 0, 0, 1 );
+   const light = Float32Array.from( img );
    let s = 5;
    for ( let q = 0; q < img.length; ++q )
    {
@@ -467,13 +571,20 @@ Test( "not found (D352): edges that suit only a few of the reflections are not t
       img[q] += 0.01 + 0.0006*Math.sqrt( 12 )*(s/2147483648 - 0.5);
    }
    const adjust = Q.MLRNewAdjust( {} );
-   const found = Q.MLRFitEdges( Q.MLRBuildMaps( [ img ], N, N, FACTOR ), result, adjust, PLAIN );
-   const few = found.rows.filter( q => q.ticked ).length;
-   assert.ok( few > 0 && 2*few <= found.rows.length, "some come off better: " + few + " of " + found.rows.length );
-   assert.ok( !found.found, "not taken" );
-   assert.equal( Q.MLRStackText( found ), "The edges were left as they are: only " + few + " of " + found.rows.length +
-                 " measured reflections come off better with other edges, and they all share one shape." );
-   assert.equal( Q.MLRApplyStack( adjust, found, result ), adjust, "nothing is set" );
+   const maps = Q.MLRBuildMaps( [ img ], N, N, FACTOR );
+   const found = Q.MLRFitEdges( maps, result, adjust, PLAIN );
+   assert.ok( found.found && found.tests.after < found.tests.before && found.tests.sure >= 3, found.reason + " " + found.tests.sure );
+   // (a gain that may be chance is not enough)
+   const doubted = Q.MLRFitEdges( maps, result, adjust, Object.assign( {}, PLAIN, { sure: 1.1*found.tests.sure } ) );
+   assert.ok( !doubted.found && /do not clearly come off better/.test( doubted.reason ), doubted.reason );
+   for ( const o of odd )
+      assert.ok( found.stack.orders.includes( o.join( "," ) ) && found.rows.find( q => q.order === o.join( "," ) ).gain > 100, o.join( "," ) );
+   assert.ok( 2*found.stack.orders.length < found.rows.length, "most stay as they are: " + found.stack.orders.join( " " ) );
+   assert.equal( Array.from( found.stack.orders ).sort().join( " " ), Array.from( found.rows ).filter( q => q.ticked ).map( q => q.order ).sort().join( " " ) );
+   const scene = { light, result };
+   const after = Left( scene, Q.MLRApplyStack( adjust, found, result ) );
+   const before = Left( scene, adjust );
+   assert.ok( after < 0.95*before, "left: " + before + " -> " + after );
 }, { slow: true } );
 
 Test( "applied (D306): what Analyse had set on those reflections is dropped but the vanes, what was set by hand stays and is said", () =>

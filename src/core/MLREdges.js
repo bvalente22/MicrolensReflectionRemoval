@@ -32,10 +32,11 @@
  *              shadows, which cross in the hole's middle;
  *    places    the stack's places and shares, the pattern's middle, its
  *              scale (two numbers) and a small move of each reflection;
- *    light     round each circle of the donut a mean and three harmonics,
+ *    light     round each circle of the donut a mean and five harmonics,
  *              held near the curve of a crescent whose slope is that of the
- *              lattice fit's ramp; one pattern per class of reflections, a
- *              strength and a small part of its own for each of them.
+ *              lattice fit's ramp; one pattern per class of reflections (seen
+ *              in a mirror by half of them), a strength and a part of its own
+ *              for each of them.
  *
  * The light is linear and solved for at every step (variable projection);
  * the rest by Gauss-Newton with damping. All of it is measured on the fine
@@ -44,8 +45,10 @@
  * (R50: twice the grain's part of the error): the image counts for less than
  * its grain says (noise), and least where the nebula is rough.
  *
- * Then every reflection as the tool draws it: it takes the new edges when
- * its fine structure gets better by them.
+ * How much of its light is a reflection's own, whether the pattern takes the
+ * new edges, and which reflections do, is decided on parts of the reflections
+ * that the light was not fitted to (D398, D399; design 7.87; R80): what comes
+ * off better only by chance does not do so there.
  *
  * What the lattice fit did not see is looked for once the donuts are fitted
  * (D316, D317; design 7.48; R51), and everything is fitted again with it: the
@@ -91,7 +94,7 @@ var MLR_EDGES_OPTIONS = {
    lightLight:     [ 0.5, 0.35, 0.1 ],    // (class, a reflection's strength, its own part)
    lightRounds:    3,       // of weights against the nebula
    ramp:           0.75,    // the ramp's slope is read at this radius
-   ownPlace:       0.015,   // a reflection's own move (sigma)
+   ownPlace:       0.03,    // a reflection's own move (sigma; D403)
    fringes:        true,    // D310: the edges' diffraction fringes
    radial:         true,    // D311: the profile all reflections share
    radialStep:     0.02,    // its knots
@@ -114,7 +117,10 @@ var MLR_EDGES_OPTIONS = {
    vaneArm:        [ 0.1, 0.9 ],   // along it, from this far outside the hole's edge to this radius
    vaneShapeLeast: 9,       // what the profile has to gain (chi-square, in units of what it leaves)
    onlyVanes:      false,   // D335: nothing but these shadows is wanted (MLRVaneLook())
-   tick:           9        // a reflection's own gain, as drawn
+   lightOwn:       [ 0.1, 0.3, 1 ],       // D398: that last number is one of these, by
+   sectors:        16,      // a reflection's cells in so many sectors
+   folds:          4,       // and these in so many parts, one left out at a time
+   sure:           3        // D399: the gain on the parts left out is this many times its error
 };
 
 // ----------------------------------------------------------------------------
@@ -239,7 +245,7 @@ function MLREdgesSmooth( a, w, halves, tmp, line )
 
 /*
  * The harmonics of the crescent curve exp( k cos t ) (mean 1) whose first
- * one is g: [ 1, h1, h2, h3 ] (cos n t); g is held within 1.7.
+ * one is g: [ 1, h1, h2, h3, h4, h5 ] (cos n t); g is held within 1.7.
  */
 function MLREdgesCrescent( g )
 {
@@ -247,12 +253,12 @@ function MLREdgesCrescent( g )
    const want = Math.min( 1.7, Math.abs( g ) );
    const Of = k =>
    {
-      const h = [ 0, 0, 0, 0 ];
+      const h = [ 0, 0, 0, 0, 0, 0 ];
       for ( let i = 0; i < N; ++i )
       {
          const t = 2*Math.PI*i/N;
          const v = Math.exp( k*(Math.cos( t ) - 1) );
-         for ( let n = 0; n < 4; ++n )
+         for ( let n = 0; n < h.length; ++n )
             h[n] += v*Math.cos( n*t );
       }
       return h.map( ( v, n ) => ((n > 0) ? 2 : 1)*v/h[0] );
@@ -607,14 +613,17 @@ function MLREdgesDonuts( r, R, g, Each )
                e *= 1 - g.depth*Math.min( vaneMost, (vaneReach - x)/soft );
          }
          const x = ro*a*(cp*r.dx + sp*r.dy) - c0;
-         const y = ro*a*(sp*r.dx - cp*r.dy) - c1;
+         const y = (ro*a*(sp*r.dx - cp*r.dy) - c1)*((r.mirror !== undefined) ? r.mirror : 1);
          const q = Math.sqrt( x*x + y*y );
          const h = (q - k0)/kd;
          Each( t, e*c[2]*r.F[t], (h < 0) ? 0 : ((h > 1) ? 1 : h), (q > 0) ? x/q : 1, (q > 0) ? y/q : 0, a, cp, sp );
       }
 }
 
-#define MLR_EDGES_LIGHT          14      // the light's numbers of a reflection
+// the light's numbers of a reflection: round each of the two circles a mean
+// and (D401, design 7.87) five harmonics; three could not follow a step at a vane
+#define MLR_EDGES_ROUND          11
+#define MLR_EDGES_LIGHT          22
 
 /*
  * The fine structure of each of the light's numbers: MLR_EDGES_LIGHT columns
@@ -625,28 +634,25 @@ function MLREdgesColumns( r, R, g )
    const A = [];
    for ( let k = 0; k < MLR_EDGES_LIGHT; ++k )
       A.push( new Float64Array( r.n ) );
+   const P = MLR_EDGES_ROUND;
    MLREdgesDonuts( r, R, g, ( t, e, h, ct, st ) =>
    {
       const b = e*h;
       const a = e - b;
-      const c2 = ct*ct - st*st;
-      const s2 = 2*ct*st;
-      const c3 = c2*ct - s2*st;
-      const s3 = s2*ct + c2*st;
       A[0][t] += a;
-      A[1][t] += a*ct;
-      A[2][t] += a*st;
-      A[3][t] += a*c2;
-      A[4][t] += a*s2;
-      A[5][t] += a*c3;
-      A[6][t] += a*s3;
-      A[7][t] += b;
-      A[8][t] += b*ct;
-      A[9][t] += b*st;
-      A[10][t] += b*c2;
-      A[11][t] += b*s2;
-      A[12][t] += b*c3;
-      A[13][t] += b*s3;
+      A[P][t] += b;
+      let c = 1;
+      let s = 0;
+      for ( let j = 1; j < P; j += 2 )
+      {
+         const x = c*ct - s*st;
+         s = s*ct + c*st;
+         c = x;
+         A[j][t] += a*c;
+         A[j + 1][t] += a*s;
+         A[P + j][t] += b*c;
+         A[P + j + 1][t] += b*s;
+      }
    } );
    for ( const a of A )
       MLREdgesFine( r, a );
@@ -669,22 +675,35 @@ function MLREdgesDraw( r, R, g, c, free )
 }
 
 /*
+ * The light c between the two circles (h: 0 on the inner, 1 on the outer) in
+ * the direction ct, st.
+ */
+function MLREdgesLightAt( c, h, ct, st )
+{
+   const P = MLR_EDGES_ROUND;
+   let v0 = c[0];
+   let v1 = c[P];
+   let x = 1;
+   let y = 0;
+   for ( let j = 1; j < P; j += 2 )
+   {
+      const z = x*ct - y*st;
+      y = y*ct + x*st;
+      x = z;
+      v0 += c[j]*x + c[j + 1]*y;
+      v1 += c[P + j]*x + c[P + j + 1]*y;
+   }
+   return v0 + h*(v1 - v0);
+}
+
+/*
  * The light c of a reflection in each place and lit cell of its donuts:
  * Each( t (the cell), v (the light), a (its radius), cp, sp (its direction,
  * image axes) ).
  */
 function MLREdgesLit( r, R, g, c, Each )
 {
-   MLREdgesDonuts( r, R, g, ( t, e, h, ct, st, a, cp, sp ) =>
-   {
-      const c2 = ct*ct - st*st;
-      const s2 = 2*ct*st;
-      const c3 = c2*ct - s2*st;
-      const s3 = s2*ct + c2*st;
-      const inner = c[0] + c[1]*ct + c[2]*st + c[3]*c2 + c[4]*s2 + c[5]*c3 + c[6]*s3;
-      const b = c[7] + c[8]*ct + c[9]*st + c[10]*c2 + c[11]*s2 + c[12]*c3 + c[13]*s3;
-      Each( t, e*(inner + h*(b - inner)), a, cp, sp );
-   } );
+   MLREdgesDonuts( r, R, g, ( t, e, h, ct, st, a, cp, sp ) => { Each( t, e*MLREdgesLightAt( c, h, ct, st ), a, cp, sp ); } );
 }
 
 // ----------------------------------------------------------------------------
@@ -693,7 +712,26 @@ function MLREdgesLit( r, R, g, c, Each )
 
 function MLREdgesHarmonic( j )
 {
-   return (((j % 7) + 1) >> 1);
+   return (((j % MLR_EDGES_ROUND) + 1) >> 1);
+}
+
+/*
+ * D397 (design 7.87): the grid is its own mirror image, so the light of (2, 1)
+ * falls as that of (2, -1) seen in a mirror: -1 for the orders of a class that
+ * are the others' mirror images, else 1.
+ */
+function MLREdgesMirror( m, n )
+{
+   return (m*n*(Math.abs( m ) - Math.abs( n )) < 0) ? -1 : 1;
+}
+
+/*
+ * The light c of a class's pattern as a reflection with that mirror has it, or
+ * back: its parts across the order's direction change sign.
+ */
+function MLREdgesMirrored( c, mirror )
+{
+   return (mirror < 0) ? Array.from( c, ( x, j ) => ((j % MLR_EDGES_ROUND) > 0 && (j % MLR_EDGES_ROUND) % 2 === 0) ? -x : x ) : Array.from( c );
 }
 
 /*
@@ -709,13 +747,27 @@ function MLREdgesHarmonic( j )
  */
 function MLREdgesLight( refl, R, G, classes, loose, noise )
 {
-   const p = MLR_EDGES_LIGHT;
-   const keep = refl.map( ( r, i ) =>
+   return MLREdgesSolveLight( refl, refl.map( ( r, i ) =>
    {
       MLRHeartbeat( "edges" );
       const A = MLREdgesColumns( r, R, G[i] );
-      const w = r.weight;
-      const s = 1/(noise*r.sigma*r.sigma);
+      return Object.assign( { A }, MLREdgesEquations( r, A, noise, null, 1 )[0] );
+   } ), classes, loose );
+}
+
+/*
+ * The weighted normal equations of the light of reflection r for its columns
+ * A: { N, b, yy } for each of count parts of its cells (part: the part of each
+ * cell, or null: one part).
+ */
+function MLREdgesEquations( r, A, noise, part, count )
+{
+   const p = MLR_EDGES_LIGHT;
+   const s = 1/(noise*r.sigma*r.sigma);
+   const out = [];
+   for ( let q = 0; q < count; ++q )
+   {
+      const w = (part === null) ? r.weight : r.weight.map( ( x, t ) => (part[t] === q) ? x : 0 );
       const N = new Float64Array( p*p );
       const b = new Float64Array( p );
       const wa = new Float64Array( r.n );
@@ -742,8 +794,18 @@ function MLREdgesLight( refl, R, G, classes, loose, noise )
       let yy = 0;
       for ( let t = 0; t < r.n; ++t )
          yy += s*w[t]*r.y[t]*r.y[t];
-      return { A, N, b, yy };
-   } );
+      out.push( { N, b, yy } );
+   }
+   return out;
+}
+
+/*
+ * The light of every reflection from its equations keep (MLREdgesLight()'s
+ * result).
+ */
+function MLREdgesSolveLight( refl, keep, classes, loose )
+{
+   const p = MLR_EDGES_LIGHT;
    const light = new Array( refl.length );
    const pattern = {};
    let total = 0;
@@ -864,6 +926,104 @@ function MLREdgesLight( refl, R, G, classes, loose, noise )
 }
 
 /*
+ * D398 (design 7.87): the light tried on cells it was not fitted to. Every
+ * reflection's cells are divided into o.sectors sectors about its middle, and
+ * these into o.folds parts; the light of all reflections for the donuts G is
+ * fitted without one part at a time, for each of the values own of how far a
+ * reflection's light may be its own (o.lightLight's last number).
+ *
+ * now: per reflection the fine structure of what is drawn now, or null: only
+ * the value is wanted.
+ *
+ * Returns { own (the value that shows the parts left out best), rows (per
+ * reflection { before, after, error }: what now leaves of the parts left out
+ * and what the light fitted without them leaves, as drawn; the cells count as
+ * much as the nebula lets them after either, on average; error: of their
+ * difference, from its scatter over the sectors) }.
+ */
+function MLREdgesHeldOut( refl, R, G, classes, own, now, o )
+{
+   const p = MLR_EDGES_LIGHT;
+   const sectors = refl.map( r => Int32Array.from( r.U, ( u, t ) =>
+      Math.min( o.sectors - 1, Math.floor( 0.5*(Math.atan2( r.V[t], u )/Math.PI + 1)*o.sectors ) ) ) );
+   const parts = sectors.map( s => s.map( q => q % o.folds ) );
+   const eq = refl.map( ( r, i ) =>
+   {
+      MLRHeartbeat( "edges" );
+      return MLREdgesEquations( r, MLREdgesColumns( r, R, G[i] ), o.lightNoise, parts[i], o.folds );
+   } );
+   // the equations without part k
+   const Without = k => eq.map( e =>
+   {
+      const N = new Float64Array( p*p );
+      const b = new Float64Array( p );
+      let yy = 0;
+      e.forEach( ( q, l ) =>
+      {
+         if ( l === k )
+            return;
+         for ( let j = 0; j < p*p; ++j )
+            N[j] += q.N[j];
+         for ( let j = 0; j < p; ++j )
+            b[j] += q.b[j];
+         yy += q.yy;
+      } );
+      return { N, b, yy };
+   } );
+   let best = null;
+   for ( const w of own )
+   {
+      let left = 0;
+      const light = [];
+      for ( let k = 0; k < o.folds; ++k )
+      {
+         const l = MLREdgesSolveLight( refl, Without( k ), classes, [ o.lightLight[0], o.lightLight[1], w ] ).light;
+         light.push( l );
+         eq.forEach( ( e, i ) =>
+         {
+            const c = l[i];
+            left += e[k].yy;
+            for ( let j = 0; j < p; ++j )
+            {
+               left -= 2*c[j]*e[k].b[j];
+               for ( let q = 0; q < p; ++q )
+                  left += c[j]*c[q]*e[k].N[j*p + q];
+            }
+         } );
+      }
+      if ( best === null || left < best.left )
+         best = { own: w, left, light };
+   }
+   return { own: best.own, rows: (now === null) ? null : refl.map( ( r, i ) =>
+   {
+      const models = best.light.map( l => MLREdgesDraw( r, R, G[i], l[i], false ) );
+      const b = Float64Array.from( r.y, ( y, t ) => y - models[parts[i][t]][t] );
+      const a = Float64Array.from( r.y, ( y, t ) => y - now[i][t] );
+      const wa = MLREdgesWeights( r, a, R );
+      const wb = MLREdgesWeights( r, b, R );
+      const s = 0.5/(r.sigma*r.sigma);
+      let before = 0;
+      let after = 0;
+      const gain = new Float64Array( o.sectors );
+      const cells = new Float64Array( o.sectors );
+      for ( let t = 0; t < r.n; ++t )
+      {
+         const u = s*(wa[t] + wb[t])*a[t]*a[t];
+         const v = s*(wa[t] + wb[t])*b[t]*b[t];
+         before += u;
+         after += v;
+         gain[sectors[i][t]] += u - v;
+         ++cells[sectors[i][t]];
+      }
+      const seen = Array.from( gain ).filter( ( g, k ) => cells[k] > 0 );
+      const n = seen.length;
+      const mean = seen.reduce( ( x, g ) => x + g, 0 )/n;
+      const error = (n > 1) ? Math.sqrt( seen.reduce( ( x, g ) => x + (g - mean)*(g - mean), 0 )*n/(n - 1) ) : Math.abs( mean );
+      return { before, after, error };
+   } ) };
+}
+
+/*
  * What the light leaves of a reflection's fine structure.
  */
 function MLREdgesLeft( r, A, c )
@@ -896,13 +1056,7 @@ function MLREdgesRadial( refl, R, G, light, count, loose, noise )
          A.push( new Float64Array( r.n ) );
       MLREdgesDonuts( r, R, Object.assign( {}, G[i], { radial: null } ), ( t, e, h, ct, st, a ) =>
       {
-         const c2 = ct*ct - st*st;
-         const s2 = 2*ct*st;
-         const c3 = c2*ct - s2*st;
-         const s3 = s2*ct + c2*st;
-         const v0 = c[0] + c[1]*ct + c[2]*st + c[3]*c2 + c[4]*s2 + c[5]*c3 + c[6]*s3;
-         const v1 = c[7] + c[8]*ct + c[9]*st + c[10]*c2 + c[11]*s2 + c[12]*c3 + c[13]*s3;
-         const v = e*Math.max( 0, v0 + h*(v1 - v0) );
+         const v = e*Math.max( 0, MLREdgesLightAt( c, h, ct, st ) );
          const x = Math.min( count - 1, Math.max( 0, (a - table.from)/table.step ) );
          const k = Math.min( count - 2, Math.floor( x ) );
          A[k][t] += v*(1 - x + k);
@@ -1419,11 +1573,14 @@ function MLREdgesFindVanes( refl, R, G, light, known, o )
       const d = Math.abs( a - b ) % 180;
       return Math.min( d, 180 - d );
    };
+   // (D402: the known line is drawn already and leaves nearly nothing: the one
+   // across it decides, else it would be any line near it)
+   const Shown = ( p, q ) => (known === null) ? Math.min( p.z, q.z ) : q.z + 1e-6*p.z;
    let best = null;
    for ( const p of lines )
       for ( const q of lines )
          if ( Math.abs( Apart( p.angle, q.angle ) - 90 ) <= o.vaneCross && (known === null || Apart( p.angle, known ) < 3) &&
-              (best === null || Math.min( p.z, q.z ) > Math.min( best[0].z, best[1].z )) )
+              (best === null || Shown( p, q ) > Shown( best[0], best[1] )) )
             best = [ p, q ];
    const others = lines.filter( l => best.every( b => Apart( l.angle, b.angle ) > 12 ) );
    const usual = Math.sqrt( others.reduce( ( s, l ) => s + l.z*l.z, 0 )/others.length );
@@ -1889,7 +2046,7 @@ function MLRFitEdges( maps, result, adjust, options )
       const a = d.weight0/a0.latticeAmount/scale;
       const at = k.split( "," ).map( Number );
       const h = MLREdgesCrescent( o.ramp*MLRClassGradient( geometry, { i: at[0], j: at[1] } ) );
-      const one = [ a*h[0], a*h[1], 0, a*h[2], 0, a*h[3], 0 ];
+      const one = [ a ].concat( ...h.slice( 1 ).map( x => [ a*x, 0 ] ) );
       classes[k] = { a, a0: Math.max( a, 0.3 ), mean: one.concat( one ) };
    }
    const refl = [];
@@ -1899,6 +2056,7 @@ function MLRFitEdges( maps, result, adjust, options )
       const p = MLROrderPosition( r.rr.m, r.rr.n, geometry, item.star.a0, item.star.b0 );
       r.at = [ p.x/spacing, p.y/spacing ];
       r.cls = ClassOf( r.rr.m, r.rr.n );
+      r.mirror = MLREdgesMirror( r.rr.m, r.rr.n );
       r.motion = MLRStackMotion( { lattice, star: item.star }, r.rr.m, r.rr.n );
       return r;
    };
@@ -1920,6 +2078,9 @@ function MLRFitEdges( maps, result, adjust, options )
          return No( "Only " + whole.length + " reflection" + ((whole.length === 1) ? " lies" : "s lie") +
                     " far enough inside the image; the edges need " + o.fewReflections + "." );
    }
+   // D400 (design 7.87): once there are enough of them, those the frame cuts
+   // take part too, each with the cells it has
+   whole = refl;
    const NA = R/lattice.K;
    // D310: where the fringes are expected: sqrt( lambda h ), from the lattice
    // (binned twice or not, when it is not said: between the two)
@@ -2129,6 +2290,7 @@ function MLRFitEdges( maps, result, adjust, options )
    // the light of every reflection
    const OwnOf = r => (whole.indexOf( r ) >= 0) ? fit.own[whole.indexOf( r )] : [ 0, 0 ];
    let l = null;
+   let ownLight = o.lightLight[2];
    const Lit = () =>
    {
       const shapes = refl.map( r => MLREdgesShape( r, R, fit.z, OwnOf( r ), shared ) );
@@ -2136,12 +2298,24 @@ function MLRFitEdges( maps, result, adjust, options )
          r.weight.fill( 1 );
       for ( let round = 0; round <= o.lightRounds; ++round )
       {
-         l = MLREdgesLight( refl, R, shapes, classes, o.lightLight, o.lightNoise );
+         l = MLREdgesLight( refl, R, shapes, classes, [ o.lightLight[0], o.lightLight[1], ownLight ], o.lightNoise );
          if ( round < o.lightRounds )
             refl.forEach( ( r, i ) => { r.weight = MLREdgesWeights( r, MLREdgesLeft( r, l.keep[i].A, l.light[i] ), R ); } );
       }
    };
    Lit();
+   // D398: how much of its light is a reflection's own: what shows cells the
+   // light was not fitted to best
+   const HeldOut = ( list, now ) => MLREdgesHeldOut( refl, R, refl.map( r => MLREdgesShape( r, R, fit.z, OwnOf( r ), shared ) ), classes, list, now, o );
+   if ( o.lightOwn.length > 0 )
+   {
+      const was = ownLight;
+      ownLight = HeldOut( o.lightOwn, null ).own;
+      Log( "a reflection's own light: " + ownLight );
+      out.tests.own = ownLight;
+      if ( ownLight !== was )
+         Lit();
+   }
 
    // the entry of adjust.stacks: every reflection of the pattern, the ones
    // that cannot be measured with their class's light
@@ -2156,7 +2330,7 @@ function MLRFitEdges( maps, result, adjust, options )
          const order = d.m + "," + d.n;
          const i = refl.findIndex( r => r.order === order );
          const r = (i >= 0) ? refl[i] : Placed( { rr: d } );
-         const c = (i >= 0) ? l.light[i] : l.classes[r.cls];
+         const c = MLREdgesMirrored( (i >= 0) ? l.light[i] : l.classes[r.cls], r.mirror );
          const move = MLREdgesMove( r, R, z, (i >= 0) ? OwnOf( r ) : [ 0, 0 ] );
          const hole = [ 0, 1 ].map( k => (z.hole > 0) ? Held( [ z.holeX, z.holeY ][k] + z.slide*r.at[k], 0.4 ) : 0 );
          orders[order] = [ Round( Held( move[0], MLR_STACK_MAX_PX ), 2 ), Round( Held( move[1], MLR_STACK_MAX_PX ), 2 ), Round( hole[0], 4 ), Round( hole[1], 4 ) ]
@@ -2226,50 +2400,39 @@ function MLRFitEdges( maps, result, adjust, options )
    const stacked = (old !== null) ? old.orders : [];
    const bare = MLRAdjustSetStack( a0, key, null );
    const single = (stacked.length > 0) ? Discs( Plan( bare ), bare ) : [];
-   const before = {};
-   let better = 0;
-   out.tests.before = 0;
-   out.tests.after = 0;
-   for ( const r of refl )
+   const Fine = ( r, list ) =>
    {
       MLRHeartbeat( "edges" );
-      const s = now.find( q => q.m === r.rr.m && q.n === r.rr.n );
-      const Chi2 = m =>
-      {
-         let c = 0;
-         for ( let t = 0; t < r.n; ++t )
-            c += (r.y[t] - m[t])*(r.y[t] - m[t]);
-         return c/(r.sigma*r.sigma);
-      };
-      const Fine = item =>
-      {
-         const model = MLRReflModel( r.tile, item, [ 0, 0 ], 1, false ).values;
-         return MLREdgesFine( r, Float64Array.from( r.idx, q => model[q]/scale ) );
-      };
-      const Drawn = item => Chi2( Fine( item ) );
-      const was = Chi2( r.today );
-      const is = Drawn( s );
-      if ( was - is >= o.tick )
-         ++better;
-      const ticked = (stacked.indexOf( r.order ) >= 0) ? Drawn( single.find( q => q.m === r.rr.m && q.n === r.rr.n ) ) - is >= o.tick :
-                                                         was - is >= o.tick;
-      out.rows.push( { order: r.order, label: r.rr.label, before: was, after: is, gain: was - is, ticked, sigma: MLREdgesDoubt( r, Fine( s ) ) } );
-      before[r.order] = ticked;
-      out.tests.before += was;
-      out.tests.after += is;
-   }
+      const model = MLRReflModel( r.tile, list.find( q => q.m === r.rr.m && q.n === r.rr.n ), [ 0, 0 ], 1, false ).values;
+      return MLREdgesFine( r, Float64Array.from( r.idx, q => model[q]/scale ) );
+   };
+   // D399 (design 7.87): every reflection with the light its other cells give,
+   // so that nothing comes off better by chance
+   const held = HeldOut( [ ownLight ], refl.map( r => (stacked.indexOf( r.order ) >= 0) ? Fine( r, single ) : r.today ) ).rows;
+   const before = {};
+   out.tests.before = 0;
+   out.tests.after = 0;
+   let error = 0;
+   refl.forEach( ( r, i ) =>
+   {
+      const gain = held[i].before - held[i].after;
+      before[r.order] = gain > 0;
+      out.rows.push( { order: r.order, label: r.rr.label, before: held[i].before, after: held[i].after, gain, ticked: gain > 0, sigma: MLREdgesDoubt( r, Fine( r, now ) ) } );
+      out.tests.before += held[i].before;
+      out.tests.after += held[i].after;
+      error += held[i].error*held[i].error;
+   } );
+   out.tests.sure = (out.tests.before - out.tests.after)/Math.max( 1e-9, Math.sqrt( error ) );
    // a reflection that cannot be measured follows its neighbours
    const chosen = out.rows.filter( q => q.ticked ).length;
    entry.orders = entry.orders.filter( q => (before[q] !== undefined) ? before[q] : 2*chosen > out.rows.length );
-   Log( "as drawn: " + out.rows.map( q => "(" + q.order + ") " + q.gain.toFixed( 0 ) ).join( ", " ) );
-   if ( better === 0 )
-      return No( "The edges as they are drawn now fit as well." );
-   // D352 (design 7.65): all of them have the shape in common. One that is
-   // worse on most of them is not theirs, and better on the rest by chance
-   const judged = (stacked.length > 0) ? out.rows.filter( q => stacked.indexOf( q.order ) >= 0 ) : out.rows;
-   const suits = judged.filter( q => q.ticked ).length;
-   if ( 2*suits <= judged.length )
-      return No( "Only " + suits + " of " + judged.length + " measured reflections come off better with other edges, and they all share one shape." );
+   Log( "on the parts left out: " + out.rows.map( q => "(" + q.order + ") " + q.gain.toFixed( 0 ) ).join( ", " ) + "; together " +
+        out.tests.sure.toFixed( 1 ) + " times the error" );
+   // D352, D399: all of them have the shape in common. One that they do not
+   // clearly come off better with, all together, is not theirs, and better on
+   // a few by chance
+   if ( !(out.tests.sure >= o.sure) )
+      return No( "Other edges were fitted, but the reflections do not clearly come off better with them." );
    // what was set by hand on them stays on top (said in the text)
    const own = (a0.reflections || {})[pattern.sourceId] || {};
    out.byHand = entry.orders.filter( q =>
