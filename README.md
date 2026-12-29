@@ -38,7 +38,7 @@ node tests/node/run.js            # every Node test
 node tests/node/run.js Numerics   # only test files whose name contains "Numerics"
 ```
 
-`tools/pjsr-node.js` handles the PJSR `#include`/`#define`/`#ifndef` directives and runs the core in a sandbox that holds only ECMAScript built-ins. The PixInsight suites run through `tools/run-pi.ps1` in a new, unattended PixInsight instance. The design and the milestone plan are in [`docs/design.md`](docs/design.md). A release is built by the steps in [`docs/release-checklist.md`](docs/release-checklist.md).
+`tools/pjsr-node.js` handles the PJSR `#include`/`#define`/`#ifndef` directives and runs the core in a sandbox that holds only ECMAScript built-ins. The PixInsight suites run through `tools/run-pi.ps1` in a new, unattended PixInsight instance. Comments and the changelog cite design notes by number (`D306`, `design 7.45`); those notes are not published. A release is built by the steps in [`docs/release-checklist.md`](docs/release-checklist.md).
 
 ## Licence
 

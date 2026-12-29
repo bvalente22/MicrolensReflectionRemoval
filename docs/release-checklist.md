@@ -1,5 +1,7 @@
 # Release checklist
 
+`CLAUDE.md` and the design notes (numbers like D273, "design §11") are the owner's working notes, kept out of the repository.
+
 How a version of MicrolensReflectionRemoval is built and released (design §11, revision 8.27, D273 to D283, D408, D409). There are two parts:
 
 - **Part (a)** is built and checked on this computer, and nothing of it leaves the computer. An agent may do it.
