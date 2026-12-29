@@ -87,7 +87,7 @@ Test( "zipWriter: the same made-up tree gives the same bytes twice; tar -xf unpa
    }
 } );
 
-Test( "xri: updates.xri of a made-up archive parses; fileName, sha1, releaseDate, the platform and the three remove paths are as designed", () =>
+Test( "xri: updates.xri of a made-up archive parses; fileName, sha1, releaseDate, the platform and the four remove paths are as designed", () =>
 {
    const sha1 = P.Sha1( Buffer.from( "made-up archive" ) );
    const text = P.XriText( { fileName: "MicrolensReflectionRemoval-1.0.0-rc.1.zip", sha1, releaseDate: "20261206", version: "1.0.0-rc.1" } );
@@ -98,7 +98,7 @@ Test( "xri: updates.xri of a made-up archive parses; fileName, sha1, releaseDate
    assert.equal( x.package.releaseDate, "20261206" );
    assert.deepEqual( x.platform, { os: "all", arch: "noarch", version: "1.9.6:1.9.6" } );
    assert.deepEqual( x.remove, [ "src/scripts/MicrolensReflectionRemoval", "rsc/icons/script/MicrolensReflectionRemoval",
-                                 "doc/scripts/MicrolensReflectionRemoval" ] );
+                                 "doc/scripts/MicrolensReflectionRemoval", "doc/scripts/MLRFixStarGlow" ] );
    assert.equal( x.title, "MicrolensReflectionRemoval script version 1.0.0-rc.1" );
    assert.ok( !/https?:|serverURL|<Signature/.test( text ), "an address or a signature" );
    // the reader refuses what PixInsight would

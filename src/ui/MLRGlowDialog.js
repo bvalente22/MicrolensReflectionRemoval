@@ -31,8 +31,10 @@
 #include <pjsr/TextAlign.jsh>
 
 #include "MLRControls.js"
+#include "MLRGlowHelpPage.js"
 #include "MLRGlowModel.js"
 #include "MLRPreview.js"
+#include "MLRQuickStart.js"
 #include "MLRStatusLine.js"
 #include "../pi/MLRGlowSession.js"
 #include "../pi/MLRSession.js"
@@ -45,6 +47,11 @@
 #define MLR_GLOW_REACH_COLOUR     0xff40d0ff
 #define MLR_GLOW_USED_COLOUR      0xff30e050
 #define MLR_GLOW_NOT_USED_COLOUR  0xffff4040
+
+#define MLR_GLOW_PAGE_ID          "MLRFixStarGlow"   // the script's feature id, by which PixInsight names its page
+
+// D408: the documentation icon and Help, which show the same
+var MLR_GLOW_HELP_TIP = "Open the documentation of this script: when to run it, the steps in order, then every control. Close that window to go on here.";
 
 var MLR_GLOW_BALANCES = [ { key: "star", text: "Star white" }, { key: "apart", text: "Channels apart" }, { key: "linked", text: "As they are" } ];
 var MLR_GLOW_VIEW_TEXTS = { Before: "Before", After: "After", Removed: "Change" };
@@ -76,6 +83,7 @@ var MLRGlowDialog = class extends Dialog
       this.shown = null;         // the id of the star whose values are shown
       this.dirty = [];           // rows to measure again
       this.lastApply = null;
+      this.help = null;
       this.closed = false;
       this.m_Build();
 
@@ -440,11 +448,19 @@ var MLRGlowDialog = class extends Dialog
          self.newInstance();
       };
       buttons.add( this.newInstanceButton );
+      this.pageButton = new ToolButton( this );
+      this.pageButton.icon = this.scaledResource( ":/process-interface/browse-documentation.png" );
+      this.pageButton.setScaledFixedSize( 24, 24 );
+      this.pageButton.toolTip = MLR_GLOW_HELP_TIP;
+      this.pageButton.onClick = () => this.showHelp();
+      buttons.add( this.pageButton );
       this.resetButton = this.m_Button( this, "Reset to defaults", "Put every value of every star back to how it was at first.", () => this.resetValues() );
       buttons.add( this.resetButton );
       this.versionLabel = this.m_Label( this, "Version " + VERSION );
       buttons.add( this.versionLabel );
       buttons.addStretch();
+      this.helpButton = this.m_Button( this, "Help", MLR_GLOW_HELP_TIP, () => this.showHelp() );
+      buttons.add( this.helpButton );
       this.cancelButton = this.m_Button( this, "Cancel", "Stop measuring. The image is not changed.", () =>
       {
          this.cancelRequested = true;
@@ -803,8 +819,45 @@ var MLRGlowDialog = class extends Dialog
       return this.lastApply;
    }
 
+   /*
+    * D408: Help and the documentation icon, as in the other window (D388): the
+    * script's page in PixInsight's documentation; its first chapters in a
+    * window of their own where the page is not installed, and while something
+    * runs, which PixInsight's documentation window would halt.
+    */
+   showHelp()
+   {
+      let shown = false;
+      if ( !this.busy )
+         try
+         {
+            shown = this.guideInstalled() && this.browseGuide();
+         }
+         catch ( x )
+         {
+         }
+      if ( shown )
+         return;
+      if ( this.help === null )
+         this.help = new MLRQuickStartWindow( MLR_GLOW_HELP_PAGE, "Help" );
+      if ( !this.help.visible )
+         this.help.open();
+   }
+
+   guideInstalled()
+   {
+      return MLRScriptPageInstalled( MLR_GLOW_PAGE_ID );
+   }
+
+   browseGuide()
+   {
+      return MLRBrowseScriptPage( MLR_GLOW_PAGE_ID );
+   }
+
    m_Closing()
    {
+      if ( this.help !== null )
+         this.help.cancel();
       this.cancelRequested = true;
       if ( !this.closed )
          this.m_SaveState();

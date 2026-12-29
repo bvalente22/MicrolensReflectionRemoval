@@ -21,13 +21,14 @@
  *
  * With no step both run. Into dist/package/<version>/:
  *
- * stage  tree/ with the three folders the package owns:
+ * stage  tree/ with the folders the package owns:
  *           src/scripts/MicrolensReflectionRemoval/  the entry scripts, core/, pi/, ui/, LICENSE
  *                                                    (the bytes HEAD holds, not the working copy's)
  *                                                    (and the .xsgn of each entry script the owner
  *                                                    made, with --xsgn: all of them or none)
  *           rsc/icons/script/MicrolensReflectionRemoval/MicrolensReflectionRemoval.svg
  *           doc/scripts/MicrolensReflectionRemoval/  the guide's page and its images
+ *           doc/scripts/MLRFixStarGlow/              the second script's (D408)
  *        Refused: a tree that is not clean, a stamped or malformed version,
  *        a file under src/ that git does not track, a file over 2 MB, an
  *        icon that fails its checks, a guide built from other sources, and
@@ -40,7 +41,7 @@
  *        checks: the archive unpacked by another program (Windows' tar)
  *        and compared with the tree byte for byte, its SHA-1 computed again,
  *        updates.xri parsed and compared with what was packed, every path
- *        under one of the three folders.
+ *        under one of the folders.
  *
  * CodeSign writes a signature beside its script, so --xsgn src takes both.
  * Refused: a signature of no entry script, two of the same, one missing,
@@ -62,7 +63,8 @@ const { execFileSync } = require( "node:child_process" );
 const ROOT = path.resolve( __dirname, ".." );
 const ID = "MicrolensReflectionRemoval";
 const ENTRIES = require( "./set-version.js" ).ENTRIES;   // the entry scripts: each has a signature of its own
-const FOLDERS = [ "src/scripts/" + ID, "rsc/icons/script/" + ID, "doc/scripts/" + ID ];
+const PAGES = require( "./guide-to-pidoc.js" ).PAGES.map( p => p.id );   // the documentation pages, one per script
+const FOLDERS = [ "src/scripts/" + ID, "rsc/icons/script/" + ID ].concat( PAGES.map( id => "doc/scripts/" + id ) );
 const PLATFORM = { os: "all", arch: "noarch", version: "1.9.6:1.9.6" };
 const MAX_FILE = 2*1024*1024;
 const ICON_MAX = 20*1024;
@@ -518,9 +520,9 @@ function GitBlobs( paths )
 }
 
 /*
- * The guide's page must come from the sources as they are: the build
- * record of tools/build-doc.js names the version, the date and the
- * SHA-1 of the guide and of every figure.
+ * The pages must come from the sources as they are: the build record of
+ * tools/build-doc.js names the version, the date and the SHA-1 of every
+ * text and figure. Returns the folder the pages' folders are in.
  */
 function CheckDocBuild( release )
 {
@@ -534,7 +536,7 @@ function CheckDocBuild( release )
       throw new Error( "package: the guide was built from other sources or for another version: run node tools/build-doc.js again" );
    if ( record.ok !== true )
       throw new Error( "package: the last guide build did not pass: " + (record.problems || []).join( "; " ) );
-   return path.join( docDir, "tree", "scripts", ID );
+   return path.join( docDir, "tree", "scripts" );
 }
 
 function Stage( options )
@@ -577,10 +579,11 @@ function Stage( options )
       throw new Error( "package: the icon: " + iconProblems.join( "; " ) );
    WriteBytes( path.join( tree, FOLDERS[1], ID + ".svg" ), icon );
 
-   // the guide
+   // the documentation
    const docFrom = CheckDocBuild( release );
-   for ( const rel of ListTree( docFrom ) )
-      Copy( path.join( docFrom, rel ), path.join( tree, FOLDERS[2], rel ) );
+   for ( const id of PAGES )
+      for ( const rel of ListTree( path.join( docFrom, id ) ) )
+         Copy( path.join( docFrom, id, rel ), path.join( tree, "doc/scripts", id, rel ) );
 
    // sizes and the public scan
    const files = ListTree( tree );
@@ -650,7 +653,7 @@ function Pack( staged )
    const entries = ZipRead( fs.readFileSync( zipFile ) );
    for ( const e of entries )
       if ( !FOLDERS.some( f => e.name.startsWith( f + "/" ) ) )
-         throw new Error( "package: " + e.name + " lies outside the package's three folders" );
+         throw new Error( "package: " + e.name + " lies outside the package's folders" );
    const n = CheckUnpacked( zipFile, tree, path.join( out, "unpacked" ) );
    fs.rmSync( path.join( out, "unpacked" ), { recursive: true, force: true } );
    const x = XriRead( fs.readFileSync( path.join( out, "updates.xri" ), "utf8" ) );

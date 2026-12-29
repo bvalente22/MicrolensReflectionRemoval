@@ -13,14 +13,14 @@
 // ----------------------------------------------------------------------------
 
 /*
- * Builds the guide's page (milestone M13, design 11 (a) 3 and 4, D275,
- * D276; question 137's default) into a documentation tree of our own,
- * dist/doc/tree/, never into the installation's:
+ * Builds the pages of both scripts (milestone M13, design 11 (a) 3 and 4, D275,
+ * D276; question 137's default; D408: MLR FixStarGlow's) into a documentation
+ * tree of our own, dist/doc/tree/, never into the installation's:
  *
  *    node tools/build-doc.js [--pixinsight <installation folder>]
  *
- * 1. tools/guide-to-pidoc.js converts docs/user-guide.md; the PIDoc file
- *    and the figures it names go to dist/doc/src/.
+ * 1. tools/guide-to-pidoc.js converts each page of its PAGES; the PIDoc files
+ *    and the figures they name go to dist/doc/src/.
  * 2. A PJSR driver written into dist/doc/ runs the installed documentation
  *    compiler (src/scripts/PIDocCompiler/, included by its absolute paths:
  *    nothing of it is copied here) in a new automation instance through
@@ -56,7 +56,7 @@ const { spawnSync } = require( "node:child_process" );
 const G = require( "./guide-to-pidoc.js" );
 
 const ROOT = path.resolve( __dirname, ".." );
-const ID = G.ID;
+const IDS = G.PAGES.map( p => p.id );
 const DOC = path.join( ROOT, "dist", "doc" );
 const PIXINSIGHT = "C:/Program Files/PixInsight";
 
@@ -82,22 +82,30 @@ function Sha1( bytes )
 }
 
 /*
- * What the page is made of, with each file's SHA-1: the quick start,
- * the guide, every figure it names, and the two tools that turn them into the page.
+ * What the pages are made of, with each file's SHA-1: the Markdown files,
+ * every figure they name, and the two tools that turn them into the pages.
  */
 function DocSources( root )
 {
-   const guide = fs.readFileSync( path.join( root, "docs", "user-guide.md" ) );
-   const quickStart = fs.readFileSync( path.join( root, "docs", "quick-start.md" ) );
+   const texts = {};
    const figures = {};
-   for ( const f of G.GuideToPidoc( guide.toString( "utf8" ), quickStart.toString( "utf8" ) ).figures )
+   for ( const p of G.PAGES )
    {
-      const file = path.join( root, "docs", f );
-      figures[f] = fs.existsSync( file ) ? Sha1( fs.readFileSync( file ) ) : null;
+      const Read = file =>
+      {
+         const rel = path.relative( ROOT, file ).replace( /\\/g, "/" );
+         const bytes = fs.readFileSync( path.join( root, rel ) );
+         texts[rel] = Sha1( bytes );
+         return bytes.toString( "utf8" );
+      };
+      for ( const f of G.GuideToPidoc( Read( p.guide ), (p.quickStart !== null) ? Read( p.quickStart ) : undefined, p ).figures )
+      {
+         const file = path.join( root, "docs", f );
+         figures[f] = fs.existsSync( file ) ? Sha1( fs.readFileSync( file ) ) : null;
+      }
    }
    return {
-      guide: Sha1( guide ),
-      quickStart: Sha1( quickStart ),
+      texts,
       figures,
       converter: Sha1( fs.readFileSync( path.join( root, "tools", "guide-to-pidoc.js" ) ) ),
       build: Sha1( fs.readFileSync( path.join( root, "tools", "build-doc.js" ) ) )
@@ -272,13 +280,14 @@ function DriverText( pixinsight )
 
 // Written by tools/build-doc.js (MicrolensReflectionRemoval, M13): the
 // installed documentation compiler, run unattended into dist/doc/tree/, and
-// the page opened in PixInsight's web view. Arguments: the result file, the
+// the pages opened in PixInsight's web view. Arguments: the result file, the
 // repository root, then "compile" or "view".
 
 #include <pjsr/utility/Parallel.js>
 #include <pjsr/utility/ScriptErrors.js>
 ${inc}
 
+var IDS = ${JSON.stringify( IDS )};
 var s_Out = null;
 var s_Lines = [];
 
@@ -329,6 +338,11 @@ function RemoveTree( dir )
    File.removeDirectory( dir );
 }
 
+function PageFile( base, id )
+{
+   return base + "/scripts/" + id + "/" + id + ".html";
+}
+
 function Compile( doc )
 {
    const base = doc + "/tree";
@@ -341,6 +355,19 @@ function Compile( doc )
       Emit( "FAIL the empty folders are not a valid documentation system" );
       return;
    }
+   // the pages link to each other: an empty file stands for the one to come
+   for ( const id of IDS )
+   {
+      File.createDirectory( base + "/scripts/" + id, true );
+      File.writeTextFile( PageFile( base, id ), "" );
+   }
+   for ( const id of IDS )
+      CompilePage( doc, base, id );
+}
+
+function CompilePage( doc, base, id )
+{
+   File.remove( PageFile( base, id ) );
    const warnings = [];
    options.baseDirectory = base;
    options.push();
@@ -363,21 +390,21 @@ function Compile( doc )
          return warn.call( this, message, tokens, index );
       };
       const T = new ElapsedTime;
-      (new PIDocCompiler).compile( doc + "/src/${ID}.pidoc" );
+      (new PIDocCompiler).compile( doc + "/src/" + id + ".pidoc" );
       if ( options.generateOutput && document.hasXhtmlDocument() )
          document.writeXhtmlDocument();
-      Emit( "INFO compiled in " + T.value.toFixed( 2 ) + " s by the PIDoc compiler of " + CoreApplication.versionMajor + "." +
+      Emit( "INFO " + id + ": compiled in " + T.value.toFixed( 2 ) + " s by the PIDoc compiler of " + CoreApplication.versionMajor + "." +
             CoreApplication.versionMinor + "." + CoreApplication.versionRelease + "; " + document.warningCount + " warnings" );
       for ( const w of warnings )
          Emit( "INFO warning: " + w );
-      if ( document.warningCount === 0 && File.exists( base + "/scripts/${ID}/${ID}.html" ) )
-         Emit( "PASS compiled without a warning into scripts/${ID}/${ID}.html" );
+      if ( document.warningCount === 0 && File.exists( PageFile( base, id ) ) )
+         Emit( "PASS compiled without a warning into scripts/" + id + "/" + id + ".html" );
       else
-         Emit( "FAIL the compiler gave " + document.warningCount + " warnings, or wrote no page" );
+         Emit( "FAIL " + id + ": the compiler gave " + document.warningCount + " warnings, or wrote no page" );
    }
    catch ( x )
    {
-      Emit( "FAIL the compiler stopped: " + String( x.message || x ) +
+      Emit( "FAIL " + id + ": the compiler stopped: " + String( x.message || x ) +
             ((x.location !== undefined && x.location !== null) ? " at line " + (x.location.lineNumber + 1) : "") );
    }
    finally
@@ -409,7 +436,7 @@ class ViewDialog extends Dialog
    constructor( url )
    {
       super();
-      this.windowTitle = "${ID} guide";
+      this.windowTitle = File.extractName( url );
       this.url = url;
       this.stage = 0;
       this.outcome = {};
@@ -464,17 +491,19 @@ class ViewDialog extends Dialog
 function View( doc )
 {
    const base = doc + "/tree";
-   const page = base + "/scripts/${ID}/${ID}.html";
    // the installation's shared files beside the tree, for this run only
    const n = CopyTree( CoreApplication.docDirPath + "/pidoc", base + "/pidoc" ) +
              CopyTree( CoreApplication.rscDirPath + "/fonts/OpenSans", doc + "/rsc/fonts/OpenSans" );
    Emit( "INFO copied " + n + " shared files of the installation beside the tree (removed after)" );
-   let r = null;
+   const outcomes = [];
    try
    {
-      const d = new ViewDialog( "file:///" + page );
-      d.execute();
-      r = d.outcome;
+      for ( const id of IDS )
+      {
+         const d = new ViewDialog( "file:///" + PageFile( base, id ) );
+         d.execute();
+         outcomes.push( d.outcome );
+      }
    }
    finally
    {
@@ -483,14 +512,19 @@ function View( doc )
       for ( const d of PIDocSystem.systemDirectories().filter( d => d.startsWith( "pidoc" ) ) )
          File.createDirectory( base + "/" + d, true );
    }
-   Emit( "INFO web view: " + JSON.stringify( r ) );
-   if ( r === null || r.state === undefined || r.act === undefined )
+   IDS.forEach( ( id, k ) => Judge( id, outcomes[k] ) );
+}
+
+function Judge( id, r )
+{
+   Emit( "INFO web view: " + id + " " + JSON.stringify( r ) );
+   if ( r === undefined || r.state === undefined || r.act === undefined )
    {
-      Emit( "FAIL the web view gave no answer" );
+      Emit( "FAIL " + id + ": the web view gave no answer" );
       return;
    }
    const s = r.state;
-   const Check = ( name, ok, note ) => Emit( (ok ? "PASS " : "FAIL ") + name + ((note !== undefined) ? ": " + note : "") );
+   const Check = ( name, ok, note ) => Emit( (ok ? "PASS " : "FAIL ") + id + ": " + name + ((note !== undefined) ? ": " + note : "") );
    Check( "the page loaded from a file: address", r.loaded === true && s.protocol === "file:", s.protocol );
    Check( "the shared script is defined", s.script === "function", s.script );
    Check( "three style sheets loaded, each with rules", s.sheets.length === 3 && s.sheets.every( k => k > 0 ), JSON.stringify( s.sheets ) );
@@ -561,52 +595,64 @@ function Main( argv )
       record.ok = problems.length === 0;
       fs.writeFileSync( path.join( DOC, "build.json" ), JSON.stringify( record, null, 3 ) + "\n" );
       console.log( "build-doc: " + (record.ok ? "passed" : "FAILED: " + problems.join( "; " )) );
-      console.log( "build-doc: the page was " + (record.inspected ? "inspected (static reading of the HTML)" : "not inspected") +
+      console.log( "build-doc: the " + IDS.length + " pages were " + (record.inspected ? "inspected (static reading of the HTML)" : "not inspected") +
                    (record.opened ? " and opened in PixInsight's web view (" + record.view + ")" : ", and not opened in a web view") );
       return record.ok ? 0 : 1;
    };
 
-   // 1. the PIDoc file and its figures
-   const conv = G.PagePidoc();
-   fs.writeFileSync( path.join( DOC, "src", ID + ".pidoc" ), conv.pidoc );
-   for ( const f of conv.figures )
-      fs.copyFileSync( path.join( ROOT, "docs", f ), path.join( DOC, "src", f ) );
-   console.log( "build-doc: " + conv.chapters.length + " chapters, " + conv.figures.length + " figures, brief of " + conv.brief.length + " characters" );
+   // 1. the PIDoc files and their figures
+   for ( const p of G.PAGES )
+   {
+      const conv = G.PagePidoc( p );
+      fs.writeFileSync( path.join( DOC, "src", p.id + ".pidoc" ), conv.pidoc );
+      for ( const f of conv.figures )
+         fs.copyFileSync( path.join( ROOT, "docs", f ), path.join( DOC, "src", f ) );
+      console.log( "build-doc: " + p.id + ": " + conv.chapters.length + " chapters, " + conv.figures.length + " figures, brief of " +
+                   conv.brief.length + " characters" );
+   }
 
    // 2. the compile
    fs.writeFileSync( path.join( DOC, "build-doc-driver.js" ), DriverText( pixinsight ) );
    const c = RunDriver( "compile" );
    for ( const l of c.lines )
       console.log( "   " + l );
-   if ( c.status !== 0 || !c.lines.some( l => l.startsWith( "PASS compiled" ) ) )
+   if ( c.status !== 0 || c.lines.filter( l => l.startsWith( "PASS compiled" ) ).length !== IDS.length )
    {
       problems.push( "the compile failed (dist/doc/compile.txt and compile.log)" );
       return Done();
    }
-   const pageDir = path.join( DOC, "tree", "scripts", ID );
-   const pageFile = path.join( pageDir, ID + ".html" );
 
    // 3. the policy and the footer
-   const html = FinishPage( fs.readFileSync( pageFile, "utf8" ), release.date );
-   fs.writeFileSync( pageFile, html );
-   record.page = { size: Buffer.byteLength( html ), sha1: Sha1( Buffer.from( html, "utf8" ) ),
-                   images: fs.readdirSync( path.join( pageDir, "images" ) ).sort() };
-
-   // 4. the inspection
-   const insp = InspectPage( html, pageDir, path.join( DOC, "tree" ) );
    const shared = InspectShared( pixinsight );
-   record.inspected = true;
-   record.inspection = { checked: insp.checked, found: insp.found, problems: insp.problems, shared };
-   for ( const p of insp.problems.concat( shared ) )
+   for ( const p of shared )
       problems.push( "inspection: " + p );
-   console.log( "build-doc: inspected (" + insp.checked.length + " checks): " + ((insp.problems.length === 0) ? "nothing found" : insp.problems.join( "; " )) +
-                "; " + insp.found.join( "; " ) + "; shared files: " + ((shared.length === 0) ? "clean" : shared.join( "; " )) );
+   record.pages = {};
+   record.inspection = { shared };
+   for ( const id of IDS )
+   {
+      const pageDir = path.join( DOC, "tree", "scripts", id );
+      const pageFile = path.join( pageDir, id + ".html" );
+      const html = FinishPage( fs.readFileSync( pageFile, "utf8" ), release.date );
+      fs.writeFileSync( pageFile, html );
+      record.pages[id] = { size: Buffer.byteLength( html ), sha1: Sha1( Buffer.from( html, "utf8" ) ),
+                           images: fs.readdirSync( path.join( pageDir, "images" ) ).sort() };
+
+      // 4. the inspection
+      const insp = InspectPage( html, pageDir, path.join( DOC, "tree" ) );
+      record.inspection[id] = { checked: insp.checked, found: insp.found, problems: insp.problems };
+      for ( const p of insp.problems )
+         problems.push( "inspection of " + id + ": " + p );
+      console.log( "build-doc: " + id + " inspected (" + insp.checked.length + " checks): " +
+                   ((insp.problems.length === 0) ? "nothing found" : insp.problems.join( "; " )) + "; " + insp.found.join( "; " ) );
+   }
+   record.inspected = true;
+   console.log( "build-doc: shared files: " + ((shared.length === 0) ? "clean" : shared.join( "; " )) );
 
    // 5. the look in a web view
    const v = RunDriver( "view" );
    for ( const l of v.lines )
       console.log( "   " + l );
-   record.opened = v.lines.some( l => l.startsWith( "INFO web view:" ) );
+   record.opened = v.lines.filter( l => l.startsWith( "INFO web view:" ) ).length === IDS.length;
    record.view = v.lines.filter( l => /^(PASS|FAIL)/.test( l ) ).length + " checks, " + v.lines.filter( l => /^FAIL/.test( l ) ).length + " failed";
    record.viewLines = v.lines;
    if ( v.status !== 0 || v.lines.some( l => l.startsWith( "FAIL" ) ) || !v.lines.some( l => l === "DONE" ) )

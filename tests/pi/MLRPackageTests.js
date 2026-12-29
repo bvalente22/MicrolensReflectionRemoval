@@ -47,7 +47,7 @@ var MLR_PKG_ORIGINAL = "MLRPkgOriginal";
 var MLR_PKG_SRC = "MLRPkgSrc";
 var MLR_PKG_TREE = "MLRPkgTree";
 var MLR_PKG_ID = "MicrolensReflectionRemoval";
-var MLR_PKG_FOLDERS = [ "src/scripts/" + MLR_PKG_ID, "rsc/icons/script/" + MLR_PKG_ID, "doc/scripts/" + MLR_PKG_ID ];
+var MLR_PKG_FOLDERS = [ "src/scripts/" + MLR_PKG_ID, "rsc/icons/script/" + MLR_PKG_ID, "doc/scripts/" + MLR_PKG_ID, "doc/scripts/MLRFixStarGlow" ];
 
 var s_MLRPkgOut = null;
 var s_MLRPkgLines = [];
@@ -212,13 +212,14 @@ function MLRPkgCheckAll( root )
       return changed + " samples corrected in " + a.id + ", identical to " + b.id;
    } );
 
-   MLRPkgCheck( "packageFiles: every unpacked file lies under the three folders; the script, its licence, the icon and the guide's page are there", () =>
+   MLRPkgCheck( "packageFiles: every unpacked file lies under the package's folders; the script, its licence, the icon and both scripts' pages are there", () =>
    {
       const files = MLRPkgFiles( tree, "" );
       const outside = files.filter( f => !MLR_PKG_FOLDERS.some( d => f.indexOf( d + "/" ) === 0 ) );
       MLRPkgAssert( outside.length === 0, "outside: " + outside.join( ", " ) );
       for ( const f of [ MLR_PKG_FOLDERS[0] + "/" + MLR_PKG_ID + ".js", MLR_PKG_FOLDERS[0] + "/LICENSE",
-                         MLR_PKG_FOLDERS[1] + "/" + MLR_PKG_ID + ".svg", MLR_PKG_FOLDERS[2] + "/" + MLR_PKG_ID + ".html" ] )
+                         MLR_PKG_FOLDERS[1] + "/" + MLR_PKG_ID + ".svg", MLR_PKG_FOLDERS[2] + "/" + MLR_PKG_ID + ".html",
+                         MLR_PKG_FOLDERS[3] + "/MLRFixStarGlow.html" ] )
          MLRPkgAssert( files.indexOf( f ) >= 0, "missing " + f );
       const p = JSON.parse( File.readTextFile( dir + "/package.json" ) );
       MLRPkgAssert( JSON.stringify( files ) === JSON.stringify( p.entries.slice().sort() ), "the unpacked files are not the archive's entries" );

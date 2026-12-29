@@ -16,7 +16,7 @@
  * M13 (design 11 (a) 6, D278; 9.1's packageRuns and iconRenders), the Node
  * half: unpacks the archive tools/package.js made into
  * tests/pi/output/package/tree/ with tar (never into the PixInsight
- * installation), checks that every entry lies under the package's three
+ * installation), checks that every entry lies under the package's
  * folders, and writes the two wrappers and the command script that
  * tests/pi/MLRPackageTests.js runs:
  *
@@ -96,7 +96,7 @@ function Main( argv )
       throw new Error( "package-prepare: tar lists other entries than the archive's directory" );
    const outside = listed.filter( n => n.includes( ".." ) || n.startsWith( "/" ) || !P.FOLDERS.some( f => n.startsWith( f + "/" ) ) );
    if ( outside.length > 0 )
-      throw new Error( "package-prepare: entries outside the three folders: " + outside.join( ", " ) );
+      throw new Error( "package-prepare: entries outside the package's folders: " + outside.join( ", " ) );
 
    // the unpacked tree
    fs.rmSync( DIR, { recursive: true, force: true } );
@@ -129,7 +129,7 @@ function Main( argv )
       archive: path.basename( zip ), size: bytes.length, sha1: P.Sha1( bytes ), version: release.version, scene: SCENE,
       entries } ) + "\n" );
    console.log( "package-prepare: " + path.basename( zip ) + " (" + bytes.length + " bytes, SHA-1 " + P.Sha1( bytes ) + "): " +
-                entries.length + " entries, all under the three folders, unpacked by tar into " + Slashes( path.relative( ROOT, tree ) ) +
+                entries.length + " entries, all under the package's folders, unpacked by tar into " + Slashes( path.relative( ROOT, tree ) ) +
                 "; run tests/pi/output/package/package.scp next" );
 }
 

@@ -15,8 +15,9 @@
 /*
  * Converts the quick start and the user guide to one PIDoc file (milestone
  * M13, design 11 (a) 3, D275; D388: the quick start is the page's first
- * chapter). docs/quick-start.md and docs/user-guide.md stay the one source
- * of their text; this tool changes none of it.
+ * chapter), and the page of the second script, MLR FixStarGlow (D408), to
+ * another. docs/quick-start.md, docs/user-guide.md and docs/fixstarglow.md stay
+ * the one source of their text; this tool changes none of it.
  *
  *    node tools/guide-to-pidoc.js [guide.md] [out.pidoc]
  *
@@ -36,10 +37,12 @@
  *    | a | b |               tables, with the |---| line under the header
  *    [text](#heading)        a link to a heading of the guide
  *    [text](https://...)     a link out
+ *    [text](user-guide.md)   a link to the other script's page (PAGES' links)
  *    ![caption](figures/f.png)   a figure, alone in its paragraph
  *
- * In the quick start, besides: blank lines between the items of a numbered
- * list, and after an item's text a table or a paragraph indented under it.
+ * In the quick start and in FixStarGlow's page, besides: blank lines between
+ * the items of a numbered list, and after an item's text a table or a paragraph
+ * indented under it.
  *
  * The PIDoc written: \documentclass PIScriptDoc, \script, \keywords,
  * \author, \copyright, \brief (the opening's first paragraph, as plain
@@ -53,7 +56,8 @@
  * escaped: the backslash, braces, square brackets and the percent sign;
  * the ampersand and the angle brackets are written as character entities,
  * as are a second hyphen (two or three hyphens would become a dash) and a
- * number sign before a colon ("#:" opens a verbatim block).
+ * number sign before a colon ("#:" opens a verbatim block). FixStarGlow's page
+ * has the same frame with chapters of its own (PAGES).
  */
 
 "use strict";
@@ -65,6 +69,8 @@ const ROOT = path.resolve( __dirname, ".." );
 const ID = "MicrolensReflectionRemoval";
 const GUIDE = path.join( ROOT, "docs", "user-guide.md" );
 const QUICK_START = path.join( ROOT, "docs", "quick-start.md" );
+const GLOW_ID = "MLRFixStarGlow";
+const GLOW_GUIDE = path.join( ROOT, "docs", "fixstarglow.md" );
 // the quick start's chapter, and where its link to the guide leads on the page
 const QUICK_START_CHAPTER = "Quick start";
 const QUICK_START_GUIDE_LINK = [ "(user-guide.md)", "(#the-dialog-control-by-control)" ];
@@ -78,6 +84,22 @@ const BRIEF_MAX = 256;
 // the chapters that go into \description and \usage, in this order, first
 const DESCRIPTION_CHAPTERS = [ "What the tool is for" ];
 const USAGE_CHAPTERS = [ "Installing and updating", "A first run", "The dialog, control by control" ];
+
+/*
+ * The pages of PixInsight's documentation, one per script, each named by its
+ * script's feature id: guide and quickStart (null: none) are its sources; loose:
+ * the guide itself may hold what else only the quick start may, and its numbered
+ * headings are steps; links: the other sources a link may name, with the script
+ * whose page holds them.
+ */
+const PAGES = [
+   { id: ID, guide: GUIDE, quickStart: QUICK_START, keywords: KEYWORDS, description: DESCRIPTION_CHAPTERS, usage: USAGE_CHAPTERS,
+     loose: false, links: { "fixstarglow.md": GLOW_ID } },
+   { id: GLOW_ID, guide: GLOW_GUIDE, quickStart: null,
+     keywords: [ "star", "glow", "halo", "colour", "ghost", "reflection", "microlens", "green cast", "colour image" ],
+     description: [ "What the script is for", "When to run it", "Step by step" ], usage: [ "The window, control by control" ],
+     loose: true, links: { "user-guide.md": ID, "quick-start.md": ID } }
+];
 
 /*
  * A stop: the line of the guide and what is outside the subset.
@@ -400,8 +422,9 @@ function LabelOf( slug )
 
 /*
  * Inline Markdown to PIDoc: code, strong, emphasis, links; the rest
- * escaped. ctx: { line, slugs (Set), links (Set, filled) }. plain: the
- * text only (for the brief).
+ * escaped. ctx: { line, slugs (Set), links (Set, filled), pages (the page's
+ * links), related (Set, filled: the scripts linked to) }. plain: the text only
+ * (for the brief).
  */
 function Inline( text, ctx, plain )
 {
@@ -479,6 +502,11 @@ function Inline( text, ctx, plain )
             }
             else if ( /^https:\/\/[^\s{}\\\[\]%]+$/.test( target ) )
                Put( "\\xref " + target + " {" + inner + "}" );
+            else if ( Object.prototype.hasOwnProperty.call( ctx.pages, target ) )
+            {
+               ctx.related.add( ctx.pages[target] );
+               Put( "\\sref " + ctx.pages[target] + " {" + inner + "}" );
+            }
             else
                Fail( "a link to " + JSON.stringify( target ) + " (only #heading or https:// links)" );
             k += m[0].length;
@@ -666,6 +694,15 @@ function FirstChapter( blocks )
 }
 
 /*
+ * A step's heading: the page numbers its headings itself, so "1. Set Up" is
+ * "Step 1: Set Up".
+ */
+function StepTitle( text )
+{
+   return text.replace( /^(\d+)\. /, "Step $1: " );
+}
+
+/*
  * The quick start as a chapter: its title becomes the chapter's heading, its
  * steps the chapter's sections, its link to the guide one within the page.
  */
@@ -676,8 +713,7 @@ function QuickStartBlocks( markdown )
    {
       if ( b.kind === "title" )
          return { kind: "heading", level: 2, text: QUICK_START_CHAPTER, line: b.line };
-      // (the page numbers its headings itself: "1. Set Up" is "Step 1: Set Up")
-      return (b.kind === "heading") ? Object.assign( {}, b, { level: b.level + 1, text: b.text.replace( /^(\d+)\. /, "Step $1: " ) } ) : b;
+      return (b.kind === "heading") ? Object.assign( {}, b, { level: b.level + 1, text: StepTitle( b.text ) } ) : b;
    } );
 }
 
@@ -685,10 +721,15 @@ function QuickStartBlocks( markdown )
  * The whole conversion. Returns { pidoc, figures (as the guide names them),
  * brief, chapters (titles) }; throws a GuideError. quickStart: the quick
  * start's Markdown, the page's first chapter (its line numbers are its own).
+ * page: one of PAGES (the tool's own when it is not given).
  */
-function GuideToPidoc( markdown, quickStart )
+function GuideToPidoc( markdown, quickStart, page = PAGES[0] )
 {
-   const blocks = ParseBlocks( markdown );
+   const blocks = ParseBlocks( markdown, page.loose );
+   if ( page.loose )
+      for ( const b of blocks )
+         if ( b.kind === "heading" )
+            b.text = StepTitle( b.text );
    if ( quickStart !== undefined )
       blocks.splice( FirstChapter( blocks ), 0, ...QuickStartBlocks( quickStart ) );
    const slugs = new Set();
@@ -700,7 +741,7 @@ function GuideToPidoc( markdown, quickStart )
             throw new GuideError( b.line, "a second heading \"" + b.text + "\": headings must differ" );
          slugs.add( s );
       }
-   const ctx = { line: 0, slugs, links: new Set(), figures: [] };
+   const ctx = { line: 0, slugs, links: new Set(), figures: [], pages: page.links, related: new Set() };
    // a first pass finds the links, so that only linked headings get a label
    for ( const b of blocks )
    {
@@ -722,8 +763,8 @@ function GuideToPidoc( markdown, quickStart )
    const brief = Inline( opening[0].text, ctx, true ).replace( /\s+/g, " " ).trim();
    if ( brief.length > BRIEF_MAX )
       throw new GuideError( opening[0].line, "the opening paragraph is the brief: at most " + BRIEF_MAX + " characters (" + brief.length + ")" );
-   const first = ((quickStart !== undefined) ? [ QUICK_START_CHAPTER ] : []).concat( DESCRIPTION_CHAPTERS );
-   const want = first.concat( USAGE_CHAPTERS );
+   const first = ((quickStart !== undefined) ? [ QUICK_START_CHAPTER ] : []).concat( page.description );
+   const want = first.concat( page.usage );
    for ( let k = 0; k < want.length; ++k )
       if ( chapters[k] === undefined || chapters[k].title !== want[k] )
          throw new GuideError( (chapters[k] !== undefined) ? chapters[k].line : blocks[blocks.length - 1].line,
@@ -735,20 +776,21 @@ function GuideToPidoc( markdown, quickStart )
    if ( opening.length > 1 )
       description.push( BodyText( opening.slice( 1 ), ctx ) );
    for ( const ch of chapters.slice( 0, first.length ) )
-      description.push( ChapterText( ch, (quickStart !== undefined) ? [ "subsection", "division", null ] : [ null, "subsection", "division" ], ctx ) );
+      description.push( ChapterText( ch, (first.length > 1) ? [ "subsection", "division", null ] : [ null, "subsection", "division" ], ctx ) );
    const usage = chapters.slice( first.length, want.length ).map( ch => ChapterText( ch, [ "subsection", "division", null ], ctx ) );
    const sections = chapters.slice( want.length ).map( ch => ChapterText( ch, [ "section", "subsection", "division" ], ctx ) );
 
    const Block = ( command, text ) => "\\" + command + " {\n" + Indent( text, 3 ) + "\n}";
    const out = [
-      "% " + ID + "'s user guide, written by tools/guide-to-pidoc.js from docs/quick-start.md and docs/user-guide.md.",
+      "% " + page.id + "'s page, written by tools/guide-to-pidoc.js from " +
+      ((page.quickStart !== null) ? "docs/" + path.basename( page.quickStart ) + " and " : "") + "docs/" + path.basename( page.guide ) + ".",
       "% Do not edit: change the Markdown and convert it again.",
       "",
       "\\documentclass PIScriptDoc",
       "",
-      "\\script " + ID,
+      "\\script " + page.id,
       "",
-      Block( "keywords", KEYWORDS.map( EscapeText ).join( ", " ) ),
+      Block( "keywords", page.keywords.map( EscapeText ).join( ", " ) ),
       "",
       Block( "author", EscapeText( AUTHOR ) ),
       "",
@@ -762,25 +804,28 @@ function GuideToPidoc( markdown, quickStart )
       "",
       sections.join( "\n\n" ),
       "",
+      ...[ ...ctx.related ].flatMap( id => [ "\\relatedscript " + id, "" ] ),
       "\\make",
       "" ];
    return { pidoc: out.join( "\n" ), figures: ctx.figures, brief, chapters: chapters.map( c => c.title ) };
 }
 
 /*
- * The tool's page: the quick start and the guide as they are in docs/.
+ * A page from its sources as they are in docs/ (the tool's own when none is
+ * given).
  */
-function PagePidoc()
+function PagePidoc( page = PAGES[0] )
 {
-   return GuideToPidoc( fs.readFileSync( GUIDE, "utf8" ), fs.readFileSync( QUICK_START, "utf8" ) );
+   return GuideToPidoc( fs.readFileSync( page.guide, "utf8" ), (page.quickStart !== null) ? fs.readFileSync( page.quickStart, "utf8" ) : undefined, page );
 }
 
 function Main( argv )
 {
    const guide = (argv[0] !== undefined) ? path.resolve( argv[0] ) : GUIDE;
+   const own = PAGES.find( p => p.quickStart === null && p.guide === guide );
    try
    {
-      const r = (argv[0] !== undefined) ? GuideToPidoc( fs.readFileSync( guide, "utf8" ) ) : PagePidoc();
+      const r = (own !== undefined) ? PagePidoc( own ) : (argv[0] !== undefined) ? GuideToPidoc( fs.readFileSync( guide, "utf8" ) ) : PagePidoc();
       if ( argv[1] !== undefined )
       {
          fs.writeFileSync( path.resolve( argv[1] ), r.pidoc );
@@ -802,7 +847,7 @@ function Main( argv )
    }
 }
 
-module.exports = { GuideToPidoc, PagePidoc, GuideError, EscapeText, Slug, ID, GUIDE, QUICK_START, KEYWORDS };
+module.exports = { GuideToPidoc, PagePidoc, GuideError, EscapeText, Slug, ID, GUIDE, QUICK_START, KEYWORDS, PAGES };
 
 if ( require.main === module )
    process.exitCode = Main( process.argv.slice( 2 ) );

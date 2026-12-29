@@ -1,6 +1,6 @@
 # Release checklist
 
-How a version of MicrolensReflectionRemoval is built and released (design §11, revision 8.27, D273 to D283). There are two parts:
+How a version of MicrolensReflectionRemoval is built and released (design §11, revision 8.27, D273 to D283, D408, D409). There are two parts:
 
 - **Part (a)** is built and checked on this computer, and nothing of it leaves the computer. An agent may do it.
 - **Part (b)** is the owner's. Each step changes something outside this repository, or needs what only the owner has. An agent may prepare a step of (b), and then waits for the owner's word on that step.
@@ -15,14 +15,15 @@ Versions are plain numbers (owner, 2026-12-26; D331): 1.0.0 first, and every cop
 2. **The checks of the owner's testing pace** (`CLAUDE.md`): `node tests/node/run.js --quick` (under 60 s). For a release (not a test build), the whole battery as well, which the owner calls for.
 3. **The version.** Run `node tools/set-version.js next` (or a number of your own instead of `next`; `--date YYYY-MM-DD` for another day than today). It writes `#define VERSION`, every banner's version line and both release dates. It refuses a dirty tree, a lower version and a version that already has a tag. Give the version its section in `CHANGELOG.md` and commit both: "Version <version>".
 4. **The guide's figures** change only when the dialog does. When it has: `powershell -ExecutionPolicy Bypass -File tools/run-pi.ps1 -Script tools/guide-figures.js -Out dist/figures/result.txt`. Look at the figures, commit them, and go back to step 1.
-   The quick start's own window shows a copy of `docs/quick-start.md`: after a change of that file run `node tools/build-quick-start.js` and commit `src/ui/MLRQuickStartPage.js` (a quick test fails otherwise).
-5. **The guide's page.** Run `node tools/build-doc.js`. This does four things:
-   - compiles `docs/quick-start.md` (the page's first chapter) and `docs/user-guide.md` with PixInsight's own documentation compiler, in a new automation instance, into `dist/doc/tree/`;
+   MLR FixStarGlow's figures are made by `tools/glow-figures.js` in the same way (`-Out dist/figures/glow.txt`). One of them shows the version number, so make them again for a public release.
+   The Help windows show copies of `docs/quick-start.md` and `docs/fixstarglow.md`: after a change of either file run `node tools/build-quick-start.js` and commit `src/ui/MLRQuickStartPage.js` and `src/ui/MLRGlowHelpPage.js` (a quick test fails otherwise).
+5. **The two pages of the documentation.** Run `node tools/build-doc.js`. This does four things:
+   - compiles `docs/quick-start.md` (the first page's first chapter) with `docs/user-guide.md`, and `docs/fixstarglow.md`, with PixInsight's own documentation compiler, in a new automation instance, into `dist/doc/tree/`;
    - adds the content-security policy;
-   - inspects the page;
-   - opens the page in PixInsight's web view.
-   It must end with "build-doc: passed" and "inspected ... and opened in PixInsight's web view (7 checks, 0 failed)". `dist/doc/build.json` holds the record.
-6. **The package.** Run `node tools/package.js`. It stages the three install folders into `dist/package/<version>/tree/`, runs the public scan on them, writes `MicrolensReflectionRemoval-<version>.zip` and `updates.xri`, and checks them both. `dist/package/<version>/package.txt` gives the archive's size and SHA-1. Run it a second time: the SHA-1 must be the same.
+   - inspects the pages;
+   - opens the pages in PixInsight's web view.
+   It must end with "build-doc: passed" and "inspected ... and opened in PixInsight's web view (14 checks, 0 failed)". `dist/doc/build.json` holds the record.
+6. **The package.** Run `node tools/package.js`. It stages the four install folders into `dist/package/<version>/tree/`, runs the public scan on them, writes `MicrolensReflectionRemoval-<version>.zip` and `updates.xri`, and checks them both. `dist/package/<version>/package.txt` gives the archive's size and SHA-1. Run it a second time: the SHA-1 must be the same.
 7. **The package, tried.** Run `node tests/pi/package-prepare.js`, then:
 
    `powershell -ExecutionPolicy Bypass -File tools/run-pi.ps1 -Script tests/pi/output/package/package.scp -Out tests/pi/output/package/package.txt -TimeoutMinutes 10`
@@ -38,7 +39,7 @@ Hand the owner the archive's name, size and SHA-1, and say what was run and what
 
 Each step names what it needs. An agent prepares the files and the commands and waits.
 
-**The order (owner, 2026-12-08): nothing is public until the release is signed.** Steps 2 and 3 come before steps 4 and 5. An agent prepares steps 4 and 5 here and stops before any push, upload or repository made on GitHub.
+**The order.** The repository is public since 2026-12-29, before the signing, at the owner's word (D409). For the update address the order of 2026-12-08 stands: steps 2 and 3 come before step 5. An agent prepares step 5 here and stops before anything is uploaded.
 
 ### 1. The gates
 
@@ -47,7 +48,7 @@ Each step names what it needs. An agent prepares the files and the commands and 
 - [x] Question 105: the run log is off by default (owner, 2026-12-08; D285; first in `1.0.0-rc.3`).
 - [x] The whole test battery, called by the owner (`CLAUDE.md`, "Testing pace"): run at `9b3230c` (rc.2), 2026-12-06 to 2026-12-07. Only failures known before it are left; three tests and two scorers were fixed (`8d94e0c`, `c665644`, `842ab29`). The logs are in `tests/local/output/battery-9b3230c/` (local). Run again at `858e5c9` (D306 to D309), 2026-12-25, in parallel parts (2.5 hours): only the failures known before are left; one dialog test and three scorers were corrected (`09df55b`, `7d773c8`). Logs and the parallel runner: `tests/local/output/battery-858e5c9/` (local).
 - [ ] `docs/m10-checklist.md` checked by hand.
-- [ ] The documentation read: `docs/quick-start.md` and `docs/user-guide.md`, or the built page `dist/doc/tree/scripts/MicrolensReflectionRemoval/MicrolensReflectionRemoval.html` opened from PixInsight's documentation browser after the sandbox install (step 5).
+- [ ] The documentation read: `docs/quick-start.md`, `docs/user-guide.md` and `docs/fixstarglow.md`, or the built pages `dist/doc/tree/scripts/MicrolensReflectionRemoval/MicrolensReflectionRemoval.html` and `dist/doc/tree/scripts/MLRFixStarGlow/MLRFixStarGlow.html` opened from PixInsight's documentation browser after the sandbox install (step 5).
 
 ### 2. The signing identity (D7, D279)
 
@@ -87,7 +88,7 @@ The order is fixed, because each step seals the one before:
 
   The fresh commit holds the same tree, so the switch changes no file. Work goes on from the new `main`. The old history stays in the bundle and on the local branches `history-before-1.0` and `m9b-…`, none of which is ever pushed. The scan must find nothing.
 - [x] (2026-12-28: made **private** at the owner's word, with `main` alone.) Make the repository and push `main` only. Never use `--all`: that would push the old history and the `m9b-…` side branches.
-- [ ] Make it public, once the release is signed. **This is yours:** GitHub, Settings > General > Change visibility. The commits after the first one become public with it: run `node tools/check-public.js --history main` first. The commands were, with `--private` in place of `--public`:
+- [x] (2026-12-29, at 1.0.19, at the owner's word; D409) Make it public. The commits after the first one became public with it: `node tools/check-public.js --history main` found nothing before. To take it back: GitHub, Settings > General > Change visibility. The commands that made it were, with `--private` in place of `--public`:
 
   ```
   gh repo create bvalente22/MicrolensReflectionRemoval --public --description "PixInsight script: removes the CMOS microlens reflection pattern around bright stars"
@@ -119,7 +120,7 @@ A dry run on 2026-12-08, on rc.3's tree, made the fresh commit without a branch 
 - [ ] Install the update (PixInsight installs it as it closes, and may ask for administrator rights).
 - [ ] Check what you see:
   - [ ] both scripts under **Script > MLR**, each with its icon;
-  - [ ] the documentation opened by the Help button and in the documentation browser, the quick start first, with the policy in force and nothing missing on the page;
+  - [ ] the documentation of both scripts opened by their Help buttons and in the documentation browser, the first script's with the quick start first, with the policy in force and nothing missing on the page;
   - [ ] an image corrected;
   - [ ] a process icon made and run;
   - [ ] once the tool is signed, an icon made by the version before still runs;

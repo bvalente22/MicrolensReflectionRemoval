@@ -16,7 +16,7 @@
  * The quick start, its page in the dialog and the dialog itself say the same
  * (D358, D385, D386): the page is made from docs/quick-start.md, the steps
  * have the same names, and what the quick start calls by name is in the
- * window under that name.
+ * window under that name. The same for MLR FixStarGlow's page (D408).
  */
 
 "use strict";
@@ -43,16 +43,29 @@ const QUICK_START_WORDS = [
    "Be careful with the Shape sliders.", "Your own values stay.", "Ctrl", "Shift", "Alt", "%"
 ];
 
+/*
+ * The same in the steps of MLR FixStarGlow's page.
+ */
+const GLOW_WORDS = [
+   "Script > MLR > MLR FixStarGlow", "It changes", "It leaves alone", "after MicrolensReflectionRemoval, and only when the glow around the star is uneven in the combined colour image",
+   "linear", "Keep the three corrected images open, if you can.", "Do not crop, turn or mirror the images between the correction and this script.",
+   "Select the colour image and start the script:", "Check that the right star is marked.", "If it is the wrong star,", "If several bright stars have an uneven glow,",
+   "Disable", "Enable", "Compare Before and After.", "If it is even, leave the sliders as they are", "Otherwise change what you see:", "Look at Change.",
+   "Untick Stronger colours", "Choose Create a new image and press Apply.", "Find the image that is to blame.", "Look at the ghosts in MicrolensReflectionRemoval.",
+   "Ghost correction"
+];
+
 const DIALOG = fs.readFileSync( path.join( ROOT, "src", "ui", "MLRDialog.js" ), "utf8" );
 
 /*
- * The texts of the interface: every string of src/ui/, without the colon, the (%) or the ", at" at its
- * end.
+ * The texts of the interface: every string of src/ui/ (or of the files named), without the colon, the (%)
+ * or the ", at" at its end.
  */
-function Labels()
+function Labels( files )
 {
    const labels = new Set();
-   for ( const f of fs.readdirSync( path.join( ROOT, "src", "ui" ) ).filter( f => f !== path.basename( QS.TARGET ) ) )
+   const pages = QS.PAGES.map( p => path.basename( p.target ) );
+   for ( const f of files || fs.readdirSync( path.join( ROOT, "src", "ui" ) ).filter( f => !pages.includes( f ) ) )
       for ( const s of fs.readFileSync( path.join( ROOT, "src", "ui", f ), "utf8" ).match( /"(?:[^"\\\n]|\\.)*"/g ) || [] )
          labels.add( s.slice( 1, -1 ).replace( /:$/, "" ).replace( /( \(%\)|, at)$/, "" ).trim() );
    return labels;
@@ -62,6 +75,45 @@ Test( "quickStart (D385): the page in the dialog is made from docs/quick-start.m
 {
    const now = fs.readFileSync( QS.TARGET, "utf8" ).replace( /\r\n/g, "\n" );
    assert.ok( QS.WithPage( now, MARKDOWN ) === now, "src/ui/MLRQuickStartPage.js is of another quick start" );
+} );
+
+Test( "glowPage (D408): the page behind FixStarGlow's Help is made from docs/fixstarglow.md as it is (else run node tools/build-quick-start.js); it ends before the controls and has the policy", () =>
+{
+   const page = QS.PAGES[1];
+   const text = fs.readFileSync( page.source, "utf8" ).replace( /\r\n/g, "\n" );
+   const now = fs.readFileSync( page.target, "utf8" ).replace( /\r\n/g, "\n" );
+   assert.ok( QS.WithPage( now, text, page ) === now, "src/ui/MLRGlowHelpPage.js is of another docs/fixstarglow.md" );
+   const html = QS.QuickStartPage( text, page );
+   assert.ok( /<head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; connect-src 'none'; form-action 'none'; base-uri 'none'">/.test( html ), "the policy" );
+   assert.ok( !/<(script|img|iframe|link|form|base|object|a)\b|javascript:|https?:|url\(|@import|\son\w+=/i.test( html ), "more than text" );
+   for ( const tag of [ "ul", "ol", "li", "table", "tr", "td", "th", "b", "p", "h2", "h3" ] )
+      assert.equal( html.split( "<" + tag + ">" ).length, html.split( "</" + tag + ">" ).length, "<" + tag + ">" );
+   assert.ok( html.includes( "<h2>When to run it</h2>" ) && html.includes( "<h3>4. Output</h3>" ) && !html.includes( "control by control</h2>" ), "the chapters" );
+   const plain = html.replace( /<style>.*<\/style>/, "" ).replace( /<[^>]+>/g, " " );
+   assert.ok( !/\*\*|\]\(|\|/.test( plain ), "left over: " + (/.{20}(\*\*|\]\(|\|).{20}/.exec( plain ) || [])[0] );
+} );
+
+Test( "glowPage (D408): the steps have the numbers and names of the window's sections, and what the page calls by name is in the window; every message in its table is one the script shows", () =>
+{
+   const text = fs.readFileSync( QS.PAGES[1].source, "utf8" ).replace( /\r\n/g, "\n" );
+   const files = [ "MLRGlowDialog.js", "MLRStatusLine.js", "MLRQuickStart.js" ];
+   const window = files.map( f => fs.readFileSync( path.join( ROOT, "src", "ui", f ), "utf8" ) ).join( "\n" );
+   const steps = [ ...text.matchAll( /^### (\d)\. (.+)$/gm ) ].map( m => [ +m[1], m[2] ] );
+   assert.deepEqual( steps.map( s => s[0] ), [ 1, 2, 3, 4 ] );
+   for ( const [ n, name ] of steps )
+      assert.ok( window.includes( "\"" + n + "  " + name + ((n === 4) ? ":" : "") + "\"" ), n + " " + name );
+   const labels = Labels( files );
+   const words = new Set( GLOW_WORDS );
+   const missing = [];
+   for ( const m of text.slice( 0, text.indexOf( QS.PAGES[1].until ) ).matchAll( /\*\*([^*]+)\*\*/g ) )
+      if ( !labels.has( m[1].replace( /[.,:?]+$/, "" ).trim() ) && !words.has( m[1] ) )
+         missing.push( m[1] );
+   assert.deepEqual( missing, [] );
+   // the messages: the words in quotes, without the star's name
+   const code = window + [ "src/pi/MLRGlowSession.js", "src/core/MLRGlow.js" ].map( f => fs.readFileSync( path.join( ROOT, f ), "utf8" ) ).join( "\n" );
+   const messages = [ ...text.slice( text.indexOf( "## Messages" ) ).matchAll( /^\| "([^"]+)" \|/gm ) ].map( m => m[1].replace( /^S1: /, "" ) );
+   assert.ok( messages.length >= 10, messages.length + " messages" );
+   assert.deepEqual( messages.filter( m => !code.includes( m ) ), [] );
 } );
 
 Test( "quickStart (D385): the page has its policy before anything else, no script, no address; lists, tables and headings are complete", () =>

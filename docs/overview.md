@@ -24,7 +24,7 @@ A PixInsight script that finds and removes the **microlens reflection pattern** 
 - **The centre ghost** (only with **Ghost correction** ticked, off at first; or one at a time): the larger disc or ring about the pattern centre. On a pattern the tool finds by itself it is removed only where its edge is actually detected and passes the tests; on a pattern marked by hand or enabled in the list of sources, the pattern's own centre reflection is removed with it.
 - **Outputs:** the corrected image (as a new image, or in place with undo). Optionally also a greyscale mask of the reflections, and a pattern-offset grid that shows how the pattern shifts across the frame.
 
-**A second script, MLR FixStarGlow,** comes with it. It works on the linear colour image made from the corrected red, green and blue: the remains of the ghosts differ from filter to filter, so the star's glow can have green or red parts there. The script finds the corrected stars, measures the star's own colour close to it, and brings the glow to that colour (user guide, "MLR FixStarGlow").
+**A second script, MLR FixStarGlow,** comes with it. It works on the linear colour image made from the corrected red, green and blue: the remains of the ghosts differ from filter to filter, so the star's glow can have green or red parts there. The script finds the corrected stars, measures the star's own colour close to it, and brings the glow to that colour. It has a page of its own: `docs/fixstarglow.md`.
 
 ## How the reflections are found
 

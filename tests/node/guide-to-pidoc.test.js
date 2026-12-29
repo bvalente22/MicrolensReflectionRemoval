@@ -151,5 +151,29 @@ Test( "guideConverts: docs/user-guide.md converts without a stop, and every figu
       assert.ok( r.chapters.includes( want ), "no chapter " + want );
 } );
 
+Test( "guideConverts (D408): MLR FixStarGlow's page: its own script, steps, a link to the other page with the script listed as related; both scripts' pages have their feature ids", () =>
+{
+   const page = G.PAGES[1];
+   const r = G.PagePidoc( page );
+   assert.match( r.pidoc, /\\script MLRFixStarGlow\n/ );
+   assert.match( r.pidoc, /\\sref MicrolensReflectionRemoval \{quick start\}/ );
+   assert.equal( (r.pidoc.match( /\\relatedscript MicrolensReflectionRemoval\n/g ) || []).length, 1 );
+   assert.deepEqual( r.chapters.slice( 0, 4 ), [ "What the script is for", "When to run it", "Step by step", "The window, control by control" ] );
+   for ( const n of [ 1, 2, 3, 4 ] )
+      assert.ok( r.pidoc.includes( "Step " + n + ": " ), "step " + n );
+   for ( const want of [ "Messages", "Limits", "Process icons and the history" ] )
+      assert.ok( r.chapters.includes( want ), "no chapter " + want );
+   assert.ok( r.figures.length > 0, "no figure" );
+   assert.deepEqual( r.figures.filter( f => !fs.existsSync( path.join( ROOT, "docs", f ) ) ), [], "figures missing from docs/figures/" );
+   // the user guide names the page, so the tool's page links to it too
+   assert.match( G.PagePidoc().pidoc, /\\sref MLRFixStarGlow \{[^}]+\}[\s\S]*\\relatedscript MLRFixStarGlow\n/ );
+   // PixInsight finds a page by the script's feature id
+   const ids = [ "MicrolensReflectionRemoval.js", "MLRFixStarGlow.js" ].map( n =>
+      /^#feature-id\s+([^\s:]+)/m.exec( fs.readFileSync( path.join( ROOT, "src", n ), "utf8" ) )[1] );
+   assert.deepEqual( G.PAGES.map( p => p.id ), ids );
+   // a page the script does not know is still refused
+   assert.throws( () => G.GuideToPidoc( fs.readFileSync( page.guide, "utf8" ).replace( "](user-guide.md)", "](other.md)" ), undefined, page ), /only #heading or https/ );
+} );
+
 // ----------------------------------------------------------------------------
 // EOF guide-to-pidoc.test.js - Released 2026-12-06

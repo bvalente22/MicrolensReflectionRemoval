@@ -4,6 +4,17 @@ All notable changes to this project are documented here. The format follows [Kee
 
 Every copy that is handed out has the next number: 1.0.0, 1.0.1, 1.0.2. The number is in the title of the tool's window and beside the buttons at its bottom.
 
+## [1.0.19] - 2026-12-29
+
+### Added
+
+- **MLR FixStarGlow has its own page in PixInsight's documentation** (D408): what the script is for, when to run it, the steps in the order of its window, every control, and what to do when the glow is still uneven. The new **Help** button and the documentation icon at the bottom of its window open the page. Where the page is not installed, they show the steps in a window of their own.
+
+### Changed
+
+- The first script's quick start and guide say when to go on with MLR FixStarGlow, and lead to its page.
+- Neither script corrects differently: the results are those of 1.0.18.
+
 ## [1.0.18] - 2026-12-29
 
 ### Changed

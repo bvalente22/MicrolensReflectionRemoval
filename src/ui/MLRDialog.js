@@ -84,6 +84,7 @@
 #include "MLRFiltersDialog.js"
 #include "MLRLastSetUp.js"
 #include "MLRQuickStart.js"
+#include "MLRQuickStartPage.js"
 #include "MLRPlots.js"
 #include "MLRStatusLine.js"
 #include "../pi/MLRSession.js"
@@ -6994,12 +6995,9 @@ var MLRDialog = class extends Dialog
    /*
     * M13 (design 11 (a) 3, D275): the page is installed with the tool from
     * its update repository, into the installation's documentation folder,
-    * where PixInsight's documentation browser finds it by the script's id.
-    * For a script PixInsight lists among its feature scripts but has no page
-    * for, browseScriptDocumentation() opens an empty browser window (seen in
-    * M13; R45 had seen false, for a script PixInsight did not know), so it
-    * is called only when the page is there. No address is ever opened.
-    * Returns whether the page was shown.
+    * where PixInsight's documentation browser finds it by the script's id
+    * (MLRScriptPageInstalled()). No address is ever opened. Returns whether
+    * the page was shown.
     */
    openGuide()
    {
@@ -7015,12 +7013,12 @@ var MLRDialog = class extends Dialog
 
    guideInstalled()
    {
-      return File.exists( CoreApplication.docDirPath + "/scripts/" + TITLE + "/" + TITLE + ".html" );
+      return MLRScriptPageInstalled( TITLE );
    }
 
    browseGuide()
    {
-      return Dialog.browseScriptDocumentation( TITLE ) !== false;
+      return MLRBrowseScriptPage( TITLE );
    }
 
    /*
@@ -7032,7 +7030,7 @@ var MLRDialog = class extends Dialog
    openQuickStart()
    {
       if ( this.quickStart === null )
-         this.quickStart = new MLRQuickStartWindow;
+         this.quickStart = new MLRQuickStartWindow( MLR_QUICK_START_PAGE, "Quick start" );
       if ( !this.quickStart.visible )
          this.quickStart.open();
       return this.quickStart;

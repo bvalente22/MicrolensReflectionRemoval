@@ -103,7 +103,7 @@ Only if faint dark rings are left everywhere. Hold **Alt** and drag a rectangle:
 
 ## 7. After combining the colours: MLR FixStarGlow
 
-If the bright star's glow is uneven in colour once red, green and blue are combined, run **Script > MLR > MLR FixStarGlow** on the colour image while it is still linear.
+If the bright star's glow is uneven in colour once red, green and blue are combined, run **Script > MLR > MLR FixStarGlow** on the colour image while it is still linear. Keep the three corrected images open: the script reads from them where the star is. **Help** in its window shows all its steps.
 
 1. **Check that the right star is marked.** The script finds it by itself. If not, press **Add star** and click it.
 2. **Compare Before and After.** The glow should be white or grey, with no coloured parts.

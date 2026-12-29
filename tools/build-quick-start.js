@@ -13,22 +13,25 @@
 // ----------------------------------------------------------------------------
 
 /*
- * The page of the dialog's Help button (D385) from docs/quick-start.md, which
- * stays the one source of its text. Run it from the project root after every
- * change of the quick start:
+ * The pages that the Help buttons show where PixInsight's documentation does not
+ * have them, from the Markdown that stays the one source of their text: the
+ * tool's (D385) from docs/quick-start.md, MLR FixStarGlow's (D408) from
+ * docs/fixstarglow.md up to the chapter on its controls. Run it from the project
+ * root after every change of one of them:
  *
  *    node tools/build-quick-start.js [--check]
  *
- * It writes the lines between the two marks of src/ui/MLRQuickStartPage.js,
- * and nothing else of that file; --check only compares them (as
- * tests/node/quick-start.test.js does) and exits 1 when they differ.
+ * It writes the lines between the two marks of src/ui/MLRQuickStartPage.js and
+ * src/ui/MLRGlowHelpPage.js, and nothing else of those files; --check only
+ * compares them (as tests/node/quick-start.test.js does) and exits 1 when they
+ * differ.
  *
- * The page is one self-contained HTML text with a content-security policy
+ * Each page is one self-contained HTML text with a content-security policy
  * that allows its own style and nothing else: no script, no image, no
- * address. The Markdown it takes: # and ## headings, paragraphs, lists
+ * address. The Markdown it takes: #, ## and ### headings, paragraphs, lists
  * (nested, with paragraphs and tables in their items), tables, **strong**,
- * *emphasis*, `code`, and links, of which the text alone is kept. Anything
- * else stops it.
+ * *emphasis*, `code`, and links, of which the text alone is kept. Of
+ * FixStarGlow's page the figures are left out. Anything else stops it.
  */
 
 "use strict";
@@ -39,7 +42,12 @@ const path = require( "node:path" );
 const ROOT = path.resolve( __dirname, ".." );
 const SOURCE = path.join( ROOT, "docs", "quick-start.md" );
 const TARGET = path.join( ROOT, "src", "ui", "MLRQuickStartPage.js" );
-const BEGIN = "   // the page: made by tools/build-quick-start.js from docs/quick-start.md";
+const PAGES = [
+   { source: SOURCE, target: TARGET, title: "Quick start", until: null },
+   { source: path.join( ROOT, "docs", "fixstarglow.md" ), target: path.join( ROOT, "src", "ui", "MLRGlowHelpPage.js" ), title: "MLR FixStarGlow",
+     until: "## The window, control by control" }
+];
+const BEGIN = "   // the page: made by tools/build-quick-start.js from docs/";   // and the source's name
 const END = "   // the end of the page";
 const LINE = 120;   // characters of the page per line of source
 
@@ -56,6 +64,7 @@ const STYLE = [
    "th { background: #eeede6; }",
    "tr td:first-child { width: 45%; }"
 ];
+const STYLE_H3 = " h3 { font-size: 16px; margin: 20px 0 6px; color: #0a50a8; }";   // on a page that has them
 
 function Escape( s )
 {
@@ -99,7 +108,7 @@ function Blocks( lines, inItem )
          ++i;
          continue;
       }
-      const heading = /^(#{1,2}) (.+)$/.exec( line );
+      const heading = /^(#{1,3}) (.+)$/.exec( line );
       if ( heading !== null )
       {
          out.push( { html: "<h" + heading[1].length + ">" + Inline( heading[2] ) + "</h" + heading[1].length + ">" } );
@@ -152,13 +161,25 @@ function Blocks( lines, inItem )
    return out.map( b => b.paragraph ? (single ? b.text : "<p>" + b.text + "</p>") : b.html ).join( "" );
 }
 
-function QuickStartPage( markdown )
+/*
+ * The page of a Markdown text (page: one of PAGES; the quick start when it is
+ * not given).
+ */
+function QuickStartPage( markdown, page = PAGES[0] )
 {
-   const body = Blocks( markdown.split( /\r?\n/ ), false );
+   let lines = markdown.split( /\r?\n/ );
+   if ( page.until !== null )
+   {
+      const end = lines.indexOf( page.until );
+      if ( end < 0 )
+         throw new Error( "build-quick-start: no line \"" + page.until + "\" in " + path.basename( page.source ) );
+      lines = lines.slice( 0, end ).filter( l => !l.startsWith( "![" ) );
+   }
+   const body = Blocks( lines, false );
    if ( /<(script|img|iframe|link|form|base|object)\b|javascript:|https?:|\son\w+=/i.test( body ) )
       throw new Error( "build-quick-start: the page would hold more than text" );
    return "<!DOCTYPE html><html lang=\"en\"><head><meta charset=\"utf-8\"><meta http-equiv=\"Content-Security-Policy\" content=\"" + POLICY +
-          "\"><title>Quick start</title><style>" + STYLE.join( " " ) + "</style></head><body>" + body + "</body></html>";
+          "\"><title>" + page.title + "</title><style>" + STYLE.join( " " ) + (body.includes( "<h3>" ) ? STYLE_H3 : "") + "</style></head><body>" + body + "</body></html>";
 }
 
 /*
@@ -182,33 +203,38 @@ function PageLines( page )
 }
 
 /*
- * The text of MLRQuickStartPage.js with the page of the Markdown in it.
+ * The text of a page's target file with the page of the Markdown in it.
  */
-function WithPage( source, markdown )
+function WithPage( source, markdown, page = PAGES[0] )
 {
    const lines = source.split( /\r?\n/ );
-   const a = lines.indexOf( BEGIN );
+   const a = lines.indexOf( BEGIN + path.basename( page.source ) );
    const b = lines.indexOf( END );
    if ( a < 0 || b < a )
-      throw new Error( "build-quick-start: the two marks are not in " + path.basename( TARGET ) );
-   return lines.slice( 0, a + 1 ).concat( PageLines( QuickStartPage( markdown ) ), lines.slice( b ) ).join( "\n" );
+      throw new Error( "build-quick-start: the two marks are not in " + path.basename( page.target ) );
+   return lines.slice( 0, a + 1 ).concat( PageLines( QuickStartPage( markdown, page ) ), lines.slice( b ) ).join( "\n" );
 }
 
 function Main()
 {
    const check = process.argv.includes( "--check" );
-   const now = fs.readFileSync( TARGET, "utf8" );
-   const next = WithPage( now, fs.readFileSync( SOURCE, "utf8" ) );
-   const same = next === now.replace( /\r\n/g, "\n" );
-   if ( !same && !check )
-      fs.writeFileSync( TARGET, next );
-   console.log( "build-quick-start: " + (same ? "up to date" : (check ? "src/ui/MLRQuickStartPage.js is not of this quick start" :
-                                                                       "written to src/ui/MLRQuickStartPage.js")) );
-   if ( !same && check )
+   let differ = false;
+   for ( const page of PAGES )
+   {
+      const now = fs.readFileSync( page.target, "utf8" );
+      const next = WithPage( now, fs.readFileSync( page.source, "utf8" ), page );
+      const same = next === now.replace( /\r\n/g, "\n" );
+      if ( !same && !check )
+         fs.writeFileSync( page.target, next );
+      console.log( "build-quick-start: src/ui/" + path.basename( page.target ) + " " +
+                   (same ? "is up to date" : (check ? "is not of docs/" + path.basename( page.source ) + " as it is" : "written")) );
+      differ = differ || !same;
+   }
+   if ( differ && check )
       process.exit( 1 );
 }
 
-module.exports = { QuickStartPage, WithPage, SOURCE, TARGET };
+module.exports = { QuickStartPage, WithPage, SOURCE, TARGET, PAGES };
 
 if ( require.main === module )
 {

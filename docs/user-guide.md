@@ -783,31 +783,11 @@ After the correction, a faint ring or patch can be left slightly darker than the
 
 ## MLR FixStarGlow: an even glow in the colour image
 
-The ghosts of a bright star are corrected in each filter on its own, and a little is left in each. Once red, green and blue are combined, those remains can give the star's glow parts of another colour, often green. **MLR FixStarGlow** is a second script that evens this out. It comes with this tool and is in the same menu, **Script > MLR**.
+The ghosts of a bright star are corrected in each filter on its own, and a little is left in each. Once red, green and blue are combined, those remains can give the star's glow patches of another colour, often green. **MLR FixStarGlow** is a second script that evens this out. It comes with this tool and is in the same menu, **Script > MLR**.
 
-**When to use it.** Correct the red, green and blue masters, combine them (ChannelCombination or PixelMath), and run the script on the colour image. The image must still be linear. Before or after the colour calibration makes no difference.
+**When to run it.** Correct the red, green and blue masters with this tool, combine them (ChannelCombination or PixelMath), and look at the glow around the bright star. If its colour is uneven, run the script on the colour image while it is still linear, and keep the three corrected images open: it reads from them where the star is and how large its ghosts are.
 
-**What it does.** A star's own glow has the same colour everywhere. The script measures that colour close to the star, where the ghosts have their hole, and looks for light around it that has another colour: what is left of the ghosts, coloured rays, and a faint band along the rows of the sensor. The nebula's colour is taken from outside the glow and continued under it, so that it is not mistaken for the star's. The star itself, its spikes and other stars are left alone.
-
-**1  Stars.** The script looks for the corrected stars by itself: in the image's history (which images it was made from), in the notes this tool leaves in corrected images that are still open, and in the run logs, if you keep them. With none of these it takes the brightest star, and does not know how large its ghosts were. A green check means that the star's glow is evened out. **Disable** leaves it alone, **Enable** takes it up, and **Add star** adds the star you click next.
-
-**2  Even Out the Colour.**
-
-- **Amount:** how much of the uneven colour is taken out.
-- **Green:** takes out green that is still in the glow, from 0 to 100 %. Only green beyond the star's own colour is taken, and only within Reach. It is at 100 % to begin with. The green of the nebula around the glow stays, as **Keep nebula** says.
-- **Keep nebula:** how strictly the nebula under the glow keeps its own colour. At 100 % no colour is moved past that of the nebula around the glow, so the nebula goes on through the circle. Move it to the left to take out more colour, also the nebula's.
-- **Reach:** how far from the star the correction goes, the dashed circle in the image. **Auto** takes it from the size of the ghosts.
-- **Soft edge:** fades the correction out towards the circle of Reach, so that it blends into the image around it. The fading begins at the inner dashed circle. At 0 % the edge is sharp. If colour comes back near the edge, make Reach larger.
-- **Go by:** the colour that keeps its brightness while the others are moved to it. On Automatic the colour whose ghost was measured least surely is moved most.
-- **Also the band along the rows:** untick it to leave that band.
-
-**3  Fade the Glow.** Makes the whole glow weaker, in all colours alike. It is at 0 to begin with.
-
-**4  Output.** A new image (its name ends in `_glow`) or the image itself.
-
-**The preview.** With **Colours** on *Star white*, the star's own colour is shown as white. An even glow is then white or grey, and any cast in it is easy to see. PixInsight's own automatic stretch brightens each colour separately, and in it a blue star with a perfectly even glow can look teal; judge the result here, or after the colour calibration. **Change** shows only what is added and taken away, and **Stronger colours** makes a faint cast easier to see. None of these changes the image.
-
-**Limits.** The script changes colour, not brightness (except for Fade), so a ghost that is still there in all three colours alike stays. Where the nebula itself changes colour under the glow, it cannot always tell the two apart, and evens out a part of that as well (up to about 60 % of the nebula's own small colour differences there, in a test on a made-up nebula): compare Before and After, and lower Amount if the nebula loses colour. It works on red, green and blue; combinations of narrowband filters are not supported yet.
+The steps in order, every control and the messages are on a page of its own: [MLR FixStarGlow](fixstarglow.md). **Help** in that script's window opens it.
 
 ## The run log
 
