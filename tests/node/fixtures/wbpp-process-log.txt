@@ -1,0 +1,122 @@
+******************** MASTER DARK GENERATION ********************
+Group of 20 Dark frames (20 active)
+SIZE  : 3000x2000
+BINNING  : 1
+Exposure : 600.00s
+Keywords : []
+Mode     : calibration
+
+Integration completed: master Dark saved at path /Volumes/QXPLANTEDQX/master/masterDark_BIN-1_3000x2000_EXPOSURE-600.00s.xisf
+****************************************************************
+
+
+******************** LIGHT FRAMES CALIBRATION ********************
+Group of 4 Light frames (4 active)
+SIZE  : 3000x2000
+BINNING  : 1
+Filter   : H
+Exposure : 600.00s
+Keywords : [DATE: 250301H, FILTER: H]
+Mode     : calibration
+Color    : mono
+
+Calibration completed: 4 Light frames calibrated.
+******************************************************************
+
+
+******************** LIGHT FRAMES CALIBRATION ********************
+Group of 4 Light frames (4 active)
+SIZE  : 3000x2000
+BINNING  : 1
+Filter   : H
+Exposure : 600.00s
+Keywords : [DATE: 250302H, FILTER: H]
+Mode     : calibration
+Color    : mono
+
+Calibration completed: 4 Light frames calibrated.
+******************************************************************
+
+
+***************** IMAGE MEASUREMENTS **************
+*** Warning: Failed to measure /Volumes/QXPLANTEDQX/calibrated/QXTARGETQX_H_600.00s_0008_c.xisf, image will be discarded.
+***************************************************
+
+
+******************** IMAGE REGISTRATION ********************
+Group of 8 Light frames (7 active)
+SIZE  : 3000x2000
+BINNING  : 1
+Filter   : H
+Exposure : 600.00s
+Keywords : [FILTER: H]
+Mode     : post-calibration
+Color    : mono
+
+Reference image: /Volumes/QXPLANTEDQX/calibrated/QXTARGETQX_R_60.00s_0001_c.xisf
+*** Warning: Registration failed for image: /Volumes/QXPLANTEDQX/calibrated/QXTARGETQX_H_600.00s_0007_c.xisf
+Registration completed: 6 images out of 7 successfully registered.
+************************************************************
+
+
+******************** LOCAL NORMALIZATION ********************
+Group of 8 Light frames (6 active)
+SIZE  : 3000x2000
+BINNING  : 1
+Filter   : H
+Exposure : 600.00s
+Keywords : [FILTER: H]
+Mode     : post-calibration
+Color    : mono
+
+Local normalization: completed.
+*************************************************************
+
+
+******************** IMAGE INTEGRATION ********************
+Group of 8 Light frames (6 active)
+SIZE  : 3000x2000
+BINNING  : 1
+Filter   : H
+Exposure : 600.00s
+Keywords : [FILTER: H]
+Mode     : post-calibration
+Color    : mono
+
+Rejection method auto-selected: Winsorized Sigma Clipping
+Integration completed: master Light saved at path /Volumes/QXPLANTEDQX/master/masterLight_BIN-1_3000x2000_EXPOSURE-600.00s_FILTER-H_mono.xisf
+Drizzle Integration completed: master Light saved at path /Volumes/QXPLANTEDQX/master/masterLight_BIN-1_3000x2000_EXPOSURE-600.00s_FILTER-H_mono_drizzle_1x.xisf
+***********************************************************
+
+
+******************** IMAGE INTEGRATION ********************
+Group of 5 Light frames (5 active)
+SIZE  : 3000x2000
+BINNING  : 1
+Filter   : H
+Exposure : 60.00s
+Keywords : [FILTER: H]
+Mode     : post-calibration
+Color    : mono
+
+Integration completed: master Light saved at path /Volumes/QXPLANTEDQX/master/masterLight_BIN-1_3000x2000_EXPOSURE-60.00s_FILTER-H_mono.xisf
+***********************************************************
+
+
+******************** FAST INTEGRATION ********************
+Group of 12 Light frames (12 active)
+SIZE  : 3000x2000
+BINNING  : 1
+Filter   : R
+Exposure : [30.00s, 60.00s]
+Keywords : []
+Mode     : post-calibration
+Color    : mono
+
+Fast integration completed (12 of 12 integrated): master Light saved at path /Volumes/QXPLANTEDQX/master/masterLight_BIN-1_3000x2000_FILTER-R_mono.xisf
+***********************************************************
+
+
+*********************** AUTO CROP ***********************
+Autocrop completed: 4 master files processed, 4 cropped.
+*********************************************************

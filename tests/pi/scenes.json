@@ -1,0 +1,23 @@
+{
+   "comment": "Synthetic scenes run through the PixInsight adapter (tests/pi/MLRPiTests.js) and in Node (tests/pi/reference.js). The header keywords make the scaled scene look like a binned image: pitch = XPIXSZ/XBINNING = 3.76 um, sampling = XPIXSZ. focalRatio and obstruction come from the scene's truth as user values. The M8 scenes (window, obstructedVanes) hold the distortion term (fitDistortion false), the M8 path; windowGhost fits it (M9).",
+   "scenes": [
+      {
+         "name": "windowGhost",
+         "options": {},
+         "keywords": [ [ "XPIXSZ", "30.08" ], [ "YPIXSZ", "30.08" ], [ "XBINNING", "8" ], [ "YBINNING", "8" ], [ "FILTER", "'NoFilter'" ] ],
+         "plan": { "factor": 2, "pipeline": { "lengthScale": 8 } }
+      },
+      {
+         "name": "window",
+         "options": {},
+         "keywords": [ [ "XPIXSZ", "30.08" ], [ "YPIXSZ", "30.08" ], [ "XBINNING", "8" ], [ "YBINNING", "8" ], [ "FILTER", "'NoFilter'" ] ],
+         "plan": { "factor": 2, "pipeline": { "lengthScale": 8, "fitDistortion": false } }
+      },
+      {
+         "name": "obstructedVanes",
+         "options": {},
+         "keywords": [ [ "XPIXSZ", "60.16" ], [ "YPIXSZ", "60.16" ], [ "XBINNING", "16" ], [ "YBINNING", "16" ], [ "FILTER", "'Ha'" ] ],
+         "plan": { "factor": 2, "pipeline": { "lengthScale": 8, "fitDistortion": false, "vanes": { "anglesDeg": [ 40.0, 129.5 ] } } }
+      }
+   ]
+}

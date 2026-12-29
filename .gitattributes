@@ -1,0 +1,4 @@
+* text=auto eol=lf
+*.xisf binary
+*.fits binary
+*.png binary

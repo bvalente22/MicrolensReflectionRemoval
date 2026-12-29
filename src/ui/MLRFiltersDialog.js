@@ -1,0 +1,271 @@
+// ----------------------------------------------------------------------------
+// MicrolensReflectionRemoval - PixInsight JavaScript Runtime (PJSR) script
+// ----------------------------------------------------------------------------
+// MLRFiltersDialog.js - Released 2026-12-28
+// ----------------------------------------------------------------------------
+//
+// This file is part of MicrolensReflectionRemoval script version 1.0.15
+//
+// Copyright (c) 2026 Brian Valente
+//
+// Use of this source code is governed by the MIT License, which can be found
+// in the LICENSE file at the root of this distribution.
+// ----------------------------------------------------------------------------
+
+/*
+ * The window of Other filters: [Choose...] (D313; design 7.47): the open
+ * images, each with a box; those of another size are listed but cannot be
+ * ticked, unless they and the image know where on the sky they are (D328). It
+ * only chooses.
+ *
+ *    const w = new MLRFiltersDialog( list, chosen, field );
+ *    const ids = w.ask();      // [ id ], or null on Cancel
+ *
+ * MLRAskFilters( view, chosen ) asks, and again after pictures were opened
+ * from it, from files or from the public surveys (MLRSurveysDialog).
+ */
+
+#ifndef __MLRFiltersDialog_js
+#define __MLRFiltersDialog_js
+
+#include "../pi/MLRSurveyFetch.js"
+#include "MLRSurveysDialog.js"
+
+var MLR_FILTERS_WINDOW_TEXT =
+   "Tick the masters of this same target taken through other filters. They must be registered to this image, as WBPP " +
+   "leaves them, and open in PixInsight. The nebula they share with this image is worked out from them and set aside " +
+   "while the pattern is measured, so that faint reflections stand out. Your images are only read, and the nebula stays " +
+   "in the corrected image.\n\n" +
+   "Three or more work best: two broadband masters and a narrowband one of another colour (H-alpha for OIII, OIII for " +
+   "H-alpha and SII). H-alpha, NII and SII are too alike to help each other, unless that master has been corrected first.\n\n" +
+   "A picture of this field by another telescope works as well, of any size, when it and this image are plate solved: it has " +
+   "none of these reflections. Survey pictures... downloads some of this field; Open files... opens those you have.";
+
+var MLR_FILTERS_NOTHING_TEXT =
+   "No other image is open. Open files... opens the masters of this target taken through other filters, registered to this " +
+   "one, or plate solved pictures of this field by another telescope. Survey pictures... downloads some of this field.";
+
+var MLR_FILTERS_NOT_SOLVED_TEXT =
+   "Survey pictures cannot be used yet: this image is not plate solved, so its place on the sky is not known. Close the script, " +
+   "solve the image (Script > Astrometry > ImageSolver) and start again.";
+
+var MLR_FILTERS_NO_SURVEY_TEXT = "Survey pictures cannot be used: none of the public surveys has this part of the sky.";
+
+function MLRFiltersRowText( q )
+{
+   return q.id + ((q.filter.length > 0 && q.filter !== q.id) ? "   (" + q.filter + ")" : "") +
+          (q.usable ? (q.close ? "   - too near this image's own colour" : (q.solved ? "   - placed by its sky coordinates" : "")) :
+                      ((q.reason.indexOf( "it shows" ) === 0) ? "   - " + q.reason : "   - another size: " + q.reason));
+}
+
+var MLRFiltersDialog = class extends Dialog
+{
+   /*
+    * list: MLROtherFilterViews(); chosen: the ids ticked at first; with
+    * none, those that are likely to help (a known filter, not too near).
+    */
+   constructor( list, chosen, field, clear )
+   {
+      super();
+      const self = this;
+      this.windowTitle = "Other filters of this target";
+      // the files opened from here: the caller asks again with them
+      this.opened = null;
+      const ticked = (chosen || []).filter( id => list.some( q => q.usable && q.id === id ) );
+      this.list = list;
+      this.boxes = list.map( q =>
+      {
+         const b = new CheckBox( this );
+         b.text = MLRFiltersRowText( q );
+         b.enabled = q.usable;
+         b.checked = q.usable && ((ticked.length > 0) ? ticked.indexOf( q.id ) >= 0 : (q.other || (q.known && !q.close)));
+         b.toolTip = q.usable ? (q.close ? "Its reflections lie almost where this image's do, so they would be taken for nebula. " +
+                                           "Tick it only when it has been corrected already." :
+                                           "Use " + q.id + " to tell nebula from reflections.") :
+                                "This image cannot be used: it is not registered to this one. A picture of another size can be used when it " +
+                                "and this image are plate solved and it shows the whole field.";
+         b.onCheck = function()
+         {
+            self.m_Update();
+         };
+         return b;
+      } );
+      const text = new Label( this );
+      text.wordWrapping = true;
+      text.text = (list.length > 0) ? MLR_FILTERS_WINDOW_TEXT : MLR_FILTERS_NOTHING_TEXT;
+      text.setScaledMinWidth( 520 );
+
+      this.useButton = new PushButton( this );
+      this.useButton.text = "Use";
+      this.useButton.toolTip = "Use the ticked images from the next detection on.";
+      this.useButton.onClick = function()
+      {
+         self.ok();
+      };
+      const cancel = new PushButton( this );
+      cancel.text = "Cancel";
+      cancel.toolTip = "Close this window and change nothing.";
+      cancel.onClick = function()
+      {
+         self.cancel();
+      };
+      this.filesButton = new PushButton( this );
+      this.filesButton.text = "Open files...";
+      this.filesButton.toolTip = "Open images of this target from disk, to choose them here.";
+      this.filesButton.onClick = function()
+      {
+         self.m_OpenFiles();
+      };
+      this.surveysButton = new PushButton( this );
+      this.surveysButton.text = "Survey pictures...";
+      this.surveysButton.enabled = MLRSurveysFor( field ).length > 0;
+      // D395 (the owner, 2026-12-28): the reason in view, not only in the tooltip
+      this.surveysNote = null;
+      if ( !this.surveysButton.enabled )
+      {
+         this.surveysNote = new Label( this );
+         this.surveysNote.wordWrapping = true;
+         this.surveysNote.text = (field === null || field === undefined) ? MLR_FILTERS_NOT_SOLVED_TEXT : MLR_FILTERS_NO_SURVEY_TEXT;
+         this.surveysNote.setScaledMinWidth( 520 );
+      }
+      this.surveysButton.toolTip = this.surveysButton.enabled ?
+         "Downloads pictures of this field from public sky surveys, to tell nebula from reflections. They are ticked here when they have come." :
+         this.surveysNote.text;
+      this.surveysButton.onClick = function()
+      {
+         self.m_SurveyPictures( new MLRSurveysDialog( field ) );
+      };
+      // D363 (the owner, 2026-12-27)
+      this.clearButton = new PushButton( this );
+      this.clearButton.text = "Clear survey pictures";
+      this.clearButton.enabled = typeof clear === "function" && MLRKeptPictures().length > 0;
+      this.clearButton.toolTip = "Close the survey pictures that are open and delete the ones kept on this computer. Your own images stay.";
+      this.clearButton.onClick = function()
+      {
+         self.m_Clear( clear );
+      };
+      const buttons = new HorizontalSizer;
+      buttons.spacing = 6;
+      buttons.add( this.filesButton );
+      buttons.add( this.surveysButton );
+      buttons.add( this.clearButton );
+      buttons.addStretch();
+      buttons.add( this.useButton );
+      buttons.add( cancel );
+
+      this.sizer = new VerticalSizer;
+      this.sizer.margin = 8;
+      this.sizer.spacing = 6;
+      this.sizer.add( text );
+      this.sizer.addSpacing( 4 );
+      for ( const b of this.boxes )
+         this.sizer.add( b );
+      this.sizer.addSpacing( 4 );
+      this.sizer.add( buttons );
+      if ( this.surveysNote !== null )
+         this.sizer.add( this.surveysNote );
+      this.adjustToContents();
+      this.m_Update();
+   }
+
+   m_Update()
+   {
+      this.useButton.enabled = this.chosen().length > 0;
+   }
+
+   /*
+    * The ids ticked now.
+    */
+   chosen()
+   {
+      return this.list.filter( ( q, i ) => this.boxes[i].checked ).map( q => q.id );
+   }
+
+   /*
+    * Open files...: the images are opened in PixInsight and the window closes,
+    * to be asked again with them ticked (MLRAskFilters()). files: given
+    * instead of asked (the tests).
+    */
+   m_OpenFiles( files )
+   {
+      let names = files;
+      if ( names === undefined )
+      {
+         const d = new OpenFileDialog;
+         d.multipleSelections = true;
+         d.caption = "Images of this target";
+         d.loadImageFilters();
+         if ( !d.execute() )
+            return;
+         names = Array.from( d.filePaths );
+      }
+      this.opened = [];
+      for ( const name of names )
+         try
+         {
+            for ( const w of MLROpenPicture( name ) )
+            {
+               w.show();
+               this.opened.push( w.mainView.id );
+            }
+         }
+         catch ( x )
+         {
+            console.warningln( "MLR: ! " + File.extractName( name ) + " could not be opened: " + x );
+         }
+      this.ok();
+   }
+
+   /*
+    * Survey pictures... (D334): w downloads and opens them; with any, this
+    * window closes like after Open files...
+    */
+   m_SurveyPictures( w )
+   {
+      if ( !w.execute() || w.ids.length === 0 )
+         return;
+      this.opened = w.ids.slice();
+      this.ok();
+   }
+
+   /*
+    * D363: the pictures go, and this window closes, to be asked again with the
+    * images that are left.
+    */
+   m_Clear( clear )
+   {
+      const ticked = this.chosen();
+      clear();
+      this.left = ticked.filter( id => !ImageWindow.windowById( id ).isNull );
+      this.opened = [];
+      this.ok();
+   }
+
+   ask()
+   {
+      return this.execute() ? ((this.left !== undefined) ? this.left : this.chosen()) : null;
+   }
+};
+
+/*
+ * The ids chosen for view, or null on Cancel (what was opened stays open).
+ * clear: what Clear survey pictures does.
+ */
+function MLRAskFilters( view, chosen, clear )
+{
+   const field = MLROtherFilterField( view );
+   for ( let now = chosen;; )
+   {
+      const w = new MLRFiltersDialog( MLROtherFilterViews( view ), now, field, clear );
+      const ids = w.ask();
+      if ( ids === null || w.opened === null )
+         return ids;
+      now = ids.concat( w.opened );
+   }
+}
+
+#endif   // __MLRFiltersDialog_js
+
+// ----------------------------------------------------------------------------
+// EOF MLRFiltersDialog.js - Released 2026-12-28
+// ----------------------------------------------------------------------------

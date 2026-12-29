@@ -1,0 +1,30 @@
+# tools/check-public.js: absolute paths that may be public (design 11 (a) 7, D280).
+# One path prefix a line, or a whole path when the line ends with "$",
+# compared in any case with forward slashes. Each is either a made-up path
+# of a test or a document, or a standard folder that every PixInsight or
+# Windows installation has. Never add a real folder of the owner's here:
+# put it in tools/private-patterns.local.txt instead.
+
+# the standard installation folder (tools/run-pi.ps1's default) and Windows' tar
+C:/Program Files/PixInsight
+C:/Windows/System32/tar.exe
+C:/Windows$
+# placeholders for the user's own folder (the guide, the design, the checklist)
+C:/Users/<
+C:/Users/&lt
+C:/Users/…
+/Users/<
+/home/<
+# made-up paths of the tests' fixtures and of the design's examples
+Z:/QXPLANTEDQX/
+X:/made/up/
+C:/subs/
+D:/images/
+D:/Bilder/
+D:/x.xisf
+C:/Users/someone/
+E:/…
+# a bare drive root, as the design and a test write it
+X:/$
+Z:/$
+C:/$

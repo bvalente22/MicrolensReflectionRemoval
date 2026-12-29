@@ -1,0 +1,118 @@
+# Quick start: a clean reflection removal, step by step
+
+This is the short version. The steps have the same numbers and names as the sections on the right side of the tool's window. **Help**, at the bottom of that window, shows this page. Every control is explained in the [user guide](user-guide.md).
+
+## Before you start
+
+- **Use the master straight from integration.** It must be linear, with its stars, and without gradient removal, noise reduction, star removal or stretching. Masters written by WBPP are fine.
+- **Have ready, if you have them:**
+  - the masters of the same field through other filters, open in PixInsight and registered to this one (WBPP does that). They help most where there is nebula. Load all you have: the tool works out how much each one tells;
+  - your image plate solved (the ImageSolver script). The tool then gets sky survey pictures of the field by itself, which show the nebula without your reflections;
+  - WBPP's log of the run that made this master (in the folder "logs" beside the folder "master"; its name is the date and time of the run);
+  - a star removal tool (StarXTerminator, StarNet2 or MLStarExtraction).
+- **With several filters, start with the one whose reflections show best.** What the tool measures of the telescope there helps the next filters.
+- **Select the image and start the script:** Script > MLR > MicrolensReflectionRemoval. It starts searching at once. If your image is plate solved, this first search often finds everything: when the line under the preview says "Found ... reflections around S1 ... Ready to apply", make the reflections easy to see (end of step 2) and go on with step 3. If you already know that you have something to set in step 1, press **Cancel detection** in step 2; nothing is lost.
+- **Start from the original, not from an image this tool has corrected before.** If you select a corrected one, a small window says so and offers the original where it finds it: press **Use the original**.
+
+## 1. Set Up
+
+Tell the tool what you know. All of these are optional. What you set in your last session is already there, as far as it fits this image: the line under the preview says what came back. **Reset to defaults**, at the bottom of the window, starts afresh.
+
+- **Telescope and Profile:** choose **Profile** in the Telescope line and your telescope in the list under it, or leave **Auto**. When your telescope is not in the list, press **New...**, give it a name, check the values and press **Save**. A profile without vane angles is fine: the tool looks for the vanes itself.
+- **Check the two numbers beside Telescope,** because they set the size of the reflections and of their holes:
+  - **%** is the diameter of the central obstruction as a share of the aperture. Correct it if it is wrong. It is empty for a refractor.
+  - **f/** is the focal ratio. When it says "needed", type it.
+- **Read WBPP log...:** recommended when the master covers several nights or both sides of a meridian flip. On other masters it changes nothing that is removed. A window tells you when the log is not of this image. The file ProcessLogger.txt is accepted too, but does not say which exposures were turned: take the log named by date and time if you have it.
+- **Other filters > Choose images...:** recommended when there is nebula in the field. Accept the ticks it suggests and press **Use**. For the next filter you need not choose them again: the tool opens them by itself and leaves out those that are too near in colour to the image you are working on.
+- **Use survey pictures automatically:** leave it ticked. It needs a plate solved image and an internet connection. The pictures are kept on your computer, so each field is downloaded only once. **Clear** deletes them.
+
+## 2. Detect
+
+1. **Press Detect again** after any change in step 1, and wait for the line under the preview. **Cancel detection**, beside it, stops the search. "Found 21 reflections around S1, with their edges fitted. Ready to apply." means that the pattern was found. The edges of the reflections are fitted by themselves; that takes up to a minute and a half more (a large colour image: about three minutes). **Details** shows everything else the tool has to say.
+
+2. **Look at the list of sources.** It shows every star that was looked at. A green check under Used means that its reflections are removed, a red X that they are not. Usually only S1 has the check; the others are there in case you need them. **Enable** and **Disable** change that for the selected source. Selecting a source marks its star in the preview with an X, and shows only its reflections in step 4.
+
+3. **Only if the reflections were not found:** the section **If the reflections were not found** opens by itself. Its lines have the same numbers as these. Try them in order, and stop as soon as the reflections are found:
+   1. Press **Details**. If it says that the image is not plate solved, solve it (Script > Astrometry > ImageSolver) and start the script again.
+   2. Open the masters of the field through your other filters, choose them in step 1, then press **Detect again**.
+   3. **Use suggested area** (bright nebula to leave out), then **Detect again**. If it is greyed, press **Leave out area** and draw a rectangle over the bright nebula yourself.
+   4. **Search harder.**
+   5. Select the sources with a red X one by one. Where it says **too weak** beside the button, the preview shows the outlines of a possible pattern. If they lie on reflections you can see, press **Enable**.
+   6. **Add star,** if the reflections lie around a star that is not in the list: click it in the preview.
+   7. **Manual lattice,** to draw the reflections yourself.
+
+**Now make the reflections easy to see.** Above the picture, tick **Starless** and **Contrast**, and choose the **After** view. With other filters in use, tick **No nebula** too.
+
+- Lighter than the grey background: light is still there. Darker: too much was removed.
+- Press and hold on the image to see **Before**. Hold **Ctrl** and press to see what is **Removed**.
+- These boxes change only the display.
+
+**Is every reflection gone in After?** Then steps 3 to 5 are not needed: go to step 6. Otherwise go through them. The first line of each says when it is needed.
+
+## 3. Vanes
+
+Only if After still shows a dark cross in the reflections. That needs a telescope with a secondary mirror on vanes; a refractor has none. The section says where it found the shadows of the vanes. If the cross you see is not there:
+
+1. Tick **Draw vanes by hand**. A cross with round grips appears on a reflection.
+2. Drag a grip until the cross covers the dark lines. With **Shift**, only that line turns.
+3. Press **Refit amplitudes**, then **Keep angles in profile**, so that the next image starts with them.
+
+## 4. Adjust Individual Reflections
+
+The buttons above the list work on all reflections; what is under the list belongs to the selected one.
+
+1. **Find stacked reflections: only if you need it.** Press it when the master covers several nights or both pier sides, or when you see double edges. You do not need a WBPP log for it. When it finds them, it fits the edges again by itself. If the pattern was found at two positions, the tool measures the image again first; that takes a few minutes. Skip it for all other masters. (**Fit edges** is only needed when you cancelled the fit or undid it.)
+
+2. **Press Analyse.** It suggests values for single reflections that still need them. Do this after Find stacked reflections, because fitting the edges replaces what Analyse had set.
+
+3. **Decide about the reflections around the star.** They are the last ones in the list, for example "S1 (0,0) 575 px" (the number is the radius), and have a red X at first: **Ghost correction** is off, because removing them can do more harm than good. Tick it, press and hold on the image to compare Before with After, and leave it ticked only if the image is better with it. To remove just one of them, leave the box off, select its row and press **Enable**.
+
+4. **Go through the list,** the bright ones near the star first, then the faint outer ones. A green check under **Used** means that the reflection is removed, a red X that it stays in the image as it is. When a reflection looks better without any correction, select it and press **Disable**. For the others, click the row, or the reflection in the image, and correct what you see (**Outer edge**, **Rim**, **Hole size** and **Soft edge** are under **Edges**, below the other sliders):
+
+   | What you see in After | What to change |
+   |---|---|
+   | The whole reflection is still lighter, or darker | **Amount:** higher, or lower |
+   | One side is lighter | **Slope** and **Direction:** the arrow points to the side that gets more removed |
+   | The whole reflection is off its place | Move it with the arrow keys |
+   | A thin arc just outside the edge | **Outer edge:** right if it is bright, left if it is dark |
+   | A thin line on the edge itself | **Rim:** right if it is bright, left if it is dark |
+   | A ring all round the hole | **Hole size:** right if it is dark, left if it is bright |
+   | A bright and a dark line side by side | **Soft edge** (or **Blur**): right |
+   | Thin lines from the spider vanes | **Vane shadows:** right if they are dark, left if they are bright |
+   | Smooth light without any edge | Nothing. It is probably sky or nebula |
+
+   Double-clicking a slider resets it. **Reset** puts one reflection back as it was measured.
+
+5. **A reflection is in the image but not in the list?** Press **Add reflection**, click the dashed ring that it lies in, and press **Done**. If it lies between the dashed rings, click its middle: it belongs to a second colour that the filter reflects. The tool measures its brightness. If you add several, press **Undo fit** and then **Fit edges** once more, so that they are measured with the others.
+
+## 5. Background Floor
+
+Only if faint dark rings are left everywhere. Hold **Alt** and drag a rectangle:
+
+- Choose empty, even sky, at least 50 × 50 pixels.
+- Keep it off reflections, stars, nebula and the glow of the bright star.
+- Leave **Follow the background** on.
+- If the reflections start to come back, move **Floor level** to the left.
+- If there is no empty sky in the image, skip this step.
+
+## 6. Output
+
+1. **Look once more at the real image.** Untick Starless, No nebula and Contrast. In **Removed** you should see only reflections, with no shapes of the nebula in them.
+2. **Save the pattern for next time (optional).** **Save...** under Profile (step 1) keeps it with the telescope's vanes, so that the next image from this telescope, camera and filter starts from it.
+3. **Choose Create a new image and press Apply,** both at the bottom of the window. Leave **Copy astrometric solution** ticked: the new image then need not be plate solved again. Then start again with the next filter, and go on with your usual processing.
+
+## 7. After combining the colours: MLR FixStarGlow
+
+If the bright star's glow is uneven in colour once red, green and blue are combined, run **Script > MLR > MLR FixStarGlow** on the colour image while it is still linear.
+
+1. **Check that the right star is marked.** The script finds it by itself. If not, press **Add star** and click it.
+2. **Compare Before and After.** The glow should be white or grey, with no coloured parts.
+3. **Look at the edge.** If you can see where the correction ends, move **Soft edge** to the right. Make **Reach** larger if colour is left near or outside the circle. If green is left in the glow, move **Keep nebula** to the left.
+4. **Press Apply.** You get a new image.
+
+## Good to know
+
+- **The two sections under Seldom needed** (All Reflections at Once, Geometry) are for the cases that the steps do not solve. The detection has already measured what they show.
+- **Not every ring or shadow is a reflection.** If the same shape lies at the same place in your other filters, or in a sky survey picture of the field, it is part of the sky and should stay.
+- **Be careful with the Shape sliders.** They can take away nebula that lies under a reflection.
+- **Your own values stay.** Analyse and the edge fit do not overwrite what you set by hand. When you start the tool again on the same image, they are there again.

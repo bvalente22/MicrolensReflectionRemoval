@@ -1,0 +1,49 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- MicrolensReflectionRemoval script icon. Copyright (c) 2026 Brian Valente. MIT License. -->
+<!-- A bright star on a dark field, a square lattice of faint discs about it with the centre disc brighter, and the discs of the left half faded out: removed. -->
+<svg version="1.1" width="512" height="512" viewBox="0 0 512 512" xmlns="http://www.w3.org/2000/svg">
+   <defs>
+      <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1">
+         <stop offset="0" stop-color="#1b2550"/>
+         <stop offset="1" stop-color="#070b1c"/>
+      </linearGradient>
+      <radialGradient id="disc" cx="0.5" cy="0.5" r="0.5">
+         <stop offset="0" stop-color="#7fa6ff" stop-opacity="0.10"/>
+         <stop offset="0.55" stop-color="#7fa6ff" stop-opacity="0.22"/>
+         <stop offset="0.88" stop-color="#a9c4ff" stop-opacity="0.62"/>
+         <stop offset="1" stop-color="#a9c4ff" stop-opacity="0"/>
+      </radialGradient>
+      <radialGradient id="ghost" cx="0.5" cy="0.5" r="0.5">
+         <stop offset="0" stop-color="#d8e4ff" stop-opacity="0.30"/>
+         <stop offset="0.7" stop-color="#d8e4ff" stop-opacity="0.38"/>
+         <stop offset="0.9" stop-color="#eef3ff" stop-opacity="0.75"/>
+         <stop offset="1" stop-color="#eef3ff" stop-opacity="0"/>
+      </radialGradient>
+      <radialGradient id="star" cx="0.5" cy="0.5" r="0.5">
+         <stop offset="0" stop-color="#ffffff"/>
+         <stop offset="0.25" stop-color="#fff6dc"/>
+         <stop offset="0.55" stop-color="#ffd98a" stop-opacity="0.55"/>
+         <stop offset="1" stop-color="#ffd98a" stop-opacity="0"/>
+      </radialGradient>
+   </defs>
+   <rect x="16" y="16" width="480" height="480" rx="64" ry="64" fill="url(#sky)"/>
+   <!-- the right half of the lattice, still there -->
+   <g fill="url(#disc)">
+      <circle cx="256" cy="106" r="62"/>
+      <circle cx="406" cy="106" r="62"/>
+      <circle cx="406" cy="256" r="62"/>
+      <circle cx="256" cy="406" r="62"/>
+      <circle cx="406" cy="406" r="62"/>
+   </g>
+   <!-- the left half, removed: the same discs faded out -->
+   <g fill="url(#disc)" opacity="0.18">
+      <circle cx="106" cy="106" r="62"/>
+      <circle cx="106" cy="256" r="62"/>
+      <circle cx="106" cy="406" r="62"/>
+   </g>
+   <!-- the centre disc, brighter, and the star -->
+   <circle cx="256" cy="256" r="84" fill="url(#ghost)"/>
+   <path d="M256 150 L266 246 L362 256 L266 266 L256 362 L246 266 L150 256 L246 246 Z" fill="#fff3d6" fill-opacity="0.85"/>
+   <circle cx="256" cy="256" r="58" fill="url(#star)"/>
+   <circle cx="256" cy="256" r="16" fill="#ffffff"/>
+</svg>

@@ -1,0 +1,121 @@
+# Sample data requirements
+
+This file lists the real data needed to validate the model and build the tool. Data goes in `samples/`, which git ignores, or can be shared as Dropbox links. **Real data stays private and never goes into the public repo** (design §1).
+
+**Updated 2026-11-30 for design revision 8.3.** Two things changed:
+
+- **R15 found what the tool leaves inside the donuts of the contributed OIII master:** a stepped brightness pattern, the same in every donut of an order class. The tool will learn that pattern from each image (design §4.4). Whether it could instead be saved once per camera and filter is not known.
+- **You offered more frames from the contributed rig, with the bright star at other positions on the sensor.** That is the new request 0a, and it answers exactly that question. It takes over item (d) of request 0.
+
+**Earlier (2026-11-29), for design revision 8.1.** Three things changed:
+
+- **You ruled that v1 runs on the linear master** (as it comes out of integration). Request 16 is answered.
+- **You told us about the IC2220 rig:** a German equatorial mount, the filter wheel moves during the night, no obvious filter play. That turns request 1 into a test you can do with the subs you already have: **integrate each pier side on its own** (below). The idea behind it is a hypothesis, not a finding (design §4.8).
+- Because v1 works on masters, and a master from a German mount can hold the pattern twice, the tool will try to model the copies and will recommend integrating each pier side separately. The two per-side masters of request 1 are also what that part of the tool gets tested on.
+
+**Earlier the same day, for design revision 8 (after M9).** Three analyses changed what is needed: R9 (the several rings of IC2220), R10 (the two contributed raw subs) and R8 (the centre ghosts).
+
+- **The contributed masters turn out to be starless** (R10): star removal took the bright star's core, its inner halo and most of its spikes before the registration. So request 0 now asks for the masters **before star removal and before registration**.
+- **The raw subs asked for under request 0 have arrived and are analysed** (R10). They give the true source position and confirm the geometry.
+- **IC2220:** R9 finds one reflector and donuts with wide, stepped edges, most likely because the pattern moved between subs. Request 1 is replaced by the test that decides it: two short stacks, or the registered subs. (Replaced again in revision 8.1 by one master per pier side; the two-block test is now request 1a.)
+- New requests 15 and 16, and three questions about the IC2220 setup, are at the end of the table and under "Open questions".
+
+**Earlier the same day, for design revision 7 (gate G1): the centre ghost is now removed too** (the large disc or donut near the star; the earlier "measured but not removed" is withdrawn). Removing it means telling the ghost from the star's own halo, and the existing files test that on one star only (Sirius; the contributed pair has no star core). Requests 11 to 14 are what the ghost work needs; requests 0, 2 and 3 matter more than before and say why.
+
+Earlier, for design revision 6: a contributed Hα/OIII pair (R7) shows that a non-rigid registration warps the lattice and that a replaced star core hides the source, so masters are wanted as they come out of integration (rule below, request 0). Earlier the same day, for revision 5, after the analysis of the user's hand-painted annotations (R6, `docs/research/06-user-annotation-analysis.md`). The target artifact is the **faint microlens grid** (lattice); the painted marks confirm it on both images. The large ghost disc is measured but not removed in v1. The lattice comes from a reflector 9 to 25 mm above the sensor, not from the sensor cover glass. v1 is tested on synthetic data and the user's own examples only, so no MN34230 or Canon DSLR sample is requested.
+
+## General rules for every set
+
+- **Format:** linear (unstretched) XISF with the headers intact, including any crop keyword (`WBPPCROP`).
+- **Calibration:** "calibrated" means darks, flats and bias applied. "Unregistered" means not aligned to other frames.
+- **Masters: as they come out of integration.** Do not register the finished master to another image (no DynamicAlignment, no distortion-correcting alignment), **do not remove the stars** (no StarXTerminator or StarNet pass), and do not replace or repair the bright star's core. A non-rigid registration moves the lattice edges by 7 to 12 px rms, up to 27 px, and star removal takes the star's core, inner halo and spikes, which are what locate the source (R10).
+- **Single subs are welcome, and for geometry they are the best input:** one 600 s sub of a bright star gives the same geometry as the two-hour master (R10). Calibrated is better than raw; both work.
+- **Rotation:** keep the camera rotation the same throughout a set, and don't mix sessions shot at different rotations.
+- **Drizzle:** none. **Cropping:** none if possible, so the sensor frame is known.
+
+## What we already have
+
+| File | Type | Camera / optics | What the analysis found (R5, R6) |
+|---|---|---|---|
+| The IC2220 Hα master | Mono Hα master, 5832×4375 (uncropped), Float32, 179×600 s | **Moravian C5A-100M** (IMX461 mono, 3.76 µm), binned 2×2; **PlaneWave CDK20**, 508 mm, f/6.80, 39 % central obstruction; **FLI research-grade 8 nm Hα filter, 3 mm thick** | A donut lattice around HD 65750 at (1572, 3061): first and second orders at about 1146 and 2407 px, from one reflector 24.3 ±0.3 mm above the sensor (read as the sensor-side face of the Hα filter). Donuts of about 480 px outer radius with a 190 px hole; the star-facing half of each is brighter. 0.2 to 0.5 % of sky. No ghost disc. Header has no camera name or aperture |
+| The Sirius master | OSC debayered RGB master, 9544×6361×3, Float32, 58×300 s | **ZWO ASI6200MC Pro** (IMX455 colour, 3.76 µm, 2 mm IR-cut chamber window), 1×1; **Stellarvue SVX80T with flattener**, 80 mm, f/6.08, no obstruction | Red-only lattice of solid ovals, orders 1 to 3 at 905, 1886 and 3057 px from the pattern centre, third order brightest; it belongs to the window face behind the 400 px edge, not to the 338 px ghost disc. Ghost disc offset (+34, −5.5) px. Only Sirius is bright enough; none of the next nine stars shows it |
+| The two annotated copies, Sirius and IC2220 (in the private sample folder) | The user's hand-painted marks on stretched, starless copies | Same frames, aligned to the masters with zero shift | 8 painted ovals (Sirius) and 12 painted donuts (IC2220), extracted to masks and JSON in `samples\analysis\annotation\`. They are the ground truth for the local tests (design §9.3). Private |
+
+### Contributed (2026-11-30)
+
+| File | Type | Camera / optics | Notes |
+|---|---|---|---|
+| The contributed Hα and OIII masters | Mono Hα and OIII masters, 9576×6388 (full frame), Float32, registered to each other (DynamicAlignment) | QHY600M (IMX455 mono, 3.76 µm, 1×1); 24" RCOS f/8 (about 4850 mm); Chroma 3 nm filters | Third-party, private, contributor not named in repo docs. Clear donuts with vane shadows. The two-filter wavelength-scaling test on one rig, analysed in R7. **Starless** (R10): the stars, the bright star's core, inner halo and most of its spikes were removed before the registration |
+| The contributed Hα and OIII subs, one each (received 2026-11-29; **analysed in R10**) | One raw sub per filter: 16-bit FITS, 9576×6388 full frame, 600 s, **uncalibrated** (no dark or flat), **unregistered**, star core as recorded; same rotator angle; Hα and OIII on consecutive nights | Same rig as the masters | **Request 0, the subs: received.** They give the true source position in the masters (±1.5 px), the registration warp (6.8 and 12.3 px rms), the geometry without a warp, and the centre ghosts with the star's halo intact. They are local test samples from M9b on (design §9.3). Headers carry site and telescope identifiers: never quote them in repo docs |
+
+The user also annotated the Sirius and IC2220 masters (ground truth, R6; in the private sample folder).
+
+## Requested, in priority order
+
+| # | Priority | What | How many | Why |
+|---|---|---|---|---|
+| 0 | **High** | **From the contributor of the Hα/OIII pair, if they are willing.** *Received (2026-11-29): one raw sub per filter.* **Still wanted, in this order:** (a) **the two masters as they come out of integration: before star removal and before the registration to each other.** (b) The calibration frames for the two subs (master dark and flat), or the same two subs calibrated. (c) Three to five more raw subs per filter from the same night, in the order they were taken. (d) The same star at a second field position (now request 0a, offered 2026-11-30), and through a third filter (SII). (e) A note of what was done to the masters (which star-removal tool, anything else around the star) | 2 masters; 2 calibration masters or 2 subs; 6 to 10 subs; 1 or 2 more frames; a few lines | **(a)** The masters we have are starless (R10): the bright star's core, its halo inside 250 to 300 px and its spikes inside about 1350 px are gone, and each master is then warped by 7 to 12 px rms. A master with its star would test the tool on deep, clean data: the centre ghost against the real halo, the source by its core, and whether the OIII frame has a second, fainter lattice from a surface at about 24 mm, which one sub cannot settle. **(b)** A saturated star that has been divided by a flat is handled differently from a raw one; the pair would test both on the same exposure. **(c)** Shows whether the pattern centre moves from sub to sub on this train, which is how R9 reads the soft edges of IC2220. **(d)** A second field position separates filter tilt from chief-ray angle; a third filter tests the per-filter height and tilt. **(e)** Lets the tool recognise the same processing in other users' images |
+| 0a | **High** (offered 2026-11-30) | **The contributed rig (QHY600M, 24" RCOS f/8, Chroma 3 nm OIII): the same bright star at two or three other positions on the sensor:** near the centre, the middle of one edge, and a corner. At the edge and the corner keep the star about 1000 px inside the frame, so that two or three first-order donuts stay whole. Per position, a few **calibrated, unregistered single subs** (dark and flat applied; not registered, stars not removed, core not repaired), with the exposure and rotator angle of the subs we have. **Optional:** one of the positions again through a second filter (Hα). With them, a note of which position each sub is, the order they were taken in, and whether the filter wheel moved between positions | 2 or 3 positions, 3 to 5 subs each; optionally 3 to 5 more in the second filter | **Does the brightness pattern inside the donuts belong to the camera and filter, or does it depend on where the star is on the sensor?** R15 found that pattern on the OIII master (one star, near the centre) and the tool will learn it from each image (design §4.4, D35). **If it is the same at every position,** it is a property of the camera and filter: it can be saved in the train's profile per filter and reused, also on images whose grid is too faint to learn it from. **If it changes with position,** it has to be learned from each image, as now. The second filter says whether a profile needs one pattern per filter. The same frames answer request 0 (d) as well: a second field position separates filter tilt from chief-ray angle |
+| 1 | **High** | **IC2220: one master per pier side** (no new data needed; replaces the two-block test). Split the Hα subs by the `PIERSIDE` keyword and integrate each side separately. In WBPP, add `PIERSIDE` as a grouping keyword for the post-calibration stage, so that registration and integration run per side. Register within each side only, with no distortion correction; do not register the two results to each other; do not remove stars. If the subs carry no `PIERSIDE` keyword, sort them by where HD 65750 sits in the calibrated, unregistered subs: near (1572, 3061) on one side and near (4260, 1314) on the other (if the field was re-centred after the flip), or by time against the meridian crossing | 2 masters, with the number of subs in each | **The hypothesis** (design §4.8; inferred, not proven): the pattern is fixed to the sensor, and so is part of its offset from the star. A meridian flip turns the sky by 180° on the sensor, and registration turns the post-flip subs back, which reverses that part of the offset. A master of both sides then holds the grid twice. R9's stepped edges put the two copies 65 to 85 px apart. What fits: two steps per edge, of equal height, the same size at first and second orders. What does not: the edges are as wide across the split as along it, and two sharp copies scored slightly below one soft ring. **If each side shows single, sharp rings, and the two grids are offset from each other, it is the flips.** If one side on its own still shows split or soft rings, it is the filter wheel re-seating the filter (or something else within a side), and request 1a follows. The answer decides how the tool models the IC2220 master (two copies or one soft-edged ring: design §7.17, §9.3) and what it should tell users of German mounts |
+| 1a | Only if one side still shows split rings | **Within one pier side, two blocks:** 15 to 20 consecutive Hα subs taken without the wheel moving, and a second such block from another night or after a wheel move; registered within each block only, not star-removed. Or the calibrated subs themselves (all of one side, or 40 or so spread over the sessions, with their dates), from which the blocks can be made here | 2 small masters, or the subs | R9's original test. A single exposure cannot make an edge 100 px wide. If a block is sharp and two blocks differ, the filter seats at a slightly different tilt each time the wheel turns (0.3° is 34 px) |
+| 1b | Optional | **The actual distance from the sensor to the Hα filter's nearer face**, measured or from Moravian and the wheel maker; and the C5A chamber-window distance and thickness if Moravian will say | A few lines | Checks the reading that the lattice reflector at 24.3 mm (air-equivalent; about 25.5 mm physical) is the filter's sensor-side face. The fit no longer depends on it |
+| 2 | **High** | **Stepped-star set:** one very bright star placed at **10 to 16 positions** across the frame (centre, edges, corners and points between), same exposure, no rotation. Per position, 5 to 10 calibrated subs, stacked per position or supplied as subs; do not register positions to each other. Sirius setup first, then the CDK20 if a star shows the pattern | 10 to 16 positions per setup | Feeds the distortion-grid (pattern-offset) output. One star per frame gives one point; a radial model needs many. The star must be bright enough to show the pattern (Sirius class; a star 50 times fainter did not) |
+| 3 | **High** | **Calibrated, unregistered single subframes:** 3 to 5 Sirius subs (debayered) and 3 to 5 IC2220 Hα subs | 3 to 5 each | Checks that integration, registration and cropping do not change the pattern, and gives the uncropped sensor frame. On the contributed train one sub gave the full geometry and the source (R10); Sirius should do the same. The IC2220 subs of request 1a cover the IC2220 half. Removal on subs is a later phase (design §3.5), and these subs are what it would first be tried on |
+| 4 | Medium | **A frame where the bright source lies in the cropped margin or just outside the delivered image**, with the uncropped version if available | 1 master | Tests locating a source from the grid alone when the star is not in the picture |
+| 5 | Medium | **A frame with two or more stars bright enough to show the grid** (for example the Pleiades or Orion's belt), either setup | 1 master | Tests several sources in one frame, and whether brightness ratios between orders are the same for different stars |
+| 6 | **High** | **OIII and SII masters of the IC2220 field** (or any field with a bright star), same camera, telescope, wheel and binning | 1 or 2 masters | The strongest remaining test. If the reflector is a filter face, each filter should show a lattice at nearly the same height with spacing in proportion to wavelength (OIII about 0.76 of Hα), and perhaps a second, fainter lattice from the filter's far face (on Hα there is none: R9 puts it under about 15 % of the main lattice) |
+| 7 | Medium | **An OSC camera with a plain AR window** (not IR-cut) on a bright star, if you have one | 1 master | The OSC model rests on one IR-cut camera; the plain-AR case is untested |
+| 8 | Optional | **Unbinned (1×1) Hα master or subs** on the CDK20 | 1 master or 3 subs | Finer view of the IC2220 discs and of the hole the central obstruction should leave |
+| 9 | Optional | **Same camera at a different focal ratio** (reducer or another telescope) | 1 master | Disc radius should scale as 1 / focal ratio |
+| 10 | Optional | **A nebula field with no very bright star**, either setup | 1 master | No-harm test: the tool must find nothing and change nothing |
+| 11 | **High** (ghost) | **Your marks for the centre ghost,** as you painted the grid: on the Sirius frame and, if you can, on the contributed Hα frame, paint or outline what you consider the ghost (its outer edge, the hole of a donut, the second fainter edge), and say whether the rings at 259 and 470 px on Sirius are part of it or should stay | 1 or 2 annotated TIFFs, or a few lines | The grid has your strokes as ground truth; the ghost has none (nothing was painted within 2100 px of Sirius). It also settles which edges v1 removes by default (design question 3) |
+| 12 | **High** (ghost) | **An exposure ladder on a ghost-making star:** the same star, same position, with short exposures in which the star is **not saturated** and steps up to the normal exposure (for example 1 s, 5 s, 30 s, 300 s on Sirius, a few subs each), calibrated, not registered to each other | 4 to 5 small stacks or sets of subs | The short frames give the star's true brightness and the shape of its halo where the long frames are saturated. That gives (a) the halo under the ghost from data instead of from an assumption, and (b) the ratio of reflected light to star light, which the new flux check uses (design §7.7) |
+| 13 | **High** (ghost) | **A centre ghost on your reflector with the star intact:** a bright star on the CDK20 through a filter that shows the ghost (IC2220 in Hα shows none; luminance, OIII or SII may), unregistered, core not repaired. Request 6 can double as this | 1 master | The donut ghost with vane shadows is so far known only from the contributed frames, whose star core was replaced. This would be the first test of ghost against halo on a donut |
+| 14 | Medium (ghost) | **A bright star with a strong halo and no ghost** on either setup (for example a filter or star where the disc does not appear), or a bright star on a camera without a window ghost | 1 master | No-harm test for the ghost: the tool must not cut a disc out of a real halo |
+| 15 | **High** (starless workflow) | **A starless copy of one of your own masters, made the way you normally make it** (Sirius or IC2220), with the name of the tool and its settings, alongside the master it came from | 1 image and a line of text | Revision 8 makes the tool work on images whose stars were removed, a common step before this kind of clean-up. The only starless examples so far are the contributed masters, which are also warped. Yours would test the starless path alone, against a master where the source is known to half a pixel |
+| 16 | **Answered** (2026-11-29) | **Where the tool runs: on the linear master, as it comes out of integration** (before star removal, registration to other filters or other processing) | — | Design D30. Removing the pattern on the calibrated subs, before registration, stays the recommended long-term workflow and a later phase (design §3.5, §7.18) |
+
+## Information to supply with each set
+
+- Camera model and sensor; whether it has a chamber window and of what kind.
+- Telescope, aperture, central obstruction, reducer or flattener and its spacing.
+- Filter make, bandwidth, thickness and distance from the sensor.
+- Capture software, integration settings, any crop.
+- Any meridian flips or rotation between sessions, and whether the filter wheel moved between the subs of a session. For a master: whether it holds subs from one pier side or both (the `PIERSIDE` keyword of the subs is enough).
+- What was done to the image after integration: registration to another image, star removal, core repair.
+
+## Open questions about the existing files
+
+Open, for IC2220 (design §4.8):
+- Do the Hα subs carry a `PIERSIDE` keyword, and about how many subs are on each side?
+- Did the single-session stack that showed several rings include a meridian flip?
+- After a flip, is the field re-centred on the same framing (plate-solved), or only roughly?
+
+Open, for the contributed pair (R10):
+- Which star-removal tool was used on the masters, and was anything else done around the bright star? (Request 0 e.)
+
+Why requests 2 and 3 matter more now: the stepped-star set (2) shows the ghost moving against the star as the star moves across the field, while the halo stays centred on the star, which separates the two directly; single subs (3) show the ghost before integration.
+
+Answered:
+- The mottled texture that star removal left in the halo near the bright star of the contributed masters is left alone by the tool for now (2026-11-30; design D34).
+- The IC2220 rig (2026-11-29): the CDK20 is on a German equatorial mount, so the Hα subs come from both sides of the meridian; the filter wheel moves during the night; the Hα filter has no obvious play.
+- v1 runs on the linear master, as it comes out of integration (2026-11-29).
+- The target is the faint grid **and, since 2026-11-29, the centre ghost** (it was "the grid, not the ghost disc").
+- Sirius: the centre ghost to remove is the 338 px disc and the 400 px edge; the rings at 259 and 470 px stay (2026-11-29).
+- The bright region inside about 777 px on the contributed OIII frame is a second zero-order image of the pupil, an annulus from another surface at about 24 mm (R8, R10). No processing note is needed for that any more.
+- A single-session IC2220 stack also shows several rings per donut (2026-11-29); request 1 now asks for the test that says why.
+- The IC2220 source is HD 65750 at about (1571, 3060).
+- The IC2220 filter is an FLI 8 nm Hα, 3 mm thick, in an external wheel whose entrance is 28.5 mm from the sensor.
+- The C5A has a chamber window and a cover glass; their distances are unknown (request 1b).
+- The user's painted marks sit on the modelled lattice discs on both images (R6).
+- The Sirius rings at 259 and 470 px are ignored.
+- No cover-glass (MN34230, Canon) sample is wanted for v1.
+
+## Status
+
+- 2026-11-30 (design revision 8.3): request 0a added: the bright star at two or three other sensor positions on the contributed rig, offered by the owner, to show whether the brightness pattern inside the donuts is fixed for a camera and filter (R15). The halo-texture question is answered.
+- 2026-11-29 (design revision 8.1): the IC2220 rig facts and the linear-master ruling are recorded; request 1 is now one master per pier side, and the two-block test is request 1a; request 16 is answered; three new questions about the IC2220 subs.
+- 2026-11-29 (design revision 8): the two raw subs of the contributed pair are received and analysed (R10); request 0 is narrowed to what is still missing, with the masters before star removal and registration first; request 1 is replaced by R9's two-block test; requests 15 and 16 are added.
+- 2026-11-29 (G1): the ghost is in scope; requests 11 to 14 added; request 0 extended. The first real-data runs (M8) are scored privately in `tests/local/output/`.
+- 2026-11-30: the annotated TIFFs were received and analysed (R6); two requests were raised to High (1 and 6).
+- 2026-11-29: the two masters were received and analysed (R5). Figures are in `samples/analysis/` (private). An interim Sirius grid mask is produced into `samples/output/` (private) until the pipeline's own mask output exists (design §7.10, milestone M8).

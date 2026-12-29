@@ -1,0 +1,30 @@
+# Sample masters and analysis output: private, never committed (design §1.3).
+samples/
+Sample Images/
+# Third-party forum pages saved for private review (not ours to publish).
+forums/
+# PixInsight logs and process icons of the owner's own processing (private
+# paths and names; read in place, never committed).
+PILogs/
+# Research documents and their prototypes: local only, never in the remote repo
+# (owner, 2026-11-30).
+docs/research/
+# every research prototype folder, rNN (R15 on)
+tests/local/r[0-9][0-9]/
+
+# Build and local output
+dist/
+tests/local/output/
+tests/pi/output/
+node_modules/
+# Release (M13, design 11; D279, D280): signing keys files never enter the
+# repository, and the public scan's list of private names is itself private
+# (tools/private-patterns.local.txt).
+*.xssk
+# CodeSign writes each entry script's signature beside it; tools/package.js
+# takes them from there (D383)
+src/*.xsgn
+*.local.txt
+
+# the private samples list names private files (design 11 (a) 7, D280)
+tests/local/samples.json

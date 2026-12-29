@@ -1,0 +1,2316 @@
+// ----------------------------------------------------------------------------
+// MicrolensReflectionRemoval - PixInsight Script for microlens reflections
+// ----------------------------------------------------------------------------
+// MLREdges.js - Released 2026-12-28
+// ----------------------------------------------------------------------------
+//
+// This file is part of MicrolensReflectionRemoval script version 1.0.15
+//
+// Copyright (c) 2026 Brian Valente
+//
+// Use of this source code is governed by the MIT License, which can be found
+// in the LICENSE file at the root of this distribution.
+// ----------------------------------------------------------------------------
+
+/*
+ * The edges of the reflections, fitted (D306, D307; design 7.45; R50). The
+ * lattice fit and MLRFitStack() draw a donut with a straight ramp of
+ * brightness from the star's side to the far side. A real one is a
+ * crescent: its edge on the star's side is up to eight times as strong as
+ * on the far side. Drawn with the ramp, the bright edge is taken away by
+ * half, the faint one twice, and the fitted places lean toward the bright
+ * side. Both leave arcs.
+ *
+ *    found = MLRFitEdges( maps, result, adjust, options )
+ *    adjust = MLRApplyStack( adjust, found, result )
+ *
+ * One donut is fitted to all reflections of a pattern at once, at the places
+ * of its stack (MLRStack.js) or at one place:
+ *
+ *    shape     the outer edge and the hole's, how wide they are, the hole's
+ *              place, which slides a little across the field, and the vanes'
+ *              shadows, which cross in the hole's middle;
+ *    places    the stack's places and shares, the pattern's middle, its
+ *              scale (two numbers) and a small move of each reflection;
+ *    light     round each circle of the donut a mean and three harmonics,
+ *              held near the curve of a crescent whose slope is that of the
+ *              lattice fit's ramp; one pattern per class of reflections, a
+ *              strength and a small part of its own for each of them.
+ *
+ * The light is linear and solved for at every step (variable projection);
+ * the rest by Gauss-Newton with damping. All of it is measured on the fine
+ * structure of the cells (as MLRStack.js does: the edges stay; the body and
+ * the nebula's slopes drop out). The nebula's own fine structure is the limit
+ * (R50: twice the grain's part of the error): the image counts for less than
+ * its grain says (noise), and least where the nebula is rough.
+ *
+ * Then every reflection as the tool draws it: it takes the new edges when
+ * its fine structure gets better by them.
+ *
+ * What the lattice fit did not see is looked for once the donuts are fitted
+ * (D316, D317; design 7.48; R51), and everything is fitted again with it: the
+ * hole of donuts it took for filled discs, when the telescope is not known,
+ * and the cross of the vanes' shadows, when nobody gave their angles.
+ *
+ * Core code: ES2020, typed arrays and plain objects only; no PJSR.
+ */
+
+#ifndef __MLREdges_js
+#define __MLREdges_js
+
+#include "MLRNumerics.js"
+#include "MLRForwardModel.js"
+#include "MLRRenderer.js"
+#include "MLRAdjust.js"
+#include "MLRRemoval.js"
+#include "MLRReflections.js"
+#include "MLRStack.js"
+#include "MLRStarGhosts.js"
+
+/*
+ * The options of MLRFitEdges() (lengths in disc radii R of the fitted
+ * pattern):
+ */
+var MLR_EDGES_OPTIONS = {
+   patch:          1.5,     // the cells of a reflection reach this far
+   smooth:         0.117,   // the fine structure's smooth (Gaussian sigma)
+   cells:          36,      // cells of the maps are joined while a radius keeps this many
+   minCells:       0.16,    // a reflection is measured with this share of its patch
+   wholeCells:     0.5,     // and its place and shape count with this share
+   minReflections: 3,       // the shape is fitted from
+   fewCells:       0.3,     // D373: with fewer (a pattern almost as wide as the image), from this share of the patch
+   fewReflections: 2,       // and from this many
+   clip:           4.5,     // cells farther than this from the rest are left out
+   rounds:         8,       // of the geometry's fit, which stops when one
+   leastGain:      0.3,     // gains less than this
+   settled:        0.002,   // the profile is fitted once a round gains less than this share
+   reach:          0.21,    // the pattern's middle is looked for this far away first
+   shapeNoise:     10,      // the noise counts as this many times its variance: geometry
+   lightNoise:     30,      // and light
+   shapeLight:     [ 0.3, 0.35, 0.05 ],   // how far the light may be from the crescent
+   lightLight:     [ 0.5, 0.35, 0.1 ],    // (class, a reflection's strength, its own part)
+   lightRounds:    3,       // of weights against the nebula
+   ramp:           0.75,    // the ramp's slope is read at this radius
+   ownPlace:       0.015,   // a reflection's own move (sigma)
+   fringes:        true,    // D310: the edges' diffraction fringes
+   radial:         true,    // D311: the profile all reflections share
+   radialStep:     0.02,    // its knots
+   radialNoise:    10,      // the noise counts as this many times its variance
+   radialLoose:    [ 0.3, 0.1 ],   // how far it may be from 1, and from a straight line
+   centre:         true,    // D319: the reflections around the star too
+   findHole:       false,   // D317: a hole is looked for in a pattern fitted as filled discs (the telescope is not known)
+   holeSizes:      [ 0.2, 0.62, 0.03 ],   // from, to, in steps of
+   holeLeast:      0.01,    // it takes this share of the chi-square
+   findVanes:      true,    // D316: the vanes' shadows are looked for when their angles are not known
+   vaneLine:       [ 0.025, 0.05, 0.13 ],  // a line reaches this far to each side; its surroundings from, to
+   vaneCross:      5,       // the lines of a cross are this near 90 degrees apart
+   vaneLeast:      4,       // each is this many times what lines at other angles do
+   vaneNoise:      5,       // and this many times the noise
+   turnVanes:      true,    // D344: the angle of each vane is fitted too, near the known one
+   vaneShape:      true,    // D347: the shadows' profile is measured on the whole image, with its diffraction
+   vaneRows:       0.115,   // across a vane, to each side (radii)
+   vaneMean:       0.09,    // of the mean over all of them
+   vaneStep:       0.005,
+   vaneArm:        [ 0.1, 0.9 ],   // along it, from this far outside the hole's edge to this radius
+   vaneShapeLeast: 9,       // what the profile has to gain (chi-square, in units of what it leaves)
+   onlyVanes:      false,   // D335: nothing but these shadows is wanted (MLRVaneLook())
+   tick:           9        // a reflection's own gain, as drawn
+};
+
+// ----------------------------------------------------------------------------
+// Small solvers and smooths
+// ----------------------------------------------------------------------------
+
+/*
+ * The solution X of A X = B (A: m x m, B: m x k, row-major; both are
+ * destroyed), by elimination with row pivoting; X is B on return, or null
+ * when A is singular.
+ */
+function MLREdgesSolve( A, m, B, k )
+{
+   for ( let c = 0; c < m; ++c )
+   {
+      let p = c;
+      for ( let r = c + 1; r < m; ++r )
+         if ( Math.abs( A[r*m + c] ) > Math.abs( A[p*m + c] ) )
+            p = r;
+      const d = A[p*m + c];
+      if ( !(Math.abs( d ) > 0) )
+         return null;
+      if ( p !== c )
+      {
+         for ( let j = 0; j < m; ++j )
+         {
+            const t = A[c*m + j];
+            A[c*m + j] = A[p*m + j];
+            A[p*m + j] = t;
+         }
+         for ( let j = 0; j < k; ++j )
+         {
+            const t = B[c*k + j];
+            B[c*k + j] = B[p*k + j];
+            B[p*k + j] = t;
+         }
+      }
+      for ( let r = c + 1; r < m; ++r )
+      {
+         const f = A[r*m + c]/d;
+         if ( f === 0 )
+            continue;
+         for ( let j = c; j < m; ++j )
+            A[r*m + j] -= f*A[c*m + j];
+         for ( let j = 0; j < k; ++j )
+            B[r*k + j] -= f*B[c*k + j];
+      }
+   }
+   for ( let c = m - 1; c >= 0; --c )
+      for ( let j = 0; j < k; ++j )
+      {
+         let s = B[c*k + j];
+         for ( let i = c + 1; i < m; ++i )
+            s -= A[c*m + i]*B[i*k + j];
+         B[c*k + j] = s/A[c*m + c];
+      }
+   return B;
+}
+
+/*
+ * The half widths of three running means that together smooth as a Gaussian
+ * of sigma cells.
+ */
+function MLREdgesBoxes( sigma )
+{
+   const ideal = Math.sqrt( 4*sigma*sigma + 1 );
+   let low = Math.floor( ideal );
+   if ( low % 2 === 0 )
+      --low;
+   low = Math.max( 1, low );
+   const m = Math.round( (12*sigma*sigma - 3*low*low - 12*low - 9)/(-4*low - 4) );
+   return [ 0, 1, 2 ].map( i => (((i < m) ? low : low + 2) - 1)/2 );
+}
+
+/*
+ * Image a (w x w; Float64Array) smoothed by three running means (halves,
+ * MLREdgesBoxes()), zero outside, in place; tmp and line (w) are scratch.
+ */
+function MLREdgesSmooth( a, w, halves, tmp, line )
+{
+   for ( const h of halves )
+   {
+      if ( h === 0 )
+         continue;
+      const k = 1/(2*h + 1);
+      for ( let j = 0; j < w; ++j )
+      {
+         const row = j*w;
+         let s = 0;
+         for ( let i = 0; i < Math.min( h, w ); ++i )
+            s += a[row + i];
+         for ( let i = 0; i < w; ++i )
+         {
+            if ( i + h < w )
+               s += a[row + i + h];
+            if ( i - h - 1 >= 0 )
+               s -= a[row + i - h - 1];
+            tmp[row + i] = s*k;
+         }
+      }
+      line.fill( 0 );
+      for ( let j = 0; j < Math.min( h, w ); ++j )
+         for ( let i = 0; i < w; ++i )
+            line[i] += tmp[j*w + i];
+      for ( let j = 0; j < w; ++j )
+      {
+         const add = (j + h < w) ? (j + h)*w : -1;
+         const off = (j - h - 1 >= 0) ? (j - h - 1)*w : -1;
+         if ( add >= 0 )
+            for ( let i = 0; i < w; ++i )
+               line[i] += tmp[add + i];
+         if ( off >= 0 )
+            for ( let i = 0; i < w; ++i )
+               line[i] -= tmp[off + i];
+         const row = j*w;
+         for ( let i = 0; i < w; ++i )
+            a[row + i] = line[i]*k;
+      }
+   }
+   return a;
+}
+
+/*
+ * The harmonics of the crescent curve exp( k cos t ) (mean 1) whose first
+ * one is g: [ 1, h1, h2, h3 ] (cos n t); g is held within 1.7.
+ */
+function MLREdgesCrescent( g )
+{
+   const N = 256;
+   const want = Math.min( 1.7, Math.abs( g ) );
+   const Of = k =>
+   {
+      const h = [ 0, 0, 0, 0 ];
+      for ( let i = 0; i < N; ++i )
+      {
+         const t = 2*Math.PI*i/N;
+         const v = Math.exp( k*(Math.cos( t ) - 1) );
+         for ( let n = 0; n < 4; ++n )
+            h[n] += v*Math.cos( n*t );
+      }
+      return h.map( ( v, n ) => ((n > 0) ? 2 : 1)*v/h[0] );
+   };
+   let lo = 0;
+   let hi = 40;
+   for ( let i = 0; i < 40; ++i )
+   {
+      const k = 0.5*(lo + hi);
+      if ( Of( k )[1] < want )
+         lo = k;
+      else
+         hi = k;
+   }
+   const h = Of( 0.5*(lo + hi) );
+   return (g < 0) ? h.map( ( v, n ) => (n % 2 === 1) ? -v : v ) : h;
+}
+
+// ----------------------------------------------------------------------------
+// One reflection
+// ----------------------------------------------------------------------------
+
+/*
+ * The scene's map (E, usable: maps' cells) in cells of b x b of them: the
+ * mean of the usable ones, usable where at least half of them are.
+ */
+function MLREdgesGrid( maps, E, usable, b )
+{
+   if ( b === 1 )
+      return { E, usable, W: maps.width, H: maps.height, f: maps.factor };
+   const W = Math.floor( maps.width/b );
+   const H = Math.floor( maps.height/b );
+   const out = new Float64Array( W*H );
+   const ok = new Uint8Array( W*H );
+   for ( let j = 0; j < H; ++j )
+      for ( let i = 0; i < W; ++i )
+      {
+         let s = 0;
+         let n = 0;
+         for ( let y = 0; y < b; ++y )
+            for ( let x = 0; x < b; ++x )
+            {
+               const q = (j*b + y)*maps.width + i*b + x;
+               if ( usable[q] )
+               {
+                  s += E[q];
+                  ++n;
+               }
+            }
+         if ( 2*n >= b*b )
+         {
+            out[j*W + i] = s/n;
+            ok[j*W + i] = 1;
+         }
+      }
+   return { E: out, usable: ok, W, H, f: maps.factor*b };
+}
+
+#define MLR_EDGES_WIDE           2.0
+#define MLR_EDGES_SLANT          1.03    // a pattern's reflections over one around the star: light that falls slanting draws them larger
+
+/*
+ * A pattern's geometry for its records: { geometry (the pattern's), wide (the
+ * same with a filled disc of MLR_EDGES_WIDE radii), star }.
+ */
+function MLREdgesBase( lattice, star )
+{
+   const wide = Object.assign( {}, MLRLatticeGeometry( Object.assign( {}, lattice, {
+      discRadius: MLR_EDGES_WIDE*lattice.discRadius, epsilon: 0, edgeWidth: 0, holeEdgeWidth: -1, edgeTail: 0, edgeTailLength: 0, interior: null, align: null,
+      vanes: null, vaneLines: null } ) ), { vanes: null, vaneLines: null } );
+   return { geometry: Object.assign( {}, MLRLatticeGeometry( lattice ), { vanes: null, vaneLines: null, interior: null, align: null } ), wide, star };
+}
+
+/*
+ * One reflection prepared: rr, a disc of MLRReflItems() (as drawn now), or
+ * only { m, n } for a place where nothing is drawn; grid: MLREdgesGrid();
+ * base: MLREdgesBase(); scale: the unit of light. On its patch: the pupil
+ * coordinates U, V of every used cell (disc radii, image axes) and how they
+ * change per px (the disc is stretched away from the axis), the pupil terms'
+ * factor, the fine structure y of the image with this reflection in it, and
+ * its noise. null when too little of it can be used.
+ */
+function MLREdgesReflection( grid, rr, base, R, scale, o )
+{
+   MLRHeartbeat( "edges" );
+   const f = grid.f;
+   const p = MLROrderPosition( rr.m, rr.n, base.geometry, base.star.a0, base.star.b0 );
+   const cx = base.star.x + p.x;
+   const cy = base.star.y + p.y;
+   const half = Math.ceil( 1.12*o.patch*R/f ) + 1;
+   const w = 2*half + 1;
+   const x0 = Math.round( MLRToReduced( cx, f ) ) - half;
+   const y0 = Math.round( MLRToReduced( cy, f ) ) - half;
+   const tile = MLRNewTile( x0, y0, w, w, f );
+   const cells = MLRRenderOrderCells( tile, base.star, base.wide, rr.m, rr.n, MLRNewCaptureBuffers( w*w ) );
+   const dir = MLROrderDirection( rr.m, rr.n, 1, 0, 0, base.geometry.phi );
+   const len = Math.hypot( dir.a, dir.b );
+   const dx = dir.a/len;
+   const dy = dir.b/len;
+   const u = new Float64Array( w*w ).fill( NaN );
+   const v = new Float64Array( w*w ).fill( NaN );
+   const factor = new Float64Array( w*w );
+   for ( let i = 0; i < cells.q.length; ++i )
+   {
+      const q = cells.q[i];
+      const rho = MLR_EDGES_WIDE*cells.rho[i];
+      u[q] = rho*(cells.ct[i]*dx - cells.st[i]*dy);
+      v[q] = rho*(cells.st[i]*dx + cells.ct[i]*dy);
+      factor[q] = cells.E[i];
+   }
+   const today = (rr.weight === undefined) ? new Float64Array( w*w ) : MLRReflModel( tile, rr, [ 0, 0 ], 1, false ).values;
+   return MLREdgesRecord( grid, { rr, order: rr.m + "," + rr.n, tile, w, dx, dy }, { u, v, factor, today }, R, scale, o );
+}
+
+/*
+ * The rest of a reflection's record r ( { rr, order, tile, w, dx, dy } ) from
+ * its pupil coordinates u, v (NaN: not of it), factor and today (as drawn
+ * now), on its patch.
+ */
+function MLREdgesRecord( grid, r, on, R, scale, o )
+{
+   const { u, v, factor, today } = on;
+   const f = grid.f;
+   const w = r.w;
+   const x0 = r.tile.x0;
+   const y0 = r.tile.y0;
+   const image = new Float64Array( w*w );
+   const ok = new Uint8Array( w*w );
+   let whole = 0;
+   let used = 0;
+   for ( let j = 1; j < w - 1; ++j )
+      for ( let i = 1; i < w - 1; ++i )
+      {
+         const q = j*w + i;
+         if ( !(u[q]*u[q] + v[q]*v[q] < o.patch*o.patch) || !(u[q - 1] === u[q - 1] && u[q + 1] === u[q + 1] && u[q - w] === u[q - w] && u[q + w] === u[q + w]) )
+            continue;
+         ++whole;
+         const X = x0 + i;
+         const Y = y0 + j;
+         if ( X < 0 || Y < 0 || X >= grid.W || Y >= grid.H || !grid.usable[Y*grid.W + X] )
+            continue;
+         image[q] = (grid.E[Y*grid.W + X] + today[q])/scale;
+         ok[q] = 1;
+         ++used;
+      }
+   if ( !(used >= o.minCells*whole) || used < 200 )
+      return null;
+   Object.assign( r, { share: used/whole, halves: MLREdgesBoxes( Math.max( 2, o.smooth*R/f ) ),
+                       img: new Float64Array( w*w ), tmp: new Float64Array( w*w ), line: new Float64Array( w ) } );
+   const Cells = () =>
+   {
+      const list = [];
+      for ( let q = 0; q < w*w; ++q )
+         if ( ok[q] )
+            list.push( q );
+      r.idx = Int32Array.from( list );
+      r.n = list.length;
+      r.Q = MLRStackBackground( r.idx, w, w );
+      for ( let q = 0; q < w*w; ++q )
+         r.img[q] = ok[q];
+      MLREdgesSmooth( r.img, w, r.halves, r.tmp, r.line );
+      r.norm = Float64Array.from( r.idx, q => Math.max( r.img[q], 0.2 ) );
+      r.y = MLREdgesFine( r, Float64Array.from( r.idx, q => image[q] ) );
+   };
+   Cells();
+   for ( let pass = 0; pass < 4; ++pass )
+   {
+      const s = MLRMADSigma( r.y );
+      let out = 0;
+      for ( let t = 0; t < r.n; ++t )
+         if ( Math.abs( r.y[t] ) > o.clip*s )
+         {
+            ok[r.idx[t]] = 0;
+            ++out;
+         }
+      if ( out === 0 )
+         break;
+      if ( r.n - out < o.minCells*whole )
+         return null;
+      Cells();
+   }
+   const n = r.n;
+   for ( const k of [ "U", "V", "Ux", "Uy", "Vx", "Vy", "F" ] )
+      r[k] = new Float64Array( n );
+   const quiet = [];
+   for ( let t = 0; t < n; ++t )
+   {
+      const q = r.idx[t];
+      r.U[t] = u[q];
+      r.V[t] = v[q];
+      r.Ux[t] = (u[q + 1] - u[q - 1])/(2*f);
+      r.Uy[t] = (u[q + w] - u[q - w])/(2*f);
+      r.Vx[t] = (v[q + 1] - v[q - 1])/(2*f);
+      r.Vy[t] = (v[q + w] - v[q - w])/(2*f);
+      r.F[t] = factor[q];
+      const rho = Math.hypot( u[q], v[q] );
+      if ( rho > 1.2 || rho < 0.3 )
+         quiet.push( r.y[t] );
+   }
+   r.sigma = MLRMADSigma( (quiet.length > 50) ? quiet : r.y );
+   if ( !(r.sigma > 0) )
+      return null;
+   r.today = MLREdgesFine( r, Float64Array.from( r.idx, q => today[q]/scale ) );
+   r.weight = new Float64Array( n ).fill( 1 );
+   return r;
+}
+
+/*
+ * The fine structure of values v (Float64Array, changed) on a reflection's
+ * cells: less a cubic background, less its own smooth over them.
+ */
+function MLREdgesFine( r, v )
+{
+   MLRStackProject( r.Q, v );
+   r.img.fill( 0 );
+   for ( let t = 0; t < r.n; ++t )
+      r.img[r.idx[t]] = v[t];
+   MLREdgesSmooth( r.img, r.w, r.halves, r.tmp, r.line );
+   for ( let t = 0; t < r.n; ++t )
+      v[t] -= r.img[r.idx[t]]/r.norm[t];
+   return v;
+}
+
+/*
+ * The weights of a reflection's cells against the nebula: from what the fit
+ * leaves of the fine structure (e), smoothed over 0.025 radii and squared,
+ * its mean over 0.063 radii about each cell: 1 on the quiet fifth of the
+ * cells, less where more is left.
+ */
+function MLREdgesWeights( r, e, R )
+{
+   const Smooth = ( v, sigma ) =>
+   {
+      const k = MLRStackKernel( Math.max( 0.7, sigma*R/r.tile.scale ) );
+      const a = new Float64Array( r.w*r.w );
+      const b = new Float64Array( r.w*r.w );
+      const out = new Float64Array( r.w*r.w );
+      const norm = new Float64Array( r.w*r.w );
+      for ( let t = 0; t < r.n; ++t )
+      {
+         a[r.idx[t]] = v[t];
+         b[r.idx[t]] = 1;
+      }
+      MLRStackBlur( a, r.w, r.w, k, r.tmp, out );
+      MLRStackBlur( b, r.w, r.w, k, r.tmp, norm );
+      return Float64Array.from( r.idx, q => out[q]/Math.max( norm[q], 0.1 ) );
+   };
+   const s = Smooth( e, 0.025 );
+   const v = Smooth( s.map( x => x*x ), 0.063 );
+   const low = Float64Array.from( v ).sort()[Math.floor( 0.2*v.length )];
+   return v.map( x => (x > low) ? low/x : 1 );
+}
+
+// ----------------------------------------------------------------------------
+// The donut
+// ----------------------------------------------------------------------------
+
+/*
+ * The donuts of a reflection on its cells: g = { ro, wo, rh, wh (radii),
+ * hx, hy (the hole's middle), depth, half, blur (the vanes' shadows), angles
+ * (radians), centre (of the light) , places: [ [ dx, dy, share ] ] (px, of
+ * this reflection), fringe (radii, 0: none; D310), radial ( { from, step, v }
+ * of MLRRadialValue(), or null; D311), strip (D347: the table of the shadows'
+ * measured profile, or null: depth, half and blur) }, as MLRRenderOrder() draws the
+ * pattern of MLRStackLattice(). For every place and lit cell: Each( t (the
+ * cell), e (what a light of 1 gives it), h (0 on the inner circle of the
+ * light, 1 on the outer), ct, st (its direction there), a (its radius: the
+ * hole's edge at rh/ro, the outer one at 1), cp, sp (its direction from the
+ * donut's middle, image axes) ).
+ */
+function MLREdgesDonuts( r, R, g, Each )
+{
+   const f = r.tile.scale;
+   const Wo = Math.sqrt( f*f + g.wo*g.wo*R*R );
+   const Wh = Math.sqrt( f*f + g.wh*g.wh*R*R );
+   const ro = g.ro;
+   const eps = g.rh/ro;
+   const hx = g.hx/ro;
+   const hy = g.hy/ro;
+   const lines = (g.depth > 0 && g.rh > 0) ? g.angles.length : 0;
+   const sn = g.angles.map( a => Math.sin( a ) );
+   const cs = g.angles.map( a => Math.cos( a ) );
+   const beside = g.angles.map( ( a, k ) => -hx*sn[k] + hy*cs[k] );
+   const wide = 2*g.half/ro;
+   const soft = Math.sqrt( Wo*Wo/(R*R) + g.blur*g.blur )/ro;
+   const vaneReach = (wide + soft)/2;
+   const vaneMost = Math.min( 1, wide/soft );
+   const strip = (g.strip !== undefined) ? g.strip : null;
+   const k0 = MLR_STACK_LIGHT_KNOTS[0];
+   const kd = MLR_STACK_LIGHT_KNOTS[1] - k0;
+   const c0 = g.centre[0]*r.dx + g.centre[1]*r.dy;
+   const c1 = g.centre[1]*r.dx - g.centre[0]*r.dy;
+   const w = g.fringe*R;
+   const radial = g.radial;
+   const far = 1 + (0.75*Wo + 1.2*MLR_FRINGE_DARK*w)/(R*ro);
+   const near = Math.max( 0, eps - Math.hypot( hx, hy ) - (0.75*Wh + 1.2*MLR_FRINGE_DARK*w)/(R*ro) );
+   for ( const c of g.places )
+      for ( let t = 0; t < r.n; ++t )
+      {
+         const u = r.U[t] - r.Ux[t]*c[0] - r.Uy[t]*c[1];
+         const v = r.V[t] - r.Vx[t]*c[0] - r.Vy[t]*c[1];
+         const d = Math.sqrt( u*u + v*v );
+         const rho = d/ro;
+         if ( rho > far || rho < near || !(d > 0) )
+            continue;
+         const cp = u/d;
+         const sp = v/d;
+         const gx = (r.Ux[t]*cp + r.Vx[t]*sp)/ro;
+         const gy = (r.Uy[t]*cp + r.Vy[t]*sp)/ro;
+         const slope = Math.sqrt( gx*gx + gy*gy );
+         let a = rho;
+         if ( eps > 0 && rho < 1 )
+         {
+            const rIn = eps + hx*cp + hy*sp;
+            a = (rho <= rIn) ? rho*eps/rIn : eps + (rho - rIn)*(1 - eps)/(1 - rIn);
+         }
+         let e;
+         if ( w > 0 )
+         {
+            const dOut = (1 - a)/slope;
+            if ( dOut < -(Wo/2 + MLR_FRINGE_DARK*w) )
+               continue;
+            e = MLRFringeEdge( dOut, Wo, w );
+            if ( eps > 0 )
+            {
+               const dHole = (a - eps)/slope;
+               if ( dHole < -(Wh/2 + MLR_FRINGE_DARK*w) )
+                  continue;
+               e *= MLRFringeEdge( dHole, Wh, w );
+            }
+         }
+         else
+         {
+            e = 0.5 - (a - 1)/(slope*Wo);
+            e = (e < 0) ? 0 : ((e > 1) ? 1 : e);
+            if ( eps > 0 )
+            {
+               const h = 0.5 - (a - eps)/(slope*Wh);
+               e -= (h < 0) ? 0 : ((h > 1) ? 1 : h);
+            }
+         }
+         if ( !(e > 0) )
+            continue;
+         if ( radial !== null )
+            e *= MLRRadialValue( radial, a );
+         for ( let k = 0; k < lines; ++k )
+         {
+            const x = Math.abs( a*(sp*cs[k] - cp*sn[k]) - beside[k] );
+            if ( strip !== null )
+               e *= MLRVaneTableAt( strip, x );
+            else if ( x < vaneReach )
+               e *= 1 - g.depth*Math.min( vaneMost, (vaneReach - x)/soft );
+         }
+         const x = ro*a*(cp*r.dx + sp*r.dy) - c0;
+         const y = ro*a*(sp*r.dx - cp*r.dy) - c1;
+         const q = Math.sqrt( x*x + y*y );
+         const h = (q - k0)/kd;
+         Each( t, e*c[2]*r.F[t], (h < 0) ? 0 : ((h > 1) ? 1 : h), (q > 0) ? x/q : 1, (q > 0) ? y/q : 0, a, cp, sp );
+      }
+}
+
+#define MLR_EDGES_LIGHT          14      // the light's numbers of a reflection
+
+/*
+ * The fine structure of each of the light's numbers: MLR_EDGES_LIGHT columns
+ * in the order of a template's coefficients (MLRInteriorValue()).
+ */
+function MLREdgesColumns( r, R, g )
+{
+   const A = [];
+   for ( let k = 0; k < MLR_EDGES_LIGHT; ++k )
+      A.push( new Float64Array( r.n ) );
+   MLREdgesDonuts( r, R, g, ( t, e, h, ct, st ) =>
+   {
+      const b = e*h;
+      const a = e - b;
+      const c2 = ct*ct - st*st;
+      const s2 = 2*ct*st;
+      const c3 = c2*ct - s2*st;
+      const s3 = s2*ct + c2*st;
+      A[0][t] += a;
+      A[1][t] += a*ct;
+      A[2][t] += a*st;
+      A[3][t] += a*c2;
+      A[4][t] += a*s2;
+      A[5][t] += a*c3;
+      A[6][t] += a*s3;
+      A[7][t] += b;
+      A[8][t] += b*ct;
+      A[9][t] += b*st;
+      A[10][t] += b*c2;
+      A[11][t] += b*s2;
+      A[12][t] += b*c3;
+      A[13][t] += b*s3;
+   } );
+   for ( const a of A )
+      MLREdgesFine( r, a );
+   return A;
+}
+
+/*
+ * The fine structure of a reflection with light c; as the tool draws it
+ * (never below 0), or as the fit solves for it (free).
+ */
+function MLREdgesDraw( r, R, g, c, free )
+{
+   const out = new Float64Array( r.n );
+   MLREdgesLit( r, R, g, c, ( t, v ) =>
+   {
+      if ( v > 0 || free )
+         out[t] += v;
+   } );
+   return MLREdgesFine( r, out );
+}
+
+/*
+ * The light c of a reflection in each place and lit cell of its donuts:
+ * Each( t (the cell), v (the light), a (its radius), cp, sp (its direction,
+ * image axes) ).
+ */
+function MLREdgesLit( r, R, g, c, Each )
+{
+   MLREdgesDonuts( r, R, g, ( t, e, h, ct, st, a, cp, sp ) =>
+   {
+      const c2 = ct*ct - st*st;
+      const s2 = 2*ct*st;
+      const c3 = c2*ct - s2*st;
+      const s3 = s2*ct + c2*st;
+      const inner = c[0] + c[1]*ct + c[2]*st + c[3]*c2 + c[4]*s2 + c[5]*c3 + c[6]*s3;
+      const b = c[7] + c[8]*ct + c[9]*st + c[10]*c2 + c[11]*s2 + c[12]*c3 + c[13]*s3;
+      Each( t, e*(inner + h*(b - inner)), a, cp, sp );
+   } );
+}
+
+// ----------------------------------------------------------------------------
+// The light
+// ----------------------------------------------------------------------------
+
+function MLREdgesHarmonic( j )
+{
+   return (((j % 7) + 1) >> 1);
+}
+
+/*
+ * The light of every reflection of refl for the donuts G (one record each),
+ * with their weights: per class a pattern near the crescent of classes[ key
+ * ] ( { mean, a0 } ), per reflection a strength and a small part of its own
+ * (loose: [ class, strength, own ], sigmas in shares of a0, the last and the
+ * first less for a higher harmonic). noise: the variance's factor.
+ *
+ * Returns { light: [ per reflection ], classes: { key: pattern }, total (the
+ * chi-square with what the departures cost), A (the columns), N, b (the
+ * weighted normal equations) }.
+ */
+function MLREdgesLight( refl, R, G, classes, loose, noise )
+{
+   const p = MLR_EDGES_LIGHT;
+   const keep = refl.map( ( r, i ) =>
+   {
+      MLRHeartbeat( "edges" );
+      const A = MLREdgesColumns( r, R, G[i] );
+      const w = r.weight;
+      const s = 1/(noise*r.sigma*r.sigma);
+      const N = new Float64Array( p*p );
+      const b = new Float64Array( p );
+      const wa = new Float64Array( r.n );
+      for ( let j = 0; j < p; ++j )
+      {
+         const a = A[j];
+         let y = 0;
+         for ( let t = 0; t < r.n; ++t )
+         {
+            wa[t] = s*w[t]*a[t];
+            y += wa[t]*r.y[t];
+         }
+         b[j] = y;
+         for ( let k = 0; k <= j; ++k )
+         {
+            const c = A[k];
+            let v = 0;
+            for ( let t = 0; t < r.n; ++t )
+               v += wa[t]*c[t];
+            N[j*p + k] = v;
+            N[k*p + j] = v;
+         }
+      }
+      let yy = 0;
+      for ( let t = 0; t < r.n; ++t )
+         yy += s*w[t]*r.y[t]*r.y[t];
+      return { A, N, b, yy };
+   } );
+   const light = new Array( refl.length );
+   const pattern = {};
+   let total = 0;
+   for ( const key of Object.keys( classes ) )
+   {
+      const { mean, a0 } = classes[key];
+      const ids = refl.map( ( r, i ) => i ).filter( i => refl[i].cls === key );
+      if ( ids.length === 0 )
+      {
+         pattern[key] = mean.slice();
+         continue;
+      }
+      // the pattern's own covariance, inverted once
+      const C = new Float64Array( p*p );
+      for ( let j = 0; j < p; ++j )
+      {
+         const s = loose[0]*a0/Math.max( 1, MLREdgesHarmonic( j ) );
+         for ( let k = 0; k < p; ++k )
+            C[j*p + k] = 0.25*mean[j]*mean[k] + ((j === k) ? s*s : 0);
+      }
+      const I = new Float64Array( p*p );
+      for ( let j = 0; j < p; ++j )
+         I[j*p + j] = 1;
+      const P = MLREdgesSolve( C, p, I, p );
+      let m = Float64Array.from( mean );
+      const Own = () =>
+      {
+         const S = new Float64Array( p*p );
+         for ( let j = 0; j < p; ++j )
+         {
+            const s = loose[2]*a0/Math.max( 1, MLREdgesHarmonic( j ) );
+            for ( let k = 0; k < p; ++k )
+               S[j*p + k] = loose[1]*loose[1]*m[j]*m[k] + ((j === k) ? s*s : 0);
+         }
+         return S;
+      };
+      // ( 1 + N S ), S the covariance of a reflection's own part
+      const Held = ( N, S ) =>
+      {
+         const M = new Float64Array( p*p );
+         for ( let j = 0; j < p; ++j )
+            for ( let k = 0; k < p; ++k )
+            {
+               let v = (j === k) ? 1 : 0;
+               for ( let l = 0; l < p; ++l )
+                  v += N[j*p + l]*S[l*p + k];
+               M[j*p + k] = v;
+            }
+         return M;
+      };
+      for ( let round = 0; round < 3; ++round )
+      {
+         const S = Own();
+         const N = Float64Array.from( P );
+         const b = new Float64Array( p );
+         for ( let j = 0; j < p; ++j )
+            for ( let k = 0; k < p; ++k )
+               b[j] += P[j*p + k]*mean[k];
+         for ( const i of ids )
+         {
+            const q = keep[i];
+            const B = new Float64Array( p*(p + 1) );
+            for ( let j = 0; j < p; ++j )
+            {
+               for ( let k = 0; k < p; ++k )
+                  B[j*(p + 1) + k] = q.N[j*p + k];
+               B[j*(p + 1) + p] = q.b[j];
+            }
+            MLREdgesSolve( Held( q.N, S ), p, B, p + 1 );
+            for ( let j = 0; j < p; ++j )
+            {
+               for ( let k = 0; k < p; ++k )
+                  N[j*p + k] += B[j*(p + 1) + k];
+               b[j] += B[j*(p + 1) + p];
+            }
+         }
+         const x = MLREdgesSolve( N, p, b, 1 );
+         if ( x !== null )
+            m = x;
+      }
+      for ( let j = 0; j < p; ++j )
+         for ( let k = 0; k < p; ++k )
+            total += (m[j] - mean[j])*P[j*p + k]*(m[k] - mean[k]);
+      const S = Own();
+      for ( const i of ids )
+      {
+         const q = keep[i];
+         const e = new Float64Array( p );
+         for ( let j = 0; j < p; ++j )
+         {
+            e[j] = q.b[j];
+            for ( let k = 0; k < p; ++k )
+               e[j] -= q.N[j*p + k]*m[k];
+         }
+         MLREdgesSolve( Held( q.N, S ), p, e, 1 );
+         const c = Float64Array.from( m );
+         for ( let j = 0; j < p; ++j )
+         {
+            let d = 0;
+            for ( let k = 0; k < p; ++k )
+               d += S[j*p + k]*e[k];
+            c[j] += d;
+            total += d*e[j];
+         }
+         let chi2 = q.yy;
+         for ( let j = 0; j < p; ++j )
+         {
+            chi2 -= 2*c[j]*q.b[j];
+            for ( let k = 0; k < p; ++k )
+               chi2 += c[j]*c[k]*q.N[j*p + k];
+         }
+         total += chi2;
+         light[i] = c;
+      }
+      pattern[key] = m;
+   }
+   return { light, classes: pattern, total, keep };
+}
+
+/*
+ * What the light leaves of a reflection's fine structure.
+ */
+function MLREdgesLeft( r, A, c )
+{
+   const e = Float64Array.from( r.y );
+   for ( let j = 0; j < c.length; ++j )
+      for ( let t = 0; t < r.n; ++t )
+         e[t] -= c[j]*A[j][t];
+   return e;
+}
+
+/*
+ * D311: the radial profile all reflections share, for the donuts G and the
+ * light of each: count numbers from the hole's edge to the outer edge, held
+ * near 1 and smooth (loose: [ how far from 1, from a straight line ]); their
+ * mean is 1. null when it cannot be solved.
+ */
+function MLREdgesRadial( refl, R, G, light, count, loose, noise )
+{
+   const N = new Float64Array( count*count );
+   const b = new Float64Array( count );
+   for ( let i = 0; i < refl.length; ++i )
+   {
+      MLRHeartbeat( "edges" );
+      const r = refl[i];
+      const c = light[i];
+      const table = MLREdgesRadialTable( new Float64Array( count ), (G[i].rh > 0) ? G[i].rh/G[i].ro : 0 );
+      const A = [];
+      for ( let k = 0; k < count; ++k )
+         A.push( new Float64Array( r.n ) );
+      MLREdgesDonuts( r, R, Object.assign( {}, G[i], { radial: null } ), ( t, e, h, ct, st, a ) =>
+      {
+         const c2 = ct*ct - st*st;
+         const s2 = 2*ct*st;
+         const c3 = c2*ct - s2*st;
+         const s3 = s2*ct + c2*st;
+         const v0 = c[0] + c[1]*ct + c[2]*st + c[3]*c2 + c[4]*s2 + c[5]*c3 + c[6]*s3;
+         const v1 = c[7] + c[8]*ct + c[9]*st + c[10]*c2 + c[11]*s2 + c[12]*c3 + c[13]*s3;
+         const v = e*Math.max( 0, v0 + h*(v1 - v0) );
+         const x = Math.min( count - 1, Math.max( 0, (a - table.from)/table.step ) );
+         const k = Math.min( count - 2, Math.floor( x ) );
+         A[k][t] += v*(1 - x + k);
+         A[k + 1][t] += v*(x - k);
+      } );
+      const s = 1/(noise*r.sigma*r.sigma);
+      const wa = new Float64Array( r.n );
+      for ( const a of A )
+         MLREdgesFine( r, a );
+      for ( let j = 0; j < count; ++j )
+      {
+         let y = 0;
+         for ( let t = 0; t < r.n; ++t )
+         {
+            wa[t] = s*r.weight[t]*A[j][t];
+            y += wa[t]*r.y[t];
+         }
+         b[j] += y;
+         for ( let k = 0; k <= j; ++k )
+         {
+            let v = 0;
+            for ( let t = 0; t < r.n; ++t )
+               v += wa[t]*A[k][t];
+            N[j*count + k] += v;
+            if ( k !== j )
+               N[k*count + j] += v;
+         }
+      }
+   }
+   for ( let j = 0; j < count; ++j )
+   {
+      N[j*count + j] += 1/(loose[0]*loose[0]);
+      b[j] += 1/(loose[0]*loose[0]);
+   }
+   const d = [ 1, -2, 1 ];
+   for ( let j = 1; j < count - 1; ++j )
+      for ( let p = 0; p < 3; ++p )
+         for ( let q = 0; q < 3; ++q )
+            N[(j + p - 1)*count + j + q - 1] += d[p]*d[q]/(loose[1]*loose[1]);
+   const v = MLREdgesSolve( N, count, b, 1 );
+   if ( v === null )
+      return null;
+   const mean = v.reduce( ( s, x ) => s + x, 0 )/count;
+   return (mean > 0.2) ? v.map( x => Math.min( 5, Math.max( 0, x/mean ) ) ) : null;
+}
+
+// ----------------------------------------------------------------------------
+// The geometry
+// ----------------------------------------------------------------------------
+
+/*
+ * The geometry's numbers: { name, at (the start), step, sigma (how far from
+ * the start is likely), lo, hi }, for a donut start { outer, hole, vanes,
+ * turns (D344: of how many vanes the angle is fitted) } at the places of
+ * copies, and fringe (radii) where its fringes are expected
+ * (0: none).
+ */
+var MLR_EDGES_TURN = { sigma: 1, most: 4 };
+
+function MLREdgesNumbers( start, copies, R, vaned, fringe, telescope )
+{
+   const list = [];
+   // D323: another image of the telescope holds what it has measured, loosely
+   // enough for this image to say otherwise
+   const near = telescope || {};
+   const Add = ( name, at, step, sigma, lo, hi ) =>
+   {
+      const t = near[name];
+      if ( t !== undefined )
+      {
+         at = t.at;
+         sigma = t.sigma;
+      }
+      list.push( { name, at: Math.min( hi, Math.max( lo, at ) ), step, sigma, lo, hi } );
+   };
+   Add( "outer", start.outer[0], 0.01, 0.05, 0.85, 1.2 );
+   Add( "outerEdge", start.outer[1], 0.02, 0.05, 0.02, 0.6 );
+   if ( start.hole[0] > 0 )
+   {
+      Add( "hole", start.hole[0], 0.01, 0.05, 0.08, 0.85 );
+      Add( "holeEdge", start.hole[1], 0.02, 0.05, 0.02, 0.6 );
+      Add( "holeX", start.hole[2], 0.01, 0.07, -0.3, 0.3 );
+      Add( "holeY", start.hole[3], 0.01, 0.07, -0.3, 0.3 );
+      Add( "slide", 0, 0.01, 0.04, -0.15, 0.15 );
+      if ( vaned )
+      {
+         Add( "depth", start.vanes.depth, 0.1, 0.15, 0, 1 );
+         Add( "vane", start.vanes.width, 0.01, 0.01, 0.005, 0.12 );
+         // D344: degrees; half a degree is 3 px at the middle of a vane
+         for ( let k = 0; k < start.turns; ++k )
+            Add( "turn" + k, 0, 0.5, MLR_EDGES_TURN.sigma, -MLR_EDGES_TURN.most, MLR_EDGES_TURN.most );
+      }
+   }
+   for ( let k = 0; k < copies.length - 1; ++k )
+   {
+      Add( "x" + k, copies[k][0]/R, 0.01, 0.1, -1, 1 );
+      Add( "y" + k, copies[k][1]/R, 0.01, 0.1, -1, 1 );
+      Add( "share" + k, copies[k][2], 0.03, 0.15, 0.02, 0.96 );
+   }
+   if ( fringe > 0 )
+      Add( "fringe", fringe, 0.003, 0.25*fringe, 0.002, MLR_STACK_FRINGE_MOST );
+   Add( "centreX", 0, 0.01, 0.05, -0.3, 0.3 );
+   Add( "centreY", 0, 0.01, 0.05, -0.3, 0.3 );
+   Add( "scale", 0, 0.01, 0.05, -0.3, 0.3 );
+   Add( "bend", 0, 0.005, 0.02, -0.1, 0.1 );
+   return list;
+}
+
+/*
+ * The places of a stack from the geometry's values z ( { name: value } ): [
+ * [ x, y, share ] ] in radii, their mean at 0.
+ */
+function MLREdgesPlaces( z, n )
+{
+   const list = [];
+   let x = 0;
+   let y = 0;
+   let s = 0;
+   for ( let k = 0; k < n - 1; ++k )
+   {
+      const w = z["share" + k];
+      list.push( [ z["x" + k], z["y" + k], w ] );
+      x += w*z["x" + k];
+      y += w*z["y" + k];
+      s += w;
+   }
+   const last = Math.max( 0.02, 1 - s );
+   list.push( [ -x/last, -y/last, last ] );
+   const sum = s + last;
+   return list.map( c => [ c[0], c[1], c[2]/sum ] );
+}
+
+/*
+ * How far a reflection moves from where the lattice fit has it (px): with
+ * the pattern's middle, its scale and its own move (radii).
+ */
+function MLREdgesMove( r, R, z, own )
+{
+   const k = z.scale + z.bend*(r.at[0]*r.at[0] + r.at[1]*r.at[1]);
+   return [ R*(r.motion[0]*z.centreX + r.motion[1]*z.centreY + own[0] + k*r.at[0]),
+            R*(r.motion[2]*z.centreX + r.motion[3]*z.centreY + own[1] + k*r.at[1]) ];
+}
+
+/*
+ * The radial profile v (numbers at even steps from the hole's edge, at from,
+ * to the outer edge, or null) for MLRRadialValue().
+ */
+function MLREdgesRadialTable( v, from )
+{
+   return (v !== null) ? { from, step: (1 - from)/(v.length - 1), v } : null;
+}
+
+/*
+ * The donuts of one reflection for MLREdgesDonuts(). shared: { copies (how
+ * many), angles, blur, centre, radial (the profile's numbers or null) }.
+ */
+function MLREdgesShape( r, R, z, own, shared )
+{
+   const move = MLREdgesMove( r, R, z, own );
+   const hole = z.hole > 0;
+   return { ro: z.outer, wo: z.outerEdge, rh: hole ? z.hole : 0, wh: hole ? z.holeEdge : 0,
+            hx: hole ? z.holeX + z.slide*r.at[0] : 0, hy: hole ? z.holeY + z.slide*r.at[1] : 0,
+            depth: (z.depth > 0) ? z.depth : 0, half: (z.vane > 0) ? z.vane : 0, blur: shared.blur,
+            angles: shared.angles.map( ( a, k ) => (z["turn" + k] !== undefined) ? a + z["turn" + k]*Math.PI/180 : a ), centre: shared.centre,
+            fringe: (z.fringe > 0) ? z.fringe : 0, strip: (shared.strip !== undefined) ? shared.strip : null, radial: MLREdgesRadialTable( shared.radial, hole ? z.hole/z.outer : 0 ),
+           places: MLREdgesPlaces( z, shared.copies ).map( c =>
+               [ R*(r.motion[0]*c[0] + r.motion[1]*c[1]) + move[0], R*(r.motion[2]*c[0] + r.motion[3]*c[1]) + move[1], c[2] ] ) };
+}
+
+/*
+ * Where the pattern's middle is, coarsely: [ x, y ] in radii of the best of a
+ * grid out to reach, the donuts of numbers' start drawn with their classes'
+ * crescent, each reflection's amount free. (A pattern 60 px off its lattice's
+ * place has no way downhill from there.)
+ */
+function MLREdgesFindMiddle( refl, R, numbers, shared, classes, reach )
+{
+   const z = {};
+   for ( const q of numbers )
+      z[q.name] = q.at;
+   z.outerEdge = Math.max( z.outerEdge, 0.1 );
+   if ( z.hole > 0 )
+      z.holeEdge = Math.max( z.holeEdge, 0.1 );
+   const some = refl.slice().sort( ( p, q ) => classes[q.cls].a*q.share - classes[p.cls].a*p.share ).slice( 0, 6 );
+   const Gain = ( x, y ) => some.reduce( ( s, r ) =>
+   {
+      MLRHeartbeat( "edges" );
+      const m = MLREdgesDraw( r, R, MLREdgesShape( r, R, Object.assign( {}, z, { centreX: x, centreY: y } ), [ 0, 0 ], shared ), classes[r.cls].mean, true );
+      let my = 0;
+      let mm = 0;
+      for ( let t = 0; t < r.n; ++t )
+      {
+         my += m[t]*r.y[t];
+         mm += m[t]*m[t];
+      }
+      return s + ((my > 0) ? my*my/(mm*r.sigma*r.sigma) : 0);
+   }, 0 );
+   const step = reach/3;
+   let best = { x: 0, y: 0, gain: Gain( 0, 0 ) };
+   for ( let j = -3; j <= 3; ++j )
+      for ( let i = -3; i <= 3; ++i )
+         if ( (i !== 0 || j !== 0) && i*i + j*j <= 9 )
+         {
+            const gain = Gain( i*step, j*step );
+            if ( gain > best.gain )
+               best = { x: i*step, y: j*step, gain };
+         }
+   return [ best.x, best.y ];
+}
+
+/*
+ * The geometry fitted to refl: numbers (MLREdgesNumbers()), shared, classes
+ * (MLREdgesLight()'s), o the options. Returns { z, own: [ per reflection, [
+ * x, y ] radii ], sigma: { name: its error }, total }; the reflections keep
+ * their last weights.
+ */
+function MLREdgesFitGeometry( refl, R, numbers, shared, classes, o, Log )
+{
+   const nz = numbers.length;
+   const p = MLR_EDGES_LIGHT;
+   const M = nz + 2*refl.length;
+   const Named = v =>
+   {
+      const z = {};
+      numbers.forEach( ( q, k ) => { z[q.name] = v[k]; } );
+      return z;
+   };
+   const Shapes = ( v, own ) => refl.map( ( r, i ) => MLREdgesShape( r, R, Named( v ), own[i], shared ) );
+   const Cost = ( v, own ) => numbers.reduce( ( s, q, k ) => s + Math.pow( (v[k] - q.at)/q.sigma, 2 ), 0 ) +
+                              own.reduce( ( s, d ) => s + (d[0]*d[0] + d[1]*d[1])/(o.ownPlace*o.ownPlace), 0 );
+   const Light = ( v, own ) =>
+   {
+      const l = MLREdgesLight( refl, R, Shapes( v, own ), classes, o.shapeLight, o.shapeNoise );
+      l.total += Cost( v, own );
+      return l;
+   };
+   // D311: the shared profile, solved for in turn with the rest
+   const count = shared.knots;
+   const Profile = () =>
+   {
+      const list = MLREdgesRadial( refl, R, Shapes( v, own ), l.light, count, o.radialLoose, o.radialNoise );
+      if ( list !== null )
+      {
+         shared.radial = list;
+         l = Light( v, own );
+      }
+   };
+   // (an earlier fit's weights play down what it could not draw)
+   for ( const r of refl )
+      r.weight.fill( 1 );
+   const middle = MLREdgesFindMiddle( refl, R, numbers, shared, classes, o.reach );
+   Log( "   the pattern's middle: (" + middle.map( x => x.toFixed( 2 ) ).join( ", " ) + ") radii from the lattice's" );
+   let v = numbers.map( q => (q.name === "centreX") ? middle[0] : ((q.name === "centreY") ? middle[1] : q.at) );
+   let own = refl.map( () => [ 0, 0 ] );
+   let damping = 0.01;
+   let l = null;
+   let sigma = {};
+   // the profile waits for the shape: it would take the place of an edge that
+   // is not where it belongs yet
+   shared.radial = null;
+   let settled = count > 0 ? 0 : -1;
+   for ( let round = 0; round < o.rounds; ++round )
+   {
+      if ( l === null )
+         l = Light( v, own );
+      if ( round > 0 && round < o.rounds - 2 )
+      {
+         refl.forEach( ( r, i ) => { r.weight = MLREdgesWeights( r, MLREdgesLeft( r, l.keep[i].A, l.light[i] ), R ); } );
+         l = Light( v, own );
+      }
+      if ( settled > 0 )
+         Profile();
+      const N = new Float64Array( M*M );
+      const b = new Float64Array( M );
+      for ( let i = 0; i < refl.length; ++i )
+      {
+         MLRHeartbeat( "edges" );
+         const r = refl[i];
+         const c = l.light[i];
+         const q = l.keep[i];
+         const base = MLREdgesDraw( r, R, MLREdgesShape( r, R, Named( v ), own[i], shared ), c, true );
+         const J = [];
+         const at = [];
+         for ( let k = 0; k < nz + 2; ++k )
+         {
+            const w = v.slice();
+            const d = own[i].slice();
+            const step = (k < nz) ? numbers[k].step : 0.01;
+            if ( k < nz )
+               w[k] += step;
+            else
+               d[k - nz] += step;
+            const D = MLREdgesDraw( r, R, MLREdgesShape( r, R, Named( w ), d, shared ), c, true );
+            for ( let t = 0; t < r.n; ++t )
+               D[t] = (D[t] - base[t])/step;
+            J.push( D );
+            at.push( (k < nz) ? k : nz + 2*i + k - nz );
+         }
+         // the part the light can take is left out
+         const s = 1/(o.shapeNoise*r.sigma*r.sigma);
+         const m = J.length;
+         const S = Float64Array.from( q.N );
+         let trace = 0;
+         for ( let j = 0; j < p; ++j )
+            trace += S[j*p + j];
+         for ( let j = 0; j < p; ++j )
+            S[j*p + j] += 0.01*trace/p;
+         const B = new Float64Array( p*m );
+         for ( let j = 0; j < p; ++j )
+            for ( let k = 0; k < m; ++k )
+            {
+               let x = 0;
+               const a = q.A[j];
+               const d = J[k];
+               for ( let t = 0; t < r.n; ++t )
+                  x += r.weight[t]*a[t]*d[t];
+               B[j*m + k] = s*x;
+            }
+         if ( MLREdgesSolve( S, p, B, m ) === null )
+            continue;
+         for ( let k = 0; k < m; ++k )
+            for ( let j = 0; j < p; ++j )
+            {
+               const x = B[j*m + k];
+               const a = q.A[j];
+               const d = J[k];
+               for ( let t = 0; t < r.n; ++t )
+                  d[t] -= x*a[t];
+            }
+         const we = new Float64Array( r.n );
+         for ( let k = 0; k < m; ++k )
+         {
+            const d = J[k];
+            let x = 0;
+            for ( let t = 0; t < r.n; ++t )
+            {
+               we[t] = s*r.weight[t]*d[t];
+               x += we[t]*(r.y[t] - base[t]);
+            }
+            b[at[k]] += x;
+            for ( let j = 0; j <= k; ++j )
+            {
+               const a = J[j];
+               let y = 0;
+               for ( let t = 0; t < r.n; ++t )
+                  y += we[t]*a[t];
+               N[at[k]*M + at[j]] += y;
+               if ( j !== k )
+                  N[at[j]*M + at[k]] += y;
+            }
+         }
+      }
+      for ( let k = 0; k < M; ++k )
+      {
+         const sd = (k < nz) ? numbers[k].sigma : o.ownPlace;
+         const x = (k < nz) ? v[k] - numbers[k].at : own[(k - nz) >> 1][(k - nz) & 1];
+         N[k*M + k] += 1/(sd*sd);
+         b[k] -= x/(sd*sd);
+      }
+      const L0 = MLRCholesky( N, M );
+      if ( L0 !== null )
+      {
+         const inverse = MLRCholeskyInverse( L0, M );
+         numbers.forEach( ( q, k ) => { sigma[q.name] = Math.sqrt( Math.max( 0, inverse[k*M + k] ) ); } );
+      }
+      let gained = 0;
+      for ( let trial = 0; trial < 5; ++trial )
+      {
+         const A = Float64Array.from( N );
+         for ( let k = 0; k < M; ++k )
+            A[k*M + k] *= 1 + damping;
+         const L = MLRCholesky( A, M );
+         if ( L === null )
+         {
+            damping *= 8;
+            continue;
+         }
+         const x = MLRCholeskySolve( L, M, b );
+         const v1 = v.map( ( a, k ) => Math.min( numbers[k].hi, Math.max( numbers[k].lo, a + Math.max( -4*numbers[k].step, Math.min( 4*numbers[k].step, x[k] ) ) ) ) );
+         const own1 = own.map( ( d, i ) => [ d[0] + x[nz + 2*i], d[1] + x[nz + 2*i + 1] ] );
+         const l1 = Light( v1, own1 );
+         if ( l1.total < l.total )
+         {
+            gained = l.total - l1.total;
+            v = v1;
+            own = own1;
+            l = l1;
+            damping = Math.max( 1e-4, damping/5 );
+            break;
+         }
+         damping *= 8;
+      }
+      Log( "   round " + round + ": " + l.total.toFixed( 1 ) + " (-" + gained.toFixed( 1 ) + ") " +
+           numbers.map( ( q, k ) => q.name + " " + v[k].toFixed( 3 ) ).join( " " ) );
+      if ( settled >= 0 && (settled > 0 || gained < o.settled*l.total || round >= o.rounds - 5) )
+         ++settled;
+      if ( gained < o.leastGain && round >= 3 && (settled < 0 || settled > 2) )
+         break;
+   }
+   return { z: Named( v ), own, sigma, total: l.total };
+}
+
+// ----------------------------------------------------------------------------
+// The vanes
+// ----------------------------------------------------------------------------
+
+/*
+ * D317 (design 7.48): the size of the hole of donuts fitted as filled discs
+ * (fit: what MLREdgesFitGeometry() returned): { size (radii), gain: the share
+ * of the chi-square it takes } of the best of o.holeSizes. Without the shared
+ * profile, which draws a hole of its own as well as it can.
+ */
+function MLREdgesFindHole( refl, R, fit, shared, classes, o )
+{
+   const even = Object.assign( {}, shared, { radial: null } );
+   // (the fit's weights play down what it could not draw: the hole's edge)
+   for ( const r of refl )
+      r.weight.fill( 1 );
+   const Total = z => MLREdgesLight( refl, R, refl.map( ( r, i ) => MLREdgesShape( r, R, z, fit.own[i], even ) ), classes, o.shapeLight, o.shapeNoise ).total;
+   const filled = Total( fit.z );
+   const [ from, to, step ] = o.holeSizes;
+   let best = { size: 0, gain: 0 };
+   for ( let h = from; h <= to + 1e-9; h += step )
+   {
+      const gain = 1 - Total( Object.assign( {}, fit.z, { hole: h, holeEdge: Math.max( 0.04, fit.z.outerEdge ), holeX: 0, holeY: 0, slide: 0 } ) )/filled;
+      if ( gain > best.gain )
+         best = { size: h, gain };
+   }
+   return best;
+}
+
+/*
+ * D316 (design 7.48): the angles of the vanes' shadows, from what the donuts
+ * G (one record for each of refl) with their light leave: a shadow is a dark
+ * line through the hole's middle, at the same angle in every reflection, as
+ * deep as the light there. For every angle the share of the light missing
+ * along it, less that beside it, over all reflections. Four vanes make a
+ * cross of two lines (owner, D286); known: the one line the lattice fit found
+ * (degrees), or null: then only the line across it is looked for.
+ *
+ * Returns { angles: [ a, b ] (degrees, sorted) or null, lines: [ { angle,
+ * depth, z (in noise units), times (what lines at other angles do) } ] }.
+ */
+function MLREdgesFindVanes( refl, R, G, light, known, o )
+{
+   const step = 0.005;
+   const [ half, from, to ] = o.vaneLine;
+   const n = Math.ceil( to/step );
+   const B = new Float64Array( 180*(2*n + 1) );
+   const C = new Float64Array( 180*(2*n + 1) );
+   const cs = Float64Array.from( { length: 180 }, ( q, k ) => Math.cos( k*Math.PI/180 ) );
+   const sn = Float64Array.from( { length: 180 }, ( q, k ) => Math.sin( k*Math.PI/180 ) );
+   refl.forEach( ( r, i ) =>
+   {
+      MLRHeartbeat( "edges" );
+      const g = G[i];
+      const left = MLREdgesDraw( r, R, g, light[i], false );
+      for ( let t = 0; t < r.n; ++t )
+         left[t] = r.y[t] - left[t];
+      const s = 1/(r.sigma*r.sigma);
+      const eps = g.rh/g.ro;
+      const hx = g.hx/g.ro;
+      const hy = g.hy/g.ro;
+      for ( const c of g.places )
+      {
+         const one = Object.assign( {}, g, { places: [ c ] } );
+         MLREdgesLit( r, R, one, light[i], ( t, v, a, cp, sp ) =>
+         {
+            if ( !(v > 0) || a > 1 || a < eps )
+               return;
+            const y = s*r.weight[t]*left[t]*v;
+            const m = s*r.weight[t]*v*v;
+            const px = a*cp - hx;
+            const py = a*sp - hy;
+            for ( let k = 0; k < 180; ++k )
+            {
+               const x = Math.round( (py*cs[k] - px*sn[k])/step );
+               if ( x >= -n && x <= n )
+               {
+                  B[k*(2*n + 1) + n + x] += y;
+                  C[k*(2*n + 1) + n + x] += m;
+               }
+            }
+         } );
+      }
+   } );
+   const lines = [];
+   for ( let k = 0; k < 180; ++k )
+   {
+      let b1 = 0;
+      let c1 = 0;
+      let b2 = 0;
+      let c2 = 0;
+      for ( let x = -n; x <= n; ++x )
+      {
+         const q = k*(2*n + 1) + n + x;
+         const d = Math.abs( x )*step;
+         if ( d <= half + 1e-9 )
+         {
+            b1 += B[q];
+            c1 += C[q];
+         }
+         else if ( d >= from - 1e-9 )
+         {
+            b2 += B[q];
+            c2 += C[q];
+         }
+      }
+      const depth = (c1 > 0 && c2 > 0) ? b2/c2 - b1/c1 : 0;
+      lines.push( { angle: k, depth, z: (c1 > 0 && c2 > 0) ? depth/Math.sqrt( 1/c1 + 1/c2 ) : 0, times: 0 } );
+   }
+   const Apart = ( a, b ) =>
+   {
+      const d = Math.abs( a - b ) % 180;
+      return Math.min( d, 180 - d );
+   };
+   let best = null;
+   for ( const p of lines )
+      for ( const q of lines )
+         if ( Math.abs( Apart( p.angle, q.angle ) - 90 ) <= o.vaneCross && (known === null || Apart( p.angle, known ) < 3) &&
+              (best === null || Math.min( p.z, q.z ) > Math.min( best[0].z, best[1].z )) )
+            best = [ p, q ];
+   const others = lines.filter( l => best.every( b => Apart( l.angle, b.angle ) > 12 ) );
+   const usual = Math.sqrt( others.reduce( ( s, l ) => s + l.z*l.z, 0 )/others.length );
+   // to a tenth of a degree or so: the middle of the peak
+   for ( const b of best )
+   {
+      b.times = b.z/Math.max( 1e-9, usual );
+      const near = lines.filter( l => Apart( l.angle, b.angle ) <= 3 && l.z > 0.5*b.z );
+      let s = 0;
+      let w = 0;
+      for ( const l of near )
+      {
+         const d = ((l.angle - b.angle + 270) % 180) - 90;
+         s += d*(l.z - 0.5*b.z);
+         w += l.z - 0.5*b.z;
+      }
+      b.at = ((b.angle + ((w > 0) ? s/w : 0)) % 180 + 180) % 180;
+   }
+   const seen = best.map( b => ({ angle: b.at, depth: b.depth, z: b.z, times: b.times }) );
+   // (D335: the known line was measured where it was found; the one across it
+   // must show here)
+   const Clear = b => b.z >= o.vaneNoise && b.times >= o.vaneLeast && b.depth > 0.05;
+   const good = seen.every( ( b, k ) => (known !== null && k === 0) ? b.depth > 0 : Clear( b ) );
+   return { angles: good ? seen.map( ( b, k ) => (known !== null && k === 0 && !Clear( b )) ? known : b.angle ).sort( ( a, b ) => a - b ) : null,
+            lines: seen };
+}
+
+// ----------------------------------------------------------------------------
+// The reflections around the star
+// ----------------------------------------------------------------------------
+
+/*
+ * Where a source's star is, for the reflections around it. D326 (design 7.54):
+ * a star that was removed from the image is where its halo or its spikes say,
+ * when the pattern's fit has it far from there: the fit trades the star's place
+ * for the beam's angle. star: the pattern's.
+ */
+function MLREdgesStar( source, star )
+{
+   if ( source === undefined || source === null )
+      return star;
+   const at = source.fitPosition || star;
+   return (source.coreReplaced === true && source.sigma > 0 && Math.hypot( source.x - at.x, source.y - at.y ) > 3*source.sigma) ? { x: source.x, y: source.y } : at;
+}
+
+/*
+ * D326 (design 7.54): the discs the detection is sure of around a source's star
+ * ( [ { x, y, R } ], the surest first): one from another surface than the
+ * pattern's may lie off the line on which MLRFindStarGhosts() tries the sizes.
+ */
+function MLREdgesSeeds( source )
+{
+   if ( source === undefined || source === null )
+      return [];
+   return (source.ghosts || []).filter( g => g.edgeZ >= MLR_GF_LEVEL_Z && g.tests !== undefined && g.tests.edge && g.tests.disc && g.tests.amplitude )
+                               .sort( ( a, b ) => b.edgeZ - a.edgeZ ).map( g => ( { x: g.centre.x, y: g.centre.y, R: g.R0 } ) );
+}
+
+/*
+ * D319 (design 7.50): the reflections around the star itself, one donut for
+ * each found (MLRFindStarGhosts()), looked for with what the pattern's donuts
+ * say: the size they have, how wide the edges' fringes are, where the beam
+ * comes from, the hole and the vanes. They take the place of the source's
+ * ghosts of the sizes looked for (MLRAdjustGhosts()).
+ *
+ * images: the image's channels with the stars, whole, { data: [ per channel ],
+ * width, height }; adjust: with the pattern's new edges (key); at: the star;
+ * pupil: { radius, fringe (px), toward, angles, hole, holeAt, vanes, seeds (D326:
+ * MLREdgesSeeds()) }; known:
+ * sizes (px) that other filters of the same telescope show. Returns { around
+ * (px, from and to: the sizes looked for), ghosts (the entry's edges.ghosts, or
+ * null), rows: [ { key, R, z, amount, sigma, weak } ] } or null.
+ */
+function MLREdgesAround( images, result, adjust, ref, at, pupil, known, Log )
+{
+   const plan = MLRRemovalPlan( result.lattices, images.width, images.height, images.data.length, { sources: result.sources, adjust } );
+   const options = Object.assign( { star: { x: at.x, y: at.y }, known, log: Log }, pupil );
+   const Search = c => Object.assign( {}, options, { layer: tile => MLRRenderLatticeLayer( plan, tile )[c].map( v => v*plan.latticeAmount ) } );
+   const image = { data: images.data[ref], width: images.width, height: images.height };
+   // D325: in a stack of exposures with the pattern in several places, as many donuts each
+   const stacks = (pupil.copies !== undefined && pupil.copies !== null) ? MLRFindStarStacks( image, Search( ref ) ) : null;
+   const stacked = stacks !== null && stacks.length > 0;
+   const found = stacked ? { donuts: stacks } : MLRFindStarGhosts( image, Search( ref ) );
+   if ( found === null )
+      return null;
+   const out = { around: MLRStarGhostSizes( pupil.radius ), ghosts: null, rows: [] };
+   if ( found.donuts.length === 0 )
+      return out;
+   // the other channels: the same donuts, as bright (and, D322, as large) as each shows them
+   const seen = images.data.map( ( data, c ) => (c === ref) ? found.donuts.map( g => ( { amount: g.outer[0], donut: null } ) ) :
+      (stacked ? MLRStarStackAmounts : MLRStarGhostAmounts)( Object.assign( {}, image, { data } ), found.donuts, Search( c ) ) );
+   out.ghosts = {};
+   found.donuts.forEach( ( g, k ) =>
+   {
+      const e = MLRStarGhostEntry( g, seen.map( s => s[k] ), pupil );
+      const key = "G" + Math.round( g.R );
+      out.ghosts[key] = e;
+      out.rows.push( { key, R: g.R, z: g.z, amount: g.outer[0], sigma: e.sigma, weak: e.weak === true, places: stacked ? g.copies.length : 1 } );
+   } );
+   return out;
+}
+
+// ----------------------------------------------------------------------------
+// The shadows' profile
+// ----------------------------------------------------------------------------
+
+/*
+ * D347 (design 7.61): the light across the vanes' shadows, from the whole
+ * image. The fit's cells are a quarter to half as wide as a shadow, so it
+ * knows where the shadows are and how much light they take, not their shape:
+ * a flat, steep band with a bright fringe on each side, the diffraction of an
+ * opaque strip (MLRVaneProfile()). Every arm of every reflection of orders, in
+ * two parts, gives a row: the image less the pattern without shadows, the
+ * median along the arm at every distance from the shadow as drawn, in shares
+ * of the light there, less a straight line through both ends. Their mean (the
+ * quiet rows count most, what lies far off is left out) is fitted by the strip's
+ * half width u0, the fringes' scale wF (near fringe, radii: sqrt( lambda 2 h ),
+ * the light goes through the gap h twice) and a blur.
+ *
+ * images: as MLREdgesAround()'s; With( entry ): the controls with the entry;
+ * entry: with its vanes, as fitted; at( order ): the middle of its hole (px);
+ * angles: degrees. Returns { u0, wF, blur (radii), depth (the shadow's, 0 to 1),
+ * rows (how many), before, after (chi-square) } or null: the profile as fitted
+ * on the cells is as good.
+ */
+function MLREdgesStrip( images, result, With, entry, orders, at, angles, ref, R, fringe, o, Log )
+{
+   const s = Math.max( 1, Math.round( 0.8*o.vaneStep*R ) );
+   const Plan = e => MLRRemovalPlan( result.lattices, images.width, images.height, images.data.length, { sources: result.sources, adjust: With( e ) } );
+   const full = Plan( entry );
+   const bare = Plan( Object.assign( {}, entry, { vanes: Object.assign( {}, entry.vanes, { depth: 0 } ) } ) );
+   const X = images.data[ref];
+   const Median = v => MLRMedian( v );
+   const count = Math.round( o.vaneRows/o.vaneStep );
+   const n = 2*count + 1;
+   const ends = Math.round( 0.2*n );
+   const from = entry.hole[0]/entry.outer[0] + o.vaneArm[0];
+   const to = o.vaneArm[1]*entry.outer[0];
+   const rows = [];
+   for ( const order of orders )
+   {
+      MLRHeartbeat( "edges" );
+      const c = at( order );
+      const half = Math.ceil( 1.02*R*o.vaneArm[1] + o.vaneRows*R );
+      // (the tile's first cell)
+      const x0 = Math.floor( (c.x - half)/s );
+      const y0 = Math.floor( (c.y - half)/s );
+      const w = Math.ceil( 2*half/s ) + 1;
+      if ( x0*s >= images.width || y0*s >= images.height || (x0 + w)*s <= 0 || (y0 + w)*s <= 0 )
+         continue;
+      const tile = MLRNewTile( x0, y0, w, w, s );
+      // (the light as fitted, whatever Amount is)
+      const F = MLRRenderLatticeLayer( full, tile )[ref];
+      const B = MLRRenderLatticeLayer( bare, tile )[ref];
+      // the image in a cell of the tile, NaN outside
+      const Cell = ( i, j ) =>
+      {
+         let v = 0;
+         let m = 0;
+         for ( let q = 0; q < s; ++q )
+            for ( let t = 0; t < s; ++t )
+            {
+               const x = (x0 + i)*s + t;
+               const y = (y0 + j)*s + q;
+               if ( x >= 0 && y >= 0 && x < images.width && y < images.height )
+               {
+                  v += X[y*images.width + x];
+                  ++m;
+               }
+            }
+         return (m === s*s) ? v/m : NaN;
+      };
+      for ( const a of angles )
+         for ( const side of [ 1, -1 ] )
+            for ( const part of [ 0, 1 ] )
+            {
+               const ca = Math.cos( a*Math.PI/180 )*side;
+               const sa = Math.sin( a*Math.PI/180 )*side;
+               const r0 = (from + part*(to - from)/2)*R;
+               const r1 = r0 + (to - from)*R/2;
+               const y = [];
+               const f = [];
+               let light = 0;
+               let cells = 0;
+               let most = 0;
+               for ( let d = -count; d <= count; ++d )
+               {
+                  const u = [];
+                  const v = [];
+                  for ( let r = r0; r < r1; r += s )
+                  {
+                     const i = Math.floor( (c.x + r*ca - d*o.vaneStep*R*sa + 0.5)/s ) - x0;
+                     const j = Math.floor( (c.y + r*sa + d*o.vaneStep*R*ca + 0.5)/s ) - y0;
+                     ++most;
+                     if ( !(i >= 0 && j >= 0 && i < w && j < w) )
+                        continue;
+                     const q = Cell( i, j );
+                     if ( !isFinite( q ) )
+                        continue;
+                     const b = B[j*w + i];
+                     u.push( q - b );
+                     v.push( F[j*w + i] - b );
+                     light += b;
+                     ++cells;
+                  }
+                  y.push( (u.length > 0) ? Median( u ) : NaN );
+                  f.push( (v.length > 0) ? Median( v ) : NaN );
+               }
+               light /= Math.max( 1, cells );
+               if ( cells < 0.9*most || !(light > 0) || y.some( q => !isFinite( q ) ) )
+                  continue;
+               const l = Median( y.slice( 0, ends ) );
+               const h = Median( y.slice( -ends ) );
+               const line = y.map( ( q, t ) => (q - l - (h - l)*(t - (ends - 1)/2)/(n - ends))/light );
+               const noise = 1.4826*Median( line.slice( 0, ends ).concat( line.slice( -ends ) ).map( Math.abs ) );
+               const drawn = f.map( q => q/light );
+               let sum = 0;
+               let mean = 0;
+               drawn.forEach( ( q, t ) =>
+               {
+                  if ( q < -0.02 )
+                  {
+                     sum += q;
+                     mean += q*(t - count);
+                  }
+               } );
+               if ( noise < 0.8 && sum < 0 )
+                  rows.push( { y: line, f: drawn, at: mean/sum, w: 1/Math.pow( Math.max( 0.05, noise ), 2 ) } );
+            }
+   }
+   if ( rows.length < 6 )
+      return null;
+   // the mean about the shadows' middles, and its error
+   const reach = Math.round( o.vaneMean/o.vaneStep );
+   const D = [];
+   for ( let d = -reach; d <= reach; ++d )
+      D.push( d*o.vaneStep );
+   const Mean = name => D.map( ( d, t ) =>
+   {
+      const list = [];
+      for ( const r of rows )
+      {
+         const x = t - reach + r.at + count;
+         const i = Math.floor( x );
+         if ( i >= 0 && i + 1 < n )
+            list.push( [ r[name][i] + (x - i)*(r[name][i + 1] - r[name][i]), r.w ] );
+      }
+      const m = Median( list.map( q => q[0] ) );
+      const spread = 1.4826*Median( list.map( q => Math.abs( q[0] - m ) ) );
+      let a = 0;
+      let b = 0;
+      let e = 0;
+      for ( const q of list )
+         if ( Math.abs( q[0] - m ) <= 3*spread + 1e-9 )
+         {
+            a += q[1]*q[0];
+            b += q[1];
+         }
+      for ( const q of list )
+         if ( Math.abs( q[0] - m ) <= 3*spread + 1e-9 )
+            e += q[1]*q[1]*(q[0] - a/b)*(q[0] - a/b);
+      return { v: a/b, e: Math.max( 0.005, Math.sqrt( e )/b ) };
+   } );
+   const real = Mean( "y" );
+   const drawn = Mean( "f" ).map( q => q.v );
+   // the sky under the rows is free
+   const Left = m =>
+   {
+      let a = 0;
+      let b = 0;
+      real.forEach( ( q, t ) =>
+      {
+         a += (q.v - m[t])/(q.e*q.e);
+         b += 1/(q.e*q.e);
+      } );
+      return real.reduce( ( v, q, t ) => v + Math.pow( (q.v - m[t] - a/b)/q.e, 2 ), 0 );
+   };
+   const Table = p => MLRVaneTable( { u0: Math.exp( p[0] ), wF: Math.exp( p[1] ), blur: Math.exp( p[2] ) }, s/R, 0, 0 );
+   const Cost = p =>
+   {
+      const t = Table( p );
+      return Left( D.map( d => MLRVaneTableAt( t, Math.abs( d ) ) - 1 ) ) + Math.pow( (p[1] - Math.log( fringe ))/0.25, 2 ) +
+             Math.pow( (p[2] - Math.log( 0.015 ))/0.7, 2 );
+   };
+   const lo = [ 0.03, 0.4*fringe, 0.002 ].map( Math.log );
+   const hi = [ 2.5, 2.5*fringe, 0.05 ].map( Math.log );
+   let best = null;
+   for ( const u of [ 0.15, 0.4, 1 ] )
+   {
+      let p = [ Math.log( u ), Math.log( fringe ), Math.log( 0.015 ) ];
+      let cost = Cost( p );
+      let step = 0.3;
+      while ( step > 0.01 )
+      {
+         MLRHeartbeat( "edges" );
+         let moved = false;
+         for ( let i = 0; i < 3; ++i )
+            for ( const q of [ step, -step ] )
+            {
+               const p1 = p.slice();
+               p1[i] = Math.min( hi[i], Math.max( lo[i], p1[i] + q ) );
+               const c1 = Cost( p1 );
+               if ( c1 < cost )
+               {
+                  p = p1;
+                  cost = c1;
+                  moved = true;
+               }
+            }
+         if ( !moved )
+            step /= 2;
+      }
+      if ( best === null || cost < best.cost )
+         best = { p, cost };
+   }
+   const before = Left( drawn );
+   const least = Math.max( 1, best.cost/(D.length - 4) );
+   const table = Table( best.p );
+   const Row = v => v.map( q => (100*q).toFixed( 0 ) ).join( " " );
+   Log( "the shadows' profile, " + rows.length + " rows: " + Row( real.map( q => q.v ) ) );
+   Log( "   as drawn: " + Row( drawn ) + "; chi-square " + before.toFixed( 0 ) );
+   Log( "   diffraction: " + Row( D.map( d => MLRVaneTableAt( table, Math.abs( d ) ) - 1 ) ) + "; " + best.cost.toFixed( 0 ) + ", " +
+        best.p.map( q => Math.exp( q ).toFixed( 4 ) ).join( ", " ) + " (fringes of " + fringe.toFixed( 4 ) + " expected)" );
+   if ( !(before - best.cost >= o.vaneShapeLeast*least) )
+      return null;
+   return { u0: Math.exp( best.p[0] ), wF: Math.exp( best.p[1] ), blur: Math.exp( best.p[2] ),
+            depth: 1 - Math.min( ...table.values ), rows: rows.length, before, after: best.cost };
+}
+
+// ----------------------------------------------------------------------------
+// The fit
+// ----------------------------------------------------------------------------
+
+/*
+ * D323 (design 7.52): how another image of the telescope helps. The errors its
+ * numbers are held with (radii; the depth of its own), and when they are not
+ * this image's.
+ */
+var MLR_EDGES_TELESCOPE = {
+   known: 0.02,      // the hole's error (radii) under which an image tells others
+   hole: 0.015,
+   place: 0.02,
+   depth: 0.1,
+   star: 0.5,        // the hole's middle is the same for a star this near (radii)
+   differs: 0.03,    // a hole that differs by more is another one's
+   gain: 0.002,      // of the chi-square, for a hole this image does not show by itself
+   vanes: 0.15       // the least depth of vanes at another image's angles
+};
+
+/*
+ * D324 (design 7.52): the error of a reflection's light, as a share of it, from
+ * the image itself: its light (model: as drawn, fine structure) fitted in 16
+ * directions, each left out in turn. Nebula that crosses it counts, which the
+ * noise does not say. The directions are not independent and the shape drawn is
+ * not exact, so the spread alone is too small: MLR_EDGES_DOUBT was set on
+ * patterns of known light drawn into masters with strong nebula (two thirds of
+ * the 47 errors lie inside). NaN when nothing of it is drawn.
+ */
+const MLR_EDGES_DOUBT = { times: 2, least: 0.07 };
+
+function MLREdgesDoubt( r, model )
+{
+   const n = 16;
+   const xy = new Float64Array( n );
+   const xx = new Float64Array( n );
+   for ( let t = 0; t < r.n; ++t )
+   {
+      const k = Math.min( n - 1, Math.floor( (Math.atan2( r.V[t], r.U[t] )/Math.PI + 1)*n/2 ) );
+      const g = r.weight[t]*model[t];
+      xy[k] += g*r.y[t];
+      xx[k] += g*model[t];
+   }
+   const XY = xy.reduce( ( s, v ) => s + v, 0 );
+   const XX = xx.reduce( ( s, v ) => s + v, 0 );
+   if ( !(XX > 0) )
+      return NaN;
+   const list = [];
+   for ( let k = 0; k < n; ++k )
+      if ( xx[k] > 0.002*XX && XX - xx[k] > 0.05*XX )
+         list.push( (XY - xy[k])/(XX - xx[k]) );
+   if ( list.length < 4 )
+      return NaN;
+   const mean = list.reduce( ( s, v ) => s + v, 0 )/list.length;
+   const spread = Math.sqrt( (list.length - 1)/list.length*list.reduce( ( s, v ) => s + (v - mean)*(v - mean), 0 ) );
+   return Math.hypot( MLR_EDGES_DOUBT.times*spread, MLR_EDGES_DOUBT.least );
+}
+
+/*
+ * The edges of one pattern's reflections (the file header). maps: the
+ * pipeline's; result: the pipeline's; adjust: the controls as the preview
+ * shows them, with the pattern's stack when it has one. options: key (the
+ * pattern's, default the first), ref (the reference channel, 0), starless
+ * (the maps of a copy whose stars were removed, or null: better than the
+ * star-suppressed cells, R50), images (D319: { data: [ per channel ], width,
+ * height }, the whole image with its stars, in which the reflections around the
+ * star are looked for; null: they are not), known (sizes, px, of those that
+ * other filters show), log( text ) (steps, for the harness), and any of
+ * MLR_EDGES_OPTIONS. telescope (D323): what another image of the same telescope
+ * and camera showed, its telescope of the return value, or null.
+ *
+ * Returns what MLRFitStack() does ( { key, found, reason, stack, rows, vanes,
+ * log: null } ), with edges: true, byHand (how many of the reflections drawn
+ * so have values set by hand, which stay on top), centre (D319:
+ * MLREdgesAround(), or null), tests: { reflections, before, after (the
+ * chi-square of the measured reflections, as drawn), sigma (of the
+ * geometry's numbers) }; D323: telescope: { hole (of a reflection's radius),
+ * sigma (its error), x, y (the hole's middle, radii), vanes ( { angles (deg,
+ * image axes), width, depth }, or null), ghosts (the radii of the reflections
+ * around the star, px), star { x, y } }, or null when the hole is not well
+ * measured; helped: { hole, vanes, held (true: taken from options.telescope) },
+ * or null without it; D324: sigma of every row: the error of its light, of its
+ * light (MLREdgesDoubt()).
+ */
+function MLRFitEdges( maps, result, adjust, options )
+{
+   const o = Object.assign( {}, MLR_EDGES_OPTIONS );
+   for ( const k in o )
+      o[k] = MLROption( options, k, o[k] );
+   const ref = MLROption( options, "ref", 0 );
+   const Log = MLROption( options, "log", null ) || (() => {});
+   const a0 = (adjust !== null && adjust !== undefined) ? adjust : MLRNewAdjust( {} );
+   const patterns = MLRStackPatterns( result, a0 );
+   const key = MLROption( options, "key", null ) || ((patterns.length > 0) ? patterns[0].key : null);
+   const out = { key, found: false, edges: true, reason: "", stack: null, rows: [], tests: {}, vanes: null, hole: null, byHand: 0, centre: null, telescope: null, helped: null, log: null };
+   const No = text =>
+   {
+      out.reason = text;
+      return out;
+   };
+   const scene = MLRStackScene( maps, result, a0, key, ref, MLROption( options, "starless", null ) );
+   if ( scene.reason !== undefined )
+      return No( scene.reason );
+   const { pattern, item, discs, Discs, Plan, lattice } = scene;
+   const R = lattice.discRadius;
+   const grid = MLREdgesGrid( maps, scene.E, scene.usable, Math.max( 1, Math.floor( R/(maps.factor*o.cells) ) ) );
+   const old = (a0.stacks !== undefined && a0.stacks[key] !== undefined) ? a0.stacks[key] : null;
+
+   // the start: the stack's donut, or the fitted one
+   let eps = (lattice.epsilon > 0) ? lattice.epsilon : ((old !== null) ? old.hole[0] : 0);
+   const edge = Math.max( 0.02, ((lattice.edgeWidth > 0) ? lattice.edgeWidth : 0)/R );
+   const holeEdge = (lattice.holeEdgeWidth >= 0) ? Math.max( 0.02, lattice.holeEdgeWidth/R ) : edge;
+   let angles = (eps > 0) ? MLRStackVaneAngles( lattice, a0 ) : [];
+   const byHand = MLRAdjustHandVanes( a0 ) !== null;
+   const start = { outer: (old !== null) ? old.outer : [ 1, Math.min( 0.12, edge ) ],
+                   hole: (old !== null) ? old.hole : ((eps > 0) ? [ eps, Math.min( 0.12, holeEdge ), 0, 0 ] : [ 0, 0, 0, 0 ]),
+                   vanes: (old !== null && old.vanes !== undefined) ? old.vanes :
+                          { width: MLR_VANE_ASSUMED_WIDTH, depth: MLR_VANE_ASSUMED_DEPTH, blur: 0, measured: false } };
+   const copies = (old !== null) ? old.copies : [ [ 0, 0, 1 ] ];
+   const base = MLREdgesBase( lattice, item.star );
+   const geometry = base.geometry;
+
+   // the light of each class: the crescent of the fitted ramp
+   const classes = {};
+   const ClassOf = ( m, n ) => Math.max( Math.abs( m ), Math.abs( n ) ) + "," + Math.min( Math.abs( m ), Math.abs( n ) );
+   const scale = Math.max( ...discs.map( d => d.weight0 ) )/((a0.latticeAmount > 0) ? a0.latticeAmount : 1);
+   if ( discs.length === 0 || !(scale > 0) )
+      return No( "There is no pattern to look in." );
+   for ( const d of discs )
+   {
+      const k = ClassOf( d.m, d.n );
+      if ( classes[k] !== undefined )
+         continue;
+      const a = d.weight0/a0.latticeAmount/scale;
+      const at = k.split( "," ).map( Number );
+      const h = MLREdgesCrescent( o.ramp*MLRClassGradient( geometry, { i: at[0], j: at[1] } ) );
+      const one = [ a*h[0], a*h[1], 0, a*h[2], 0, a*h[3], 0 ];
+      classes[k] = { a, a0: Math.max( a, 0.3 ), mean: one.concat( one ) };
+   }
+   const refl = [];
+   const spacing = MLRFirstOrderSpacing( geometry.K, geometry.s );
+   const Placed = r =>
+   {
+      const p = MLROrderPosition( r.rr.m, r.rr.n, geometry, item.star.a0, item.star.b0 );
+      r.at = [ p.x/spacing, p.y/spacing ];
+      r.cls = ClassOf( r.rr.m, r.rr.n );
+      r.motion = MLRStackMotion( { lattice, star: item.star }, r.rr.m, r.rr.n );
+      return r;
+   };
+   for ( const d of discs )
+   {
+      const r = MLREdgesReflection( grid, d, base, R, scale, o );
+      if ( r !== null )
+         refl.push( Placed( r ) );
+   }
+   out.tests.reflections = refl.length;
+   let whole = refl.filter( r => r.share >= o.wholeCells );
+   // D373 (design 7.79): a pattern almost as wide as the image has its
+   // reflections at the borders; half of one still shows the edges' shape
+   if ( whole.length < o.minReflections )
+   {
+      whole = refl.filter( r => r.share >= Math.min( o.wholeCells, o.fewCells ) );
+      out.tests.few = whole.length;
+      if ( whole.length < o.fewReflections )
+         return No( "Only " + whole.length + " reflection" + ((whole.length === 1) ? " lies" : "s lie") +
+                    " far enough inside the image; the edges need " + o.fewReflections + "." );
+   }
+   const NA = R/lattice.K;
+   // D310: where the fringes are expected: sqrt( lambda h ), from the lattice
+   // (binned twice or not, when it is not said: between the two)
+   const bin = MLROption( options, "binning", 0 );
+   const fringe = o.fringes ? Math.sqrt( lattice.s*lattice.K/(2*((bin > 0) ? bin : 1.41)) )/R : 0;
+   const Knots = () => o.radial ? Math.min( MLR_STACK_RADIAL_MOST, Math.max( 6, Math.round( (1 - start.hole[0])/o.radialStep ) + 1 ) ) : 0;
+   const shared = { copies: copies.length, radial: null, knots: Knots(), angles: angles.map( a => a*Math.PI/180 ), blur: start.vanes.blur,
+                    centre: [ -(item.star.a0 || 0)/NA, -(item.star.b0 || 0)/NA ] };
+   Log( refl.length + " reflections, " + whole.length + " for the shape; R " + R.toFixed( 1 ) + " px, cells of " + grid.f + " px, " +
+        copies.length + " place(s); light from (" + shared.centre.map( v => v.toFixed( 2 ) ).join( ", " ) + ")" );
+   // D323: the telescope as another image showed it; its middle holds for a star at the same place
+   let other = MLROption( options, "telescope", null );
+   const T = MLR_EDGES_TELESCOPE;
+   const Near = () =>
+   {
+      if ( other === null || !(start.hole[0] > 0) )
+         return null;
+      const size = start.outer[0];
+      const near = { hole: { at: other.hole*size, sigma: T.hole } };
+      if ( other.star !== undefined && Math.hypot( other.star.x - item.star.x, other.star.y - item.star.y ) < T.star*R )
+         Object.assign( near, { holeX: { at: other.x*size, sigma: T.place }, holeY: { at: other.y*size, sigma: T.place } } );
+      if ( other.vanes !== null )
+         near.depth = { at: other.vanes.depth, sigma: T.depth };
+      return near;
+   };
+   const Fit = () => MLREdgesFitGeometry( whole, R, MLREdgesNumbers( Object.assign( start, { turns: (o.turnVanes && !byHand && angles.length <= 2) ? angles.length : 0 } ), copies, R, angles.length > 0, fringe, Near() ), shared, classes, o, Log );
+   const Shapes = q => whole.map( ( r, i ) => MLREdgesShape( r, R, q.z, q.own[i], shared ) );
+   // held to another image's hole that is not the detection's, it may stay in a
+   // wrong place: both are fitted, below
+   const doubted = (other !== null && eps > 0 && Math.abs( eps - other.hole ) > T.differs) ? other : null;
+   if ( doubted !== null )
+      other = null;
+   let fit = Fit();
+   out.helped = (other !== null) ? { hole: false, vanes: false, held: eps > 0 } : null;
+   // this image shows another hole (radii): its own counts
+   const Another = ( hole, most ) =>
+   {
+      if ( other === null || !(Math.abs( hole/fit.z.outer - other.hole ) > most) )
+         return false;
+      Log( "the other image's hole (" + other.hole.toFixed( 3 ) + ") is not this one's (" + (hole/fit.z.outer).toFixed( 3 ) + "): left out" );
+      other = null;
+      out.helped = null;
+      return true;
+   };
+   if ( eps > 0 && Another( fit.z.hole, T.differs ) )
+      fit = Fit();
+   // two fits held against each other: with the weights the later one left
+   const Kept = () => ({ fit, eps, angles, hole: start.hole, knots: shared.knots, radial: shared.radial });
+   const Use = k =>
+   {
+      fit = k.fit;
+      eps = k.eps;
+      angles = k.angles;
+      start.hole = k.hole;
+      shared.knots = k.knots;
+      shared.radial = k.radial;
+      shared.angles = angles.map( a => a*Math.PI/180 );
+   };
+   const Total = () => MLREdgesLight( whole, R, Shapes( fit ), classes, o.shapeLight, o.shapeNoise ).total;
+   const Better = before =>
+   {
+      const now = Kept();
+      const is = Total();
+      Use( before );
+      const was = Total();
+      Use( now );
+      return 1 - is/was;
+   };
+   if ( doubted !== null )
+   {
+      const own = Kept();
+      other = doubted;
+      out.helped = { hole: false, vanes: false, held: true };
+      fit = Fit();
+      const gain = Better( own );
+      Log( "held to the other image's hole (" + other.hole.toFixed( 3 ) + "): " + (100*gain).toFixed( 1 ) + " % less than without" );
+      if ( Another( fit.z.hole, T.differs ) || !(gain > 0) )
+      {
+         Use( own );
+         other = null;
+         out.helped = null;
+      }
+   }
+   out.tests.sigma = fit.sigma;
+
+   // D317 (design 7.48): the hole the lattice fit did not see
+   if ( eps === 0 && o.findHole )
+   {
+      const hole = MLREdgesFindHole( whole, R, fit, shared, classes, o );
+      Log( "a hole of " + hole.size.toFixed( 2 ) + " radii takes " + (100*hole.gain).toFixed( 1 ) + " % of the chi-square" );
+      if ( hole.size > 0 )
+      {
+         const filled = Kept();
+         Another( hole.size, T.differs + o.holeSizes[2] );
+         start.hole = [ hole.size, Math.max( 0.04, fit.z.outerEdge ), 0, 0 ];
+         eps = hole.size;
+         shared.knots = Knots();
+         angles = MLRStackVaneAngles( Object.assign( {}, lattice, { epsilon: eps } ), a0 );
+         shared.angles = angles.map( a => a*Math.PI/180 );
+         fit = Fit();
+         if ( Another( fit.z.hole, T.differs ) )
+            fit = Fit();
+         const gain = Better( filled );
+         Log( "fitted with it: " + (100*gain).toFixed( 1 ) + " % less than without" );
+         out.tests.hole = { size: fit.z.hole, gain };
+         if ( !(gain >= o.holeLeast) )
+            Use( filled );
+         else
+         {
+            out.hole = { size: fit.z.hole };
+            if ( out.helped !== null )
+               out.helped.held = true;
+         }
+      }
+   }
+
+   // D323: nor in this image alone; another one of the telescope has one
+   if ( eps === 0 && o.findHole && other !== null )
+   {
+      const filled = Kept();
+      start.hole = [ other.hole*fit.z.outer, Math.max( 0.04, fit.z.outerEdge ), 0, 0 ];
+      eps = start.hole[0];
+      shared.knots = Knots();
+      fit = Fit();
+      const gain = Better( filled );
+      Log( "with the hole of another image: " + (100*gain).toFixed( 1 ) + " % less than without" );
+      if ( !(gain >= T.gain) || Math.abs( fit.z.hole/fit.z.outer - other.hole ) > T.differs )
+         Use( filled );
+      else
+      {
+         out.hole = { size: fit.z.hole };
+         out.helped.hole = true;
+         out.helped.held = true;
+      }
+   }
+
+   // D316 (design 7.48): the vanes nobody gave the angles of: none known, or
+   // one line of the cross
+   let found = null;
+   const asked = MLRAdjustHandVanes( a0 ) === null && (lattice.vanes === null || lattice.vanes === undefined || lattice.vanes.source === "found");
+   if ( o.findVanes && asked && eps > 0 && angles.length < 2 )
+   {
+      const L = MLREdgesLight( whole, R, Shapes( fit ), classes, o.shapeLight, o.shapeNoise );
+      const seen = MLREdgesFindVanes( whole, R, Shapes( fit ), L.light, (angles.length === 1) ? angles[0] : null, o );
+      Log( "vanes: " + seen.lines.map( l => l.angle.toFixed( 1 ) + " deg, " + (100*l.depth).toFixed( 0 ) + " % deep, " + l.z.toFixed( 1 ) + " sigma, " +
+           l.times.toFixed( 1 ) + " times the others" ).join( "; " ) );
+      out.tests.vanes = seen.lines;
+      if ( seen.angles !== null )
+      {
+         const without = Kept();
+         angles = seen.angles;
+         shared.angles = angles.map( a => a*Math.PI/180 );
+         fit = Fit();
+         const gain = Better( without );
+         Log( "fitted with them: " + (100*gain).toFixed( 1 ) + " % less than without" );
+         if ( fit.z.depth > 3*fit.sigma.depth && gain > 0 )
+         {
+            const turn = (a0.vaneAngle !== undefined) ? a0.vaneAngle : 0;
+            found = angles.map( a => Number( ((((a - turn) % 180) + 180) % 180).toFixed( 1 ) ) );
+         }
+         else
+            Use( without );
+      }
+      // D323: at the angles another image of the telescope shows
+      if ( found === null && other !== null && other.vanes !== null )
+      {
+         const without = Kept();
+         angles = Array.from( other.vanes.angles );
+         shared.angles = angles.map( a => a*Math.PI/180 );
+         fit = Fit();
+         const gain = Better( without );
+         Log( "at the angles of another image: " + (100*gain).toFixed( 1 ) + " % less than without, " + (100*fit.z.depth).toFixed( 0 ) + " % deep" );
+         if ( fit.z.depth > T.vanes && gain > 0 )
+         {
+            const turn = (a0.vaneAngle !== undefined) ? a0.vaneAngle : 0;
+            found = angles.map( a => Number( ((((a - turn) % 180) + 180) % 180).toFixed( 1 ) ) );
+            out.helped.vanes = true;
+         }
+         else
+            Use( without );
+      }
+   }
+   else if ( asked && old !== null )
+      found = MLRStackAngles( lattice.vanes, old );
+   if ( o.onlyVanes )
+   {
+      out.look = (found !== null) ? { anglesDeg: found, width: fit.z.vane, depth: fit.z.depth, sigma: fit.sigma.depth } : null;
+      return out;
+   }
+   // D344 (design 7.60): the angles as fitted, where the image shows the vanes
+   let turned = null;
+   if ( fit.z.turn0 !== undefined )
+   {
+      if ( fit.z.depth > 3*fit.sigma.depth )
+      {
+         const trim = (a0.vaneAngle !== undefined) ? a0.vaneAngle : 0;
+         Log( "vanes turned by " + angles.map( ( a, k ) => fit.z["turn" + k].toFixed( 2 ) ).join( ", " ) + " deg" );
+         angles = angles.map( ( a, k ) => a + fit.z["turn" + k] );
+         found = angles.map( a => Number( ((((a - trim) % 180) + 180) % 180).toFixed( 1 ) ) );
+         shared.angles = angles.map( a => a*Math.PI/180 );
+         turned = angles.map( ( a, k ) => fit.z["turn" + k] );
+      }
+      for ( let k = 0; k < angles.length; ++k )
+         delete fit.z["turn" + k];
+   }
+
+   // the light of every reflection
+   const OwnOf = r => (whole.indexOf( r ) >= 0) ? fit.own[whole.indexOf( r )] : [ 0, 0 ];
+   let l = null;
+   const Lit = () =>
+   {
+      const shapes = refl.map( r => MLREdgesShape( r, R, fit.z, OwnOf( r ), shared ) );
+      for ( const r of refl )
+         r.weight.fill( 1 );
+      for ( let round = 0; round <= o.lightRounds; ++round )
+      {
+         l = MLREdgesLight( refl, R, shapes, classes, o.lightLight, o.lightNoise );
+         if ( round < o.lightRounds )
+            refl.forEach( ( r, i ) => { r.weight = MLREdgesWeights( r, MLREdgesLeft( r, l.keep[i].A, l.light[i] ), R ); } );
+      }
+   };
+   Lit();
+
+   // the entry of adjust.stacks: every reflection of the pattern, the ones
+   // that cannot be measured with their class's light
+   const Round = ( v, d ) => Number( v.toFixed( d ) );
+   const Held = ( v, most ) => Math.min( most, Math.max( -most, v ) );
+   const z = fit.z;
+   const orders = {};
+   const Orders = () =>
+   {
+      for ( const d of discs )
+      {
+         const order = d.m + "," + d.n;
+         const i = refl.findIndex( r => r.order === order );
+         const r = (i >= 0) ? refl[i] : Placed( { rr: d } );
+         const c = (i >= 0) ? l.light[i] : l.classes[r.cls];
+         const move = MLREdgesMove( r, R, z, (i >= 0) ? OwnOf( r ) : [ 0, 0 ] );
+         const hole = [ 0, 1 ].map( k => (z.hole > 0) ? Held( [ z.holeX, z.holeY ][k] + z.slide*r.at[k], 0.4 ) : 0 );
+         orders[order] = [ Round( Held( move[0], MLR_STACK_MAX_PX ), 2 ), Round( Held( move[1], MLR_STACK_MAX_PX ), 2 ), Round( hole[0], 4 ), Round( hole[1], 4 ) ]
+            // (D342: one added by hand has a brightness of its own)
+            .concat( Array.from( c, x => Round( Held( x/(d.weight0/a0.latticeAmount/scale), MLR_STACK_LIGHT_MOST ), 4 ) ) );
+      }
+   };
+   Orders();
+   const places = MLREdgesPlaces( z, copies.length );
+   const amounts = {};
+   for ( const d of discs )
+   {
+      const amount = MLRStackClassAmount( lattice, ref, d.m + "," + d.n );
+      if ( amount > 0 )
+         amounts[ClassOf( d.m, d.n )] = Number( amount.toPrecision( 8 ) );
+   }
+   const entry = { copies: places.map( c => [ Round( c[0]*R, 2 ), Round( c[1]*R, 2 ), Round( c[2], 4 ) ] ),
+                   hole: (z.hole > 0) ? [ Round( z.hole, 4 ), Round( z.holeEdge, 4 ), Round( z.holeX, 4 ), Round( z.holeY, 4 ) ] : [ 0, 0, 0, 0 ],
+                   outer: [ Round( z.outer, 4 ), Round( z.outerEdge, 4 ) ], orders: Object.keys( orders ),
+                   edges: Object.assign( { centre: shared.centre.map( v => Round( Held( v, 2 ), 4 ) ), channel: ref, amounts },
+                                         (z.fringe > 0) ? { fringe: Round( z.fringe, 4 ) } : {},
+                                         (shared.radial !== null) ? { radial: Array.from( shared.radial, v => Round( v, 3 ) ) } : {}, { orders } ) };
+   if ( angles.length > 0 )
+   {
+      const measured = start.vanes.measured === true || z.depth > 3*fit.sigma.depth;
+      entry.vanes = { x: Round( Held( z.holeX, 0.4 ), 4 ), y: Round( Held( z.holeY, 0.4 ), 4 ), width: Round( z.vane, 4 ), depth: Round( z.depth, 3 ),
+                      blur: start.vanes.blur, measured };
+      if ( found !== null )
+         entry.vanes.angles = Array.from( found );
+      // D344: in place of a profile's angles, while these are the ones used
+      const given = !asked && found !== null;
+      if ( given )
+         entry.vanes.given = Array.from( lattice.vanes.anglesDeg );
+      out.vanes = { anglesDeg: angles, found: found !== null && !given, measured, z: z.depth/Math.max( 1e-9, fit.sigma.depth ), depth: z.depth, px: Math.hypot( z.holeX, z.holeY )*R };
+      if ( turned !== null )
+         out.vanes.turned = turned;
+   }
+
+   // each reflection as the tool draws it, with its own values
+   const With = e => MLRStackWithoutEdges( MLRAdjustSetStack( MLRAdjustSetStack( a0, key, null ), key, e ), pattern, e.orders, true );
+   const images = MLROption( options, "images", null );
+   // D347 (design 7.61): the shadows' profile, and the light with it
+   if ( o.vaneShape && images !== null && out.vanes !== null && out.vanes.measured && z.hole > 0 && copies.length === 1 && fringe > 0 )
+   {
+      const At = order =>
+      {
+         const [ m, n ] = order.split( "," ).map( Number );
+         const p = MLROrderPosition( m, n, geometry, item.star.a0, item.star.b0 );
+         const v = orders[order];
+         return { x: item.star.x + p.x + v[0] + v[2]*R, y: item.star.y + p.y + v[1] + v[3]*R };
+      };
+      const strip = MLREdgesStrip( images, result, With, entry, whole.map( r => r.order ), At, angles, ref, R, Math.SQRT2*fringe, o, Log );
+      if ( strip !== null )
+      {
+         entry.vanes.profile = [ Round( strip.u0, 4 ), Round( strip.wF, 5 ), Round( strip.blur, 5 ) ];
+         out.vanes.depth = strip.depth;
+         out.vanes.profile = strip;
+         shared.strip = MLRVaneTable( { u0: strip.u0, wF: strip.wF/z.outer, blur: strip.blur/z.outer }, grid.f/(R*z.outer), 0, 0 );
+         Lit();
+         Orders();
+      }
+   }
+   const drawn = With( entry );
+   const now = Discs( Plan( drawn ), drawn );
+   // one drawn as a stack's donuts now takes the new edges when they are
+   // better than the one donut it would be without them
+   const stacked = (old !== null) ? old.orders : [];
+   const bare = MLRAdjustSetStack( a0, key, null );
+   const single = (stacked.length > 0) ? Discs( Plan( bare ), bare ) : [];
+   const before = {};
+   let better = 0;
+   out.tests.before = 0;
+   out.tests.after = 0;
+   for ( const r of refl )
+   {
+      MLRHeartbeat( "edges" );
+      const s = now.find( q => q.m === r.rr.m && q.n === r.rr.n );
+      const Chi2 = m =>
+      {
+         let c = 0;
+         for ( let t = 0; t < r.n; ++t )
+            c += (r.y[t] - m[t])*(r.y[t] - m[t]);
+         return c/(r.sigma*r.sigma);
+      };
+      const Fine = item =>
+      {
+         const model = MLRReflModel( r.tile, item, [ 0, 0 ], 1, false ).values;
+         return MLREdgesFine( r, Float64Array.from( r.idx, q => model[q]/scale ) );
+      };
+      const Drawn = item => Chi2( Fine( item ) );
+      const was = Chi2( r.today );
+      const is = Drawn( s );
+      if ( was - is >= o.tick )
+         ++better;
+      const ticked = (stacked.indexOf( r.order ) >= 0) ? Drawn( single.find( q => q.m === r.rr.m && q.n === r.rr.n ) ) - is >= o.tick :
+                                                         was - is >= o.tick;
+      out.rows.push( { order: r.order, label: r.rr.label, before: was, after: is, gain: was - is, ticked, sigma: MLREdgesDoubt( r, Fine( s ) ) } );
+      before[r.order] = ticked;
+      out.tests.before += was;
+      out.tests.after += is;
+   }
+   // a reflection that cannot be measured follows its neighbours
+   const chosen = out.rows.filter( q => q.ticked ).length;
+   entry.orders = entry.orders.filter( q => (before[q] !== undefined) ? before[q] : 2*chosen > out.rows.length );
+   Log( "as drawn: " + out.rows.map( q => "(" + q.order + ") " + q.gain.toFixed( 0 ) ).join( ", " ) );
+   if ( better === 0 )
+      return No( "The edges as they are drawn now fit as well." );
+   // D352 (design 7.65): all of them have the shape in common. One that is
+   // worse on most of them is not theirs, and better on the rest by chance
+   const judged = (stacked.length > 0) ? out.rows.filter( q => stacked.indexOf( q.order ) >= 0 ) : out.rows;
+   const suits = judged.filter( q => q.ticked ).length;
+   if ( 2*suits <= judged.length )
+      return No( "Only " + suits + " of " + judged.length + " measured reflections come off better with other edges, and they all share one shape." );
+   // what was set by hand on them stays on top (said in the text)
+   const own = (a0.reflections || {})[pattern.sourceId] || {};
+   out.byHand = entry.orders.filter( q =>
+   {
+      const e = own[((lattice.surface === 2) ? "2:" : "") + q];
+      return e !== undefined && [ "amount", "slope", "shape", "nudge", "edges", "holeSize" ].some( g =>
+         MLR_REFLECTION_GROUPS[g].some( k => e[k] !== undefined ) && (e.by === undefined || e.by[g] !== "suggested") );
+   } ).length;
+   out.found = true;
+   out.stack = entry;
+   // D323: what another image of this telescope can use
+   if ( z.hole > 0 && fit.sigma.hole < T.known )
+      out.telescope = { hole: z.hole/z.outer, sigma: fit.sigma.hole/z.outer, x: z.holeX/z.outer, y: z.holeY/z.outer,
+                        vanes: (angles.length > 0 && z.depth > 3*fit.sigma.depth) ? { angles: Array.from( angles ), width: z.vane/z.outer, depth: z.depth } : null,
+                        ghosts: [], star: { x: item.star.x, y: item.star.y } };
+   // D319: the reflections around the star, over the pattern as it is drawn now
+   if ( o.centre && images !== null && lattice.surface !== 2 && a0.ghostAmount > 0 )
+   {
+      const source = (result.sources || []).find( q => q.id === pattern.sourceId );
+      const at = MLREdgesStar( source, item.star );
+      const wide = Math.sqrt( lattice.s*lattice.K/(2*((bin > 0) ? bin : 1.41)) );
+      // the size the edges have (a first fit on nebula may be off by 8 %, Ha);
+      // light that falls straight in draws a little smaller. D355 (design
+      // 7.67): and the pattern's middle where the edges have it
+      const radius = R*z.outer/MLR_EDGES_SLANT;
+      out.centre = MLREdgesAround( images, result, MLRApplyStack( a0, out, result ), ref, at, {
+         radius, fringe: (z.fringe > 0) ? Math.min( wide, z.fringe*R/MLR_GHOSTS.scale ) : wide,
+         toward: [ (item.star.x - at.x + (z.centreX - shared.centre[0])*R)/radius, (item.star.y - at.y + (z.centreY - shared.centre[1])*R)/radius ],
+         angles, hole: (z.hole > 0) ? z.hole/z.outer : 0,
+         holeAt: (z.hole > 0) ? [ z.holeX/z.outer, z.holeY/z.outer ] : [ 0, 0 ],
+         vanes: (angles.length > 0) ? { width: z.vane/z.outer, depth: z.depth } : null, seeds: MLREdgesSeeds( source ),
+         copies: (entry.copies.length > 1) ? entry.copies : null }, MLROption( options, "known", null ) || ((other !== null) ? other.ghosts : []), Log );
+      if ( out.centre !== null && out.centre.ghosts !== null )
+         Object.assign( entry.edges, { around: out.centre.around, ghosts: out.centre.ghosts } );
+      if ( out.telescope !== null && out.centre !== null )
+         out.telescope.ghosts = out.centre.rows.filter( q => !q.weak ).map( q => q.R );
+   }
+   return out;
+}
+
+#endif   // __MLREdges_js
+
+// ----------------------------------------------------------------------------
+// EOF MLREdges.js - Released 2026-12-28
