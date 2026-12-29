@@ -12,8 +12,10 @@ docs/research/
 # every research prototype folder, rNN (R15 on)
 tests/local/r[0-9][0-9]/
 
-# Working notes: local only (owner, 2026-12-29). Never switch to a branch that
-# still holds them: git overwrites ignored files without asking.
+# Working notes: not part of this repository (owner, 2026-12-29). They have a git
+# directory of their own, .notes.git, in the same folder. Never switch to a branch
+# that still holds them: git overwrites ignored files without asking.
+/.notes.git/
 /CLAUDE.md
 docs/design.md
 docs/ui-briefing.md
