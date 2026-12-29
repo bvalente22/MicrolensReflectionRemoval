@@ -1,10 +1,10 @@
 // ----------------------------------------------------------------------------
 // MicrolensReflectionRemoval - PixInsight JavaScript Runtime (PJSR) script
 // ----------------------------------------------------------------------------
-// MLREdgeSearch.js - Released 2026-12-28
+// MLREdgeSearch.js - Released 2026-12-29
 // ----------------------------------------------------------------------------
 //
-// This file is part of MicrolensReflectionRemoval script version 1.0.15
+// This file is part of MicrolensReflectionRemoval script version 1.0.16
 //
 // Copyright (c) 2026 Brian Valente
 //
@@ -652,4 +652,4 @@ function MLREdgeSearch( maps, options )
 #endif   // __MLREdgeSearch_js
 
 // ----------------------------------------------------------------------------
-// EOF MLREdgeSearch.js - Released 2026-12-28
+// EOF MLREdgeSearch.js - Released 2026-12-29

@@ -1,10 +1,10 @@
 // ----------------------------------------------------------------------------
 // MicrolensReflectionRemoval - PixInsight JavaScript Runtime (PJSR) script
 // ----------------------------------------------------------------------------
-// MLRInterior.js - Released 2026-12-28
+// MLRInterior.js - Released 2026-12-29
 // ----------------------------------------------------------------------------
 //
-// This file is part of MicrolensReflectionRemoval script version 1.0.15
+// This file is part of MicrolensReflectionRemoval script version 1.0.16
 //
 // Copyright (c) 2026 Brian Valente
 //
@@ -3729,4 +3729,4 @@ function MLRGhostProfileSmoothCheck( tile, y, cellUsed, withP, without, halo, c,
 #endif   // __MLRInterior_js
 
 // ----------------------------------------------------------------------------
-// EOF MLRInterior.js - Released 2026-12-28
+// EOF MLRInterior.js - Released 2026-12-29

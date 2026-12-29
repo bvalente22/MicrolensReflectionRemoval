@@ -1,10 +1,10 @@
 // ----------------------------------------------------------------------------
 // MicrolensReflectionRemoval - PixInsight JavaScript Runtime (PJSR) script
 // ----------------------------------------------------------------------------
-// MLRMask.js - Released 2026-12-28
+// MLRMask.js - Released 2026-12-29
 // ----------------------------------------------------------------------------
 //
-// This file is part of MicrolensReflectionRemoval script version 1.0.15
+// This file is part of MicrolensReflectionRemoval script version 1.0.16
 //
 // Copyright (c) 2026 Brian Valente
 //
@@ -163,4 +163,4 @@ function MLRRenderMask( lattices, width, height, channelCount, options )
 #endif   // __MLRMask_js
 
 // ----------------------------------------------------------------------------
-// EOF MLRMask.js - Released 2026-12-28
+// EOF MLRMask.js - Released 2026-12-29

@@ -1,10 +1,10 @@
 // ----------------------------------------------------------------------------
 // MicrolensReflectionRemoval - PixInsight JavaScript Runtime (PJSR) script
 // ----------------------------------------------------------------------------
-// MLRGlowStars.js - Released 2026-12-28
+// MLRGlowStars.js - Released 2026-12-29
 // ----------------------------------------------------------------------------
 //
-// This file is part of MicrolensReflectionRemoval script version 1.0.15
+// This file is part of MicrolensReflectionRemoval script version 1.0.16
 //
 // Copyright (c) 2026 Brian Valente
 //
@@ -410,5 +410,5 @@ function MLRGlowRegion( star )
 #endif   // __MLRGlowStars_js
 
 // ----------------------------------------------------------------------------
-// EOF MLRGlowStars.js - Released 2026-12-28
+// EOF MLRGlowStars.js - Released 2026-12-29
 // ----------------------------------------------------------------------------

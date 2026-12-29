@@ -1,10 +1,10 @@
 // ----------------------------------------------------------------------------
 // MicrolensReflectionRemoval - PixInsight JavaScript Runtime (PJSR) script
 // ----------------------------------------------------------------------------
-// MLRLatticeFit.js - Released 2026-12-28
+// MLRLatticeFit.js - Released 2026-12-29
 // ----------------------------------------------------------------------------
 //
-// This file is part of MicrolensReflectionRemoval script version 1.0.15
+// This file is part of MicrolensReflectionRemoval script version 1.0.16
 //
 // Copyright (c) 2026 Brian Valente
 //
@@ -7394,4 +7394,4 @@ function MLRFitLattice( maps, options )
 #endif   // __MLRLatticeFit_js
 
 // ----------------------------------------------------------------------------
-// EOF MLRLatticeFit.js - Released 2026-12-28
+// EOF MLRLatticeFit.js - Released 2026-12-29

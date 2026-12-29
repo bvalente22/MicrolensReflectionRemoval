@@ -1,10 +1,10 @@
 // ----------------------------------------------------------------------------
 // MicrolensReflectionRemoval - PixInsight Script for microlens reflections
 // ----------------------------------------------------------------------------
-// MLRStack.js - Released 2026-12-28
+// MLRStack.js - Released 2026-12-29
 // ----------------------------------------------------------------------------
 //
-// This file is part of MicrolensReflectionRemoval script version 1.0.15
+// This file is part of MicrolensReflectionRemoval script version 1.0.16
 //
 // Copyright (c) 2026 Brian Valente
 //
@@ -1594,4 +1594,4 @@ function MLRStackHint( stacking, result, adjust, searched )
 #endif   // __MLRStack_js
 
 // ----------------------------------------------------------------------------
-// EOF MLRStack.js - Released 2026-12-28
+// EOF MLRStack.js - Released 2026-12-29
