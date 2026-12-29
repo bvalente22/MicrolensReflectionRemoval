@@ -486,6 +486,48 @@ Test( "found (D400): reflections cut by the frame take part and get their own pl
    Near( o["-2,2"][1], 1, 0.6, "the other's, y" );
 }, { slow: true } );
 
+// what a correction leaves of the scene's light near (x, y), as far as a frame of width x height shows it
+function LeftNear( scene, found, width, height, x, y )
+{
+   const layer = Layer( scene.result, Q.MLRApplyStack( Q.MLRNewAdjust( {} ), found, scene.result ) );
+   let sum = 0;
+   for ( let j = Math.floor( y - 1.3*R ); j < Math.min( height, y + 1.3*R ); ++j )
+      for ( let i = Math.floor( x - 1.3*R ); i < Math.min( width, x + 1.3*R ); ++i )
+         sum += Math.pow( scene.light[j*N + i] - layer[j*N + i], 2 );
+   return Math.sqrt( sum );
+}
+
+Test( "found (D407): a reflection of which the frame shows a small part has its own light; whether it is drawn so its class says", () =>
+{
+   const scene = Scene( { odd: { "0,1": { donut: { fall: -0.6 } }, "-1,0": { donut: { fall: 0.1 } }, "2,1": { donut: { fall: -0.6 } } }, seed: 24 } );
+   // (2, 1), about (1113, 923), in the frame's corner: an eighth of its patch, a fifteenth of its disc
+   const W = 1080;
+   const H = 890;
+   const img = new Float32Array( W*H );
+   for ( let j = 0; j < H; ++j )
+      img.set( scene.image.subarray( j*N, j*N + W ), j*W );
+   const maps = Q.MLRBuildMaps( [ img ], W, H, FACTOR );
+   const Fit = options => Q.MLRFitEdges( maps, scene.result, Q.MLRNewAdjust( {} ), Object.assign( { centre: false }, PLAIN, options ) );
+   const found = Fit( {} );
+   assert.ok( found.found, found.reason );
+   const before = Fit( { minCells: 0.16 } );
+   const Row = f => f.rows.find( r => r.order === "2,1" );
+   assert.ok( Row( before ) === undefined && Row( found ) !== undefined, "measured" );
+   assert.ok( Fit( { minLit: 0.1 } ).rows.every( r => r.order !== "2,1" ), "not when next to nothing of the disc shows" );
+   const left = [ before, found ].map( f => LeftNear( scene, f, W, H, 1113, 923 ) );
+   console.log( "      left there: " + left.map( v => (1e3*v).toFixed( 1 ) ).join( ", " ) + " e-3 (with its class's light, with its own)" );
+   assert.ok( left[1] < 0.5*left[0], "left: " + left.join() );
+   // by its class: with every reflection counted as one that shows few cells,
+   // all of a class are drawn alike
+   const byClass = Fit( { ownCells: 2 } );
+   const gains = {};
+   const Of = q => q.split( "," ).map( v => Math.abs( Number( v ) ) ).sort().join();
+   for ( const r of byClass.rows )
+      gains[Of( r.order )] = (gains[Of( r.order )] || 0) + r.gain;
+   for ( const r of byClass.rows )
+      assert.equal( r.ticked, gains[Of( r.order )] > 0, r.order );
+}, { slow: true } );
+
 Test( "found on a stack (D306): two places a few px off and the ramp's donut: the places come right, every donut has the edges", () =>
 {
    const places = [ [ 11, -6, 0.6 ], [ -16.5, 9, 0.4 ] ];
@@ -770,6 +812,22 @@ Test( "found with fringes and a profile (D310, D311): the edges, the fringes' sc
    assert.ok( after < 0.7*before, "left: " + before + " -> " + after );
 }, { slow: true } );
 
+Test( "found on finer cells (D405): the shape fitted on joined cells goes on on the maps' own, and less is left", () =>
+{
+   const scene = Scene( { donut: Object.assign( {}, FRINGED, { fringe: 0.06 } ), seed: 7 } );
+   // (cells of 6 px of a radius of 87: as those of 32 px of a radius of 460)
+   const log = [];
+   const Fit = options => Q.MLRFitEdges( scene.maps, scene.result, Q.MLRNewAdjust( {} ), Object.assign( { centre: false, binning: 1, cells: 14, log: t => log.push( t ) }, options ) );
+   const fine = Fit( {} );
+   assert.ok( fine.found, fine.reason );
+   assert.ok( /cells of 6 px/.test( log[0] ) && log.some( t => /^on cells of 2 px/.test( t ) ), log[0] );
+   const joined = Fit( { cellsFine: 0 } );
+   assert.equal( log.filter( t => /^on cells/.test( t ) ).length, 1 );
+   const Of = f => Left( scene, Q.MLRApplyStack( Q.MLRNewAdjust( {} ), f, scene.result ) );
+   console.log( "      left: " + (1e6*Of( joined )).toFixed( 0 ) + " e-6 on the joined cells, " + (1e6*Of( fine )).toFixed( 0 ) + " on the finer" );
+   assert.ok( Of( fine ) < 0.9*Of( joined ), "left" );
+}, { slow: true } );
+
 Test( "the reflection around the star (D319): found with the pattern's edges, from the image itself; without the image it is not looked for; none where there is none", () =>
 {
    // the edges' fringes narrow beside the donuts, as at full size: sqrt( S K/(2 x 12) ) = 3.3 px
@@ -881,6 +939,23 @@ Test( "found (D316, D317): donuts fitted as filled discs, no vane angles: the ho
    // fitted again from there: the angles stay
    const again = Q.MLRFitEdges( scene.maps, scene.result, Q.MLRApplyStack( Q.MLRNewAdjust( {} ), found, scene.result ), Object.assign( { centre: false, findHole: true }, PLAIN ) );
    assert.ok( !again.found || again.stack.vanes.angles.every( ( a, k ) => Math.abs( a - s.vanes.angles[k] ) < 0.3 ), "again" );
+}, { slow: true } );
+
+Test( "found (D406): the line across the one the detection found, whatever is left of that one, which is drawn already", () =>
+{
+   const Vanes = angles => ({ anglesDeg: angles, width: 0.04, depth: 0.5, flank: 0, mode: "model", source: "found" });
+   const left = [];
+   for ( const seed of [ 31, 32 ] )
+   {
+      const scene = Scene( { donut: { vanes: { angles: [ 40, 130 ], half: 0.02, depth: 0.5 } }, lattice: { maxOrder: 1, vanes: Vanes( [ 40 ] ) }, orders: INNER, seed } );
+      const f = Q.MLRFitEdges( scene.maps, scene.result, Q.MLRNewAdjust( {} ), Object.assign( { centre: false }, PLAIN ) );
+      assert.ok( f.found && f.vanes.anglesDeg.length === 2, "seed " + seed + ": " + JSON.stringify( f.tests.vanes ) );
+      Near( f.stack.vanes.angles[0], 40, 0.7, "the line it had" );
+      Near( f.stack.vanes.angles[1], 130, 0.7, "the one across" );
+      left.push( f.tests.vanes[0].depth );
+   }
+   // (seed 32: a little less than nothing, for which the cross was given up)
+   assert.ok( left[0] > 0 && left[1] < 0, "left of the first: " + left.join() );
 }, { slow: true } );
 
 Test( "drawn in one wavelength (D343): fitted edges leave the lattice's band out, so the vanes stay dark across the smear; a stack without them keeps it", () =>

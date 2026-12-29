@@ -289,7 +289,8 @@ function MLRGridMeasure( maps, result, adjust, options )
       return out;
    }
    const R = lattice.discRadius;
-   const E = Object.assign( {}, MLR_EDGES_OPTIONS );
+   // (a place is judged by itself: from as many cells as that takes)
+   const E = Object.assign( {}, MLR_EDGES_OPTIONS, { minCells: MLR_EDGES_OPTIONS.ownCells, minLit: 0 } );
    const grid = MLREdgesGrid( maps, scene.E, scene.usable, Math.max( 1, Math.floor( R/(maps.factor*E.cells) ) ) );
    const base = MLREdgesBase( lattice, item.star );
    const NA = R/lattice.K;

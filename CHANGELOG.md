@@ -4,6 +4,19 @@ All notable changes to this project are documented here. The format follows [Kee
 
 Every copy that is handed out has the next number: 1.0.0, 1.0.1, 1.0.2. The number is in the title of the tool's window and beside the buttons at its bottom.
 
+## [1.0.18] - 2026-12-29
+
+### Changed
+
+- **Sharper edges of large reflections** (D405). The fit that follows every detection now ends on finer cells of the image, and solves the edges and the light across the ring together. This matters when a reflection's radius is over about 580 pixels. The fit then takes longer: up to about a minute more on the largest patterns.
+- **Reflections of which the image shows only a small part are measured too** (D407). Before, they were drawn like their neighbours, and nearly half of their light could be left or taken too much at the border of the image.
+- In tests with a known pattern put into two real masters, the error left fell from 17 to 12 % of the pattern's light on average.
+- Settings, process icons and histories of older versions load and give the same result as before.
+
+### Fixed
+
+- **The second line of the vanes' cross** is no longer missed by chance when the detection found only the first (D406).
+
 ## [1.0.17] - 2026-12-29
 
 ### Changed
