@@ -14,8 +14,8 @@
 
 /*
  * The window of MLR Compare (design section 15): the frame as it will be
- * written, or the animation playing, beside three steps (the open images, the
- * frames, how they look), and the file below. Every change shows at once; the
+ * written, or the animation playing, or an open image that was clicked, beside
+ * three steps (the open images, the frames, how they look), and the file below. Every change shows at once; the
  * images are read again only when another part or another size is asked for.
  *
  * A test drives it without executing it: new MLRCompareDialog( { auto:
@@ -41,6 +41,7 @@
 #define MLR_ANIM_MIN_HEIGHT       620
 #define MLR_ANIM_SETTLE_DELAY     0.15   // a change is shown after this pause
 #define MLR_ANIM_MOVING_DELAY     0.03   // and while a slider moves, each time after this one
+#define MLR_ANIM_READ_NOTE        0.25   // reading an open image is mentioned only after this time
 #define MLR_ANIM_ENLARGE_MOST     3      // a small picture is shown this many times larger at most
 #define MLR_ANIM_DRAG_LEAST       6      // screen pixels; less is a click
 
@@ -72,7 +73,8 @@ var MLR_ANIM_STEP_TEXTS = {
 
 /*
  * Shows one bitmap, fitted, on dark ground. A rectangle dragged over it is
- * given to onRegion( x0, y0, x1, y1 ), in the bitmap's pixels.
+ * given to onRegion( x0, y0, x1, y1 ), in the bitmap's pixels, unless it was
+ * shown without selectable.
  */
 var MLRAnimPreview = class extends Control
 {
@@ -80,6 +82,7 @@ var MLRAnimPreview = class extends Control
    {
       super( parent );
       this.bitmap = null;
+      this.selectable = true;
       this.message = "";
       this.busy = null;          // the lines shown over the picture while something runs
       this.dragging = null;      // [ x0, y0, x1, y1 ], screen pixels
@@ -88,7 +91,7 @@ var MLRAnimPreview = class extends Control
       this.onPaint = () => this.m_Paint();
       this.onMousePress = ( x, y, button ) =>
       {
-         if ( this.bitmap !== null && this.busy === null && button === 1 )
+         if ( this.bitmap !== null && this.selectable && this.busy === null && button === 1 )
             this.dragging = [ x, y, x, y ];
       };
       this.onMouseMove = ( x, y ) =>
@@ -113,6 +116,15 @@ var MLRAnimPreview = class extends Control
          const Y = v => Math.max( 0, Math.min( this.bitmap.height, (v - p.y)/p.scale ) );
          this.onRegion( X( Math.min( x, d[0] ) ), Y( Math.min( y, d[1] ) ), X( Math.max( x, d[0] ) ), Y( Math.max( y, d[1] ) ) );
       };
+   }
+
+   showPicture( bitmap, selectable )
+   {
+      this.bitmap = bitmap;
+      if ( this.selectable !== selectable )
+         this.cursor = new Cursor( selectable ? StdCursor_Cross : StdCursor_Arrow );
+      this.selectable = selectable;
+      this.update();
    }
 
    /*
@@ -265,6 +277,9 @@ var MLRCompareDialog = class extends Dialog
       this.picked = [];          // the images selected, in the order of the clicks (their places in the list)
       this.selected = [];        // the frames selected (their numbers)
       this.shown = 0;            // the frame in the preview
+      this.looking = null;       // the open image (its id) in the preview instead of the frame (D424)
+      this.lookedAmount = 0;     // its stretch as it is drawn
+      this.reading = false;      // it is being read
       this.pictures = [];
       this.amounts = [];         // each frame's stretch as it is drawn
       this.playing = false;
@@ -397,8 +412,9 @@ var MLRCompareDialog = class extends Dialog
       // ---- the preview ----------------------------------------------------
       this.preview = new MLRAnimPreview( this );
       this.preview.setScaledMinSize( 480, 320 );
-      this.preview.message = "Select images on the right and press Add.";
-      this.preview.toolTip = "The frame as it will be written. Drag a rectangle over it to keep only that part of the images, in every frame.";
+      this.preview.message = "Click an image on the right to see it; press Add to make it a frame.";
+      this.preview.toolTip = "The selected frame as it will be written, or the open image you clicked. Drag a rectangle over a frame to keep only that part of the " +
+         "images, in every frame.";
       this.preview.onRegion = ( x0, y0, x1, y1 ) => this.setRegion( x0, y0, x1, y1 );
       this.playButton = this.m_Button( this, "Play", "Play the frames with their times, as the file will.", () => this.setPlaying( !this.playing ), [ "Stop" ] );
       this.playButton.icon = this.scaledResource( ":/icons/play.png" );
@@ -445,9 +461,15 @@ var MLRCompareDialog = class extends Dialog
 
       const images = Section( "1  Open Images", 40 );
       this.imageTree = this.m_Tree( images, [ "", "Image", "Size", "Kind" ], 74,
-         "The images open in PixInsight. Click one; with Ctrl or Shift, several. The numbers in front are the order in which Add puts them in " +
+         "The images open in PixInsight. Click one to see it; with Ctrl or Shift, select several. The numbers in front are the order in which Add puts them in " +
          "the animation: the order of your clicks. A double-click adds an image at once." );
       this.imageTree.onNodeSelectionUpdated = () => this.m_ImagesSelected();
+      // (a click on an image that is selected already)
+      this.imageTree.onNodeClicked = node =>
+      {
+         if ( node !== null && node.selected && node.at !== undefined )
+            this.lookAt( this.session.images[node.at].id );
+      };
       this.imageTree.onNodeDoubleClicked = node =>
       {
          this.addImages( [ this.session.images[node.at].id ] );
@@ -465,6 +487,14 @@ var MLRCompareDialog = class extends Dialog
          "The frames in the order they are shown, from the top; after the last one it starts again. Click a frame to see it; with Ctrl or Shift, " +
          "select several to move, double or remove them together." );
       this.frameTree.onNodeSelectionUpdated = () => this.m_FramesSelected();
+      this.frameTree.onNodeClicked = node =>
+      {
+         if ( node !== null && node.selected && node.at !== undefined && (this.playing || this.looking !== null || this.shown !== node.at) )
+         {
+            this.setPlaying( false );
+            this.showFrame( node.at );
+         }
+      };
       frames.sizer.add( this.frameTree, 100 );
       this.upButton = this.m_Button( frames, "Up", "Show the selected frames earlier.", () => this.moveFrames( -1 ) );
       this.downButton = this.m_Button( frames, "Down", "Show the selected frames later.", () => this.moveFrames( 1 ) );
@@ -533,13 +563,15 @@ var MLRCompareDialog = class extends Dialog
       // ---- the file -------------------------------------------------------
       this.formatCombo = this.m_Combo( this, MLR_ANIM_FORMATS.map( f => f.text ),
          "Animated WebP: small files in full colour; every current web browser shows them.\nAnimated GIF: shown everywhere, also by old programs and forums, " +
-         "but larger, and with 255 colours at most.", () =>
+         "but larger, and with 255 colours at most.\nWebM video: small files in full colour, for sites that take videos. It ends after its rounds.", () =>
          {
             this.m_EnableControls();
             this.m_Status( "" );
          } );
       this.qualityEdit = this.m_Number( this, "Quality:", 1, 100, 0, 90, 0,
-         "WebP only: 100 writes every pixel exactly; lower values make smaller files. 90 is hard to tell from 100.", () => {} );
+         "WebP and WebM: lower values make smaller files. 90 is hard to tell from 100. WebP with 100 writes every pixel exactly.", () => {} );
+      this.roundsEdit = this.m_Number( this, "Rounds:", 1, MLR_ANIM_ROUNDS_MAX, 0, 5, 0,
+         "Video only: how often all frames are shown, one after the other, before the video ends. Animated WebP and GIF go on without end.", () => {} );
       this.longestEdit = this.m_Number( this, "Longest side (px):", MLR_ANIM_SIDE_MIN, MLR_ANIM_SIDE_MAX, 0, 1200, 0,
          "The size of the picture: its longer side in pixels. Larger images are made smaller; nothing is ever enlarged.", value =>
          {
@@ -547,7 +579,7 @@ var MLRCompareDialog = class extends Dialog
             this.changed();
          } );
       this.sizeLabel = this.m_Label( this, "" );
-      const outRow = this.m_Row( this.m_Label( this, "4  Output:" ), this.formatCombo, this.qualityEdit, this.longestEdit, [ this.sizeLabel, 100 ] );
+      const outRow = this.m_Row( this.m_Label( this, "4  Output:" ), this.formatCombo, this.qualityEdit, this.roundsEdit, this.longestEdit, [ this.sizeLabel, 100 ] );
       this.folderEdit = new Edit( this );
       this.folderEdit.readOnly = true;
       this.folderEdit.toolTip = "The folder the file is written to.";
@@ -625,7 +657,9 @@ var MLRCompareDialog = class extends Dialog
       for ( const c of [ this.playButton, this.backButton, this.forwardButton ] )
          c.enabled = ready && n > 1;
       this.wholeButton.enabled = ready && this.session.region !== null;
-      this.qualityEdit.enabled = ready && MLR_ANIM_FORMATS[this.formatCombo.currentItem].key === "webp";
+      const format = MLR_ANIM_FORMATS[this.formatCombo.currentItem];
+      this.qualityEdit.enabled = ready && format.most > 0;
+      this.roundsEdit.enabled = ready && format.video;
       for ( const c of [ this.formatCombo, this.longestEdit, this.folderButton, this.nameEdit ] )
          c.enabled = ready;
       this.createButton.enabled = ready && n > 1;
@@ -728,7 +762,7 @@ var MLRCompareDialog = class extends Dialog
       this.settleTimer.stop();
       if ( this.closed || !this.started )
          return;
-      if ( this.busy )
+      if ( this.busy || this.reading )
       {
          this.settleTimer.start();
          return;
@@ -752,12 +786,75 @@ var MLRCompareDialog = class extends Dialog
          this.pictures = made;
       }
       this.m_ShowFrames();
-      this.showFrame( this.shown );
       this.m_Status( s.starNote );
       s.starNote = "";
       this.m_EnableControls();
+      if ( this.looking !== null )
+      {
+         this.m_ShowImage();
+         return;
+      }
+      this.showFrame( this.shown );
       if ( playing )
          this.setPlaying( true );
+   }
+
+   /*
+    * Shows an open image instead of a frame (null: the frame again).
+    */
+   lookAt( id )
+   {
+      if ( this.looking === id )
+         return;
+      if ( id === null )
+      {
+         this.showFrame( this.shown );
+         return;
+      }
+      this.setPlaying( false );
+      this.looking = id;
+      this.changed( true );
+   }
+
+   /*
+    * Draws the open image that is looked at. The panel is not locked while it is
+    * read, so that the second click of a double-click, or a click on another image,
+    * is taken at once; then what was read so far is of no use.
+    */
+   m_ShowImage()
+   {
+      const s = this.session;
+      const id = this.looking;
+      if ( !s.imageRead( id ) )
+      {
+         const T = new ElapsedTime;
+         const hook = MLRHeartbeatHook( { interval: 0.05, userInput: true, cancelled: () => this.closed || this.looking !== id, cancelText: "MLR: cancelled", onTick: () =>
+         {
+            if ( T.value > MLR_ANIM_READ_NOTE && !this.busy )
+               this.preview.setBusy( [ "Reading " + id ] );
+         } } );
+         this.reading = true;
+         try
+         {
+            MLRWithHeartbeat( hook, () => s.readImage( id ) );
+         }
+         catch ( x )
+         {
+            if ( !MLRIsCancel( x ) )
+               throw x;
+            return;
+         }
+         finally
+         {
+            this.reading = false;
+            if ( !this.closed )
+               this.preview.setBusy( null );
+         }
+      }
+      const p = s.imagePicture( id );
+      this.lookedAmount = p.amount;
+      this.preview.showPicture( p.bitmap, false );
+      this.m_ShowFrameText();
    }
 
    /*
@@ -777,6 +874,7 @@ var MLRCompareDialog = class extends Dialog
          const at = this.picked.indexOf( k );
          this.imageTree.child( k ).setText( 0, (at >= 0) ? String( at + 1 ) : "" );
       }
+      this.lookAt( (this.picked.length > 0) ? this.session.images[this.picked[this.picked.length - 1]].id : null );
       this.m_EnableControls();
    }
 
@@ -790,8 +888,11 @@ var MLRCompareDialog = class extends Dialog
             on.push( k );
       const fresh = on.filter( k => this.selected.indexOf( k ) < 0 );
       this.selected = on;
-      if ( on.length > 0 && !this.playing )
+      if ( on.length > 0 )
+      {
+         this.setPlaying( false );
          this.showFrame( (fresh.length > 0) ? fresh[fresh.length - 1] : on[0] );
+      }
       this.m_ShowOwn();
       this.m_EnableControls();
    }
@@ -813,6 +914,7 @@ var MLRCompareDialog = class extends Dialog
       s.frames.forEach( ( f, k ) =>
       {
          const node = this.frameTree.child( k );
+         node.at = k;
          let how = "";
          let tip = "";
          if ( stretches !== null )
@@ -894,6 +996,7 @@ var MLRCompareDialog = class extends Dialog
          s.region = null;
       this.selected = frames.map( ( f, k ) => at + k );
       this.shown = at;
+      this.looking = null;
       this.m_ShowFrames();
       this.changed();
    }
@@ -946,6 +1049,7 @@ var MLRCompareDialog = class extends Dialog
          s.region = null;
       this.selected = r.selected;
       this.shown = (r.selected.length > 0) ? r.selected[0] : 0;
+      this.looking = null;
       this.m_ShowFrames();
       this.changed();
    }
@@ -971,6 +1075,16 @@ var MLRCompareDialog = class extends Dialog
    }
 
    /*
+    * What is changed now is seen in the frames only: one of the selected ones
+    * takes the place of an open image.
+    */
+   m_BackToFrame()
+   {
+      if ( this.looking !== null && this.pictures.length > 0 )
+         this.showFrame( (this.selected.length === 0 || this.selected.indexOf( this.shown ) >= 0) ? this.shown : this.selected[0] );
+   }
+
+   /*
     * One value of all selected frames.
     */
    m_SetOwn( key, value )
@@ -979,6 +1093,8 @@ var MLRCompareDialog = class extends Dialog
          return false;
       for ( const k of this.selected )
          this.session.frames[k][key] = value;
+      if ( this.selected.length > 0 )
+         this.m_BackToFrame();
       return this.selected.length > 0;
    }
 
@@ -1009,12 +1125,17 @@ var MLRCompareDialog = class extends Dialog
       return this.selected.map( k => this.session.frames[k] ).filter( f => f.source.length === 1 );
    }
 
+   /*
+    * The names say it too (D425), in the list and the field at once.
+    */
    setStarless( on )
    {
       if ( this.m_Showing )
          return;
       for ( const f of this.m_ImageFrames() )
-         f.starless = on;
+         MLRAnimSetStarless( f, on );
+      this.m_BackToFrame();
+      this.m_ShowFrames();
       this.changed();
    }
 
@@ -1037,6 +1158,8 @@ var MLRCompareDialog = class extends Dialog
    setLook( key, value )
    {
       this.session.look[key] = value;
+      if ( key === "names" || key === "place" )
+         this.m_BackToFrame();
       this.m_EnableControls();
       this.changed( key === "stretch" );
    }
@@ -1072,6 +1195,7 @@ var MLRCompareDialog = class extends Dialog
    setWhole()
    {
       this.session.region = null;
+      this.m_BackToFrame();
       this.changed();
    }
 
@@ -1083,14 +1207,19 @@ var MLRCompareDialog = class extends Dialog
    {
       const n = this.pictures.length;
       this.shown = Math.max( 0, Math.min( n - 1, k ) );
-      this.preview.bitmap = (n > 0) ? this.pictures[this.shown] : null;
-      this.preview.update();
+      this.looking = null;
+      this.preview.showPicture( (n > 0) ? this.pictures[this.shown] : null, true );
       this.m_ShowFrameText();
    }
 
    m_ShowFrameText()
    {
       const s = this.session;
+      if ( this.looking !== null )
+      {
+         this.frameLabel.text = "Open image: " + this.looking + ((this.lookedAmount > 0) ? ", shown with " + MLRAnimAmountText( this.lookedAmount ) : "");
+         return;
+      }
       const f = s.frames[this.shown];
       this.frameLabel.text = (f === undefined || this.pictures.length === 0) ? "" :
                              "Frame " + (this.shown + 1) + " of " + s.frames.length + ", " + s.secondsOf( f ).toFixed( 2 ) + " s: " + f.caption;
@@ -1114,6 +1243,8 @@ var MLRCompareDialog = class extends Dialog
    setPlaying( on )
    {
       this.playing = on && this.pictures.length > 1;
+      if ( this.playing && this.looking !== null )
+         this.showFrame( this.shown );
       this.playButton.text = this.playing ? "Stop" : "Play";
       this.playButton.icon = this.scaledResource( this.playing ? ":/icons/stop.png" : ":/icons/play.png" );
       this.playTimer.stop();
@@ -1175,7 +1306,8 @@ var MLRCompareDialog = class extends Dialog
       try
       {
          r = this.m_Run( "Writing the animation", () => this.session.write(
-            { folder: this.folder, name: this.nameEdit.text, format: MLR_ANIM_FORMATS[this.formatCombo.currentItem].key, quality: this.qualityEdit.value } ) );
+            { folder: this.folder, name: this.nameEdit.text, format: MLR_ANIM_FORMATS[this.formatCombo.currentItem].key, quality: this.qualityEdit.value,
+              rounds: this.roundsEdit.value } ) );
       }
       catch ( x )
       {
@@ -1185,7 +1317,7 @@ var MLRCompareDialog = class extends Dialog
       if ( r === null || this.closed )
          return null;
       this.lastFile = r;
-      this.m_Status( "Written: " + File.extractNameAndExtension( r.path ) + ", " + r.frames + " frames, " + r.seconds.toFixed( 2 ) + " s a round, " +
+      this.m_Status( "Written: " + File.extractNameAndExtension( r.path ) + ", " + r.frames + " frames, " + r.seconds.toFixed( 2 ) + " s a round, " + ((r.rounds > 0) ? r.rounds + ((r.rounds > 1) ? " rounds, " : " round, ") : "") +
                      r.width + " x " + r.height + " pixels, " + MLRAnimBytesText( r.bytes ) + "." );
       if ( this.openCheck.checked )
          this.openFolder( this.folder );
@@ -1223,7 +1355,7 @@ var MLRCompareDialog = class extends Dialog
             const sizes = s.m_Used().map( q => q.width + " x " + q.height ).filter( ( t, k, a ) => a.indexOf( t ) === k );
             if ( sizes.length > 1 )
                text += " The images differ in size (" + sizes.join( ", " ) + "): the smaller ones are in the middle, on black.";
-            text += (s.region === null) ? " Drag over the picture to keep only a part of it." : " A part of the images is shown; Whole image takes it back.";
+            text += (s.region === null) ? " Drag over a frame to keep only a part of it." : " A part of the images is shown; Whole image takes it back.";
          }
       }
       this.statusLabel.text = text;
@@ -1286,7 +1418,7 @@ var MLRCompareDialog = class extends Dialog
          const s = this.session;
          MLRSettingsWriteText( MLRPersistenceKey( "Compare/State" ), JSON.stringify( {
             look: s.look, starTool: s.starTool, seconds: s.seconds, longest: s.longest, format: MLR_ANIM_FORMATS[this.formatCombo.currentItem].key, quality: this.qualityEdit.value,
-            folder: this.folder, open: this.openCheck.checked, size: [ this.width, this.height ] } ) );
+            rounds: this.roundsEdit.value, folder: this.folder, open: this.openCheck.checked, size: [ this.width, this.height ] } ) );
       }
       catch ( x )
       {
@@ -1324,6 +1456,8 @@ var MLRCompareDialog = class extends Dialog
       this.formatCombo.currentItem = Math.max( 0, MLR_ANIM_FORMATS.findIndex( f => f.key === s.format ) );
       if ( s.quality >= 1 && s.quality <= 100 )
          this.qualityEdit.setValue( Math.round( s.quality ) );
+      if ( s.rounds >= 1 && s.rounds <= MLR_ANIM_ROUNDS_MAX )
+         this.roundsEdit.setValue( Math.round( s.rounds ) );
       this.openCheck.checked = s.open !== false;
       if ( typeof s.folder === "string" && s.folder.length > 0 && File.directoryExists( s.folder ) )
          this.setFolder( s.folder );

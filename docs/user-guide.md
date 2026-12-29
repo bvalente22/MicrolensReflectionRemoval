@@ -801,7 +801,7 @@ The steps in order, every control and the messages are on a page of its own: [ML
 
 ## MLR Compare: show what the correction did
 
-**MLR Compare**, the third script in **Script > MLR**, makes an animated picture (WebP or GIF) of open images: the original, the corrected image, and a frame with the correction alone. In an animation the eye sees at once what went away and what stayed. The images can be linear or stretched, grey or in colour, and of different sizes; linear ones are brightened for the picture only, before and after in exactly the same way. With a star removal tool installed, any frame can be shown without its stars.
+**MLR Compare**, the third script in **Script > MLR**, makes an animated picture (WebP or GIF) or a WebM video of open images: the original, the corrected image, and a frame with the correction alone. In an animation the eye sees at once what went away and what stayed. The images can be linear or stretched, grey or in colour, and of different sizes; linear ones are brightened for the picture only, before and after in exactly the same way. With a star removal tool installed, any frame can be shown without its stars.
 
 The steps and every control are on a page of its own: [MLR Compare](compare.md). **Help** in that script's window opens it.
 

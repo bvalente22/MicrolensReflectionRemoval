@@ -211,6 +211,102 @@ function Synthetic()
       Assert( Math.abs( dlg.session.image( "ba_small" ).stats.median - sky ) < 0.1*sky, "16 bits: " + dlg.session.image( "ba_small" ).stats.median );
       return kinds.join( ", " );
    } );
+   Check( "a click on an open image shows it whole: a linear one stretched, also when linear images are left as they are; the slider moves it (D424)", () =>
+   {
+      const Sky = () => Mean( dlg.preview.bitmap, 130, 130, 0 );
+      const Look = id =>
+      {
+         PickImages( [ id ] );
+         dlg.refresh();
+         return dlg.preview.bitmap;
+      };
+      Assert( dlg.preview.bitmap === null, "a picture before a click" );
+      const a = Look( "ba_before" );
+      Assert( a.width === BW && a.height === BH && Math.abs( Sky() - 64 ) < 8 && dlg.looking === "ba_before" && dlg.pictures.length === 0, "the first: " + Sky() );
+      Assert( dlg.frameLabel.text === "Open image: ba_before, shown with Basic STF", dlg.frameLabel.text );
+      const seen = [ Sky() ];
+      Assert( Mean( a, BX + 300, BY - 60, 0 ) > seen[0] + 30, "its reflection" );
+      dlg.setLook( "stretch", 50 );
+      dlg.refresh();
+      seen.push( Sky() );
+      dlg.setLook( "stretch", 0 );
+      dlg.refresh();
+      seen.push( Sky() );
+      dlg.setLook( "stretch", MLR_ANIM_BASIC );
+      Assert( seen[1] > seen[0] + 60 && seen[2] === seen[0], "with the slider: " + seen.map( v => v.toFixed( 1 ) ).join() );
+      Look( "ba_after" );
+      Assert( Sky() === seen[0], "before and after are not brightened alike" );
+      const small = Look( "ba_small" );
+      Assert( small.width === 500 && small.height === 400, "the small one: " + small.width );
+      Look( "ba_stretched" );
+      Assert( Math.abs( Sky() - 51 ) < 2 && dlg.frameLabel.text === "Open image: ba_stretched", "the stretched one: " + Sky() + ", " + dlg.frameLabel.text );
+      Look( "ba_rgb_before" );
+      const green = [ 0, 1, 2 ].map( c => Mean( dlg.preview.bitmap, BX + 300, BY - 60, c ) );
+      Assert( green[1] > green[0] + 30 && green[1] > green[2] + 30, "in colour: " + green.join() );
+      // no rectangle over it
+      dlg.preview.onMousePress( 200, 200, 1, 1, 0 );
+      Assert( dlg.preview.dragging === null, "a rectangle over an open image" );
+      // several: the last one clicked; that one taken back: the one before it; none: no picture
+      PickImages( [ "ba_after", "ba_small" ] );
+      Assert( dlg.looking === "ba_small", "of two: " + dlg.looking );
+      dlg.imageTree.child( Row( "ba_small" ) ).selected = false;
+      dlg.m_ImagesSelected();
+      Assert( dlg.looking === "ba_after", "taken back: " + dlg.looking );
+      PickImages( [] );
+      dlg.refresh();
+      Assert( dlg.looking === null && dlg.preview.bitmap === null && dlg.frameLabel.text === "", "none" );
+      return seen.map( v => v.toFixed( 1 ) ).join( ", " );
+   } );
+   Check( "an open image is read without locking the panel: a double-click adds it, another click goes on to that one", () =>
+   {
+      const read = dlg.session.readImage;
+      let done = 0;
+      let locked = 0;
+      let during = null;
+      const Slow = () =>
+      {
+         dlg.session.m_Looked = [];
+         dlg.session.readImage = function( id )
+         {
+            const T = new ElapsedTime;
+            let first = true;
+            while ( T.value < 0.5 )
+            {
+               MLRHeartbeat( "read" );
+               locked += dlg.panel.enabled ? 0 : 1;
+               if ( first && during !== null )
+               {
+                  first = false;
+                  const f = during;
+                  during = null;
+                  f();
+               }
+            }
+            read.call( this, id );
+            ++done;
+         };
+      };
+      Slow();
+      during = () => PickImages( [ "ba_after" ] );
+      PickImages( [ "ba_before" ] );
+      dlg.refresh();
+      Assert( done === 0 && dlg.looking === "ba_after" && !dlg.reading && dlg.preview.busy === null, "it went on reading the first" );
+      dlg.refresh();
+      Assert( done === 1 && locked === 0 && dlg.frameLabel.text.indexOf( "ba_after" ) > 0, done + " " + locked + " " + dlg.frameLabel.text );
+      Slow();
+      during = () => dlg.imageTree.onNodeDoubleClicked( dlg.imageTree.child( Row( "ba_after" ) ) );
+      PickImages( [ "ba_after" ] );
+      dlg.imageTree.onNodeClicked( dlg.imageTree.child( Row( "ba_after" ) ) );
+      dlg.session.m_Looked = [];
+      dlg.refresh();
+      Assert( Order() === "after" && dlg.looking === null && done === 1, "after the double-click: " + Order() );
+      dlg.session.readImage = read;
+      dlg.refresh();
+      Assert( dlg.pictures.length === 1 && dlg.preview.bitmap === dlg.pictures[0], "the new frame is not shown" );
+      dlg.clearFrames();
+      dlg.refresh();
+      Assert( dlg.preview.bitmap === null, "without frames" );
+   } );
    Check( "images are added in the order they were clicked, with the numbers in front; then the correction", () =>
    {
       PickImages( [ "ba_after", "ba_before" ] );
@@ -235,6 +331,47 @@ function Synthetic()
       const note = v.map( q => q.map( u => u.toFixed( 1 ) ).join( "/" ) ).join( ", " );
       Assert( v[0][0] === v[1][0] && Math.abs( v[0][0] - 64 ) < 8 && v[0][1] > v[1][1] + 30 && v[2][0] === 0 && v[2][1] > 200, note );
       return note;
+   } );
+   Check( "a click on an image shows it, a click on a frame the frame, also on one that is selected already; playing stops; what is changed is seen (D424)", () =>
+   {
+      const [ a, b, c ] = dlg.pictures;
+      const image = id => dlg.imageTree.child( Row( id ) );
+      const Shown = () => { dlg.refresh(); return (dlg.preview.bitmap === a) ? "1" : ((dlg.preview.bitmap === b) ? "2" : ((dlg.preview.bitmap === c) ? "3" : dlg.looking)); };
+      Assert( Shown() === "3", "at first " + Shown() );
+      dlg.imageTree.onNodeClicked( image( "ba_after" ) );
+      Assert( Shown() === "ba_after" && dlg.selected.join() === "2", "an image that was selected: " + Shown() );
+      Shot( dlg, "compare-open-image" );
+      dlg.frameTree.onNodeClicked( dlg.frameTree.child( 2 ) );
+      Assert( Shown() === "3", "a frame that was selected: " + Shown() );
+      dlg.setPlaying( true );
+      dlg.imageTree.onNodeClicked( image( "ba_before" ) );
+      Assert( !dlg.playing && Shown() === "ba_before", "while it plays: " + Shown() );
+      dlg.setPlaying( true );
+      Assert( dlg.playing && dlg.looking === null && dlg.preview.bitmap === c, "Play goes back to the frames" );
+      PickFrames( [ 0 ] );
+      Assert( !dlg.playing && Shown() === "1", "a frame while it plays: " + Shown() );
+      // a click that takes a selection back is no wish to see it
+      image( "ba_before" ).selected = false;
+      dlg.imageTree.onNodeClicked( image( "ba_before" ) );
+      Assert( Shown() === "1", "an image that was taken back" );
+      // what only frames show brings the frame back; the look's stretch does not
+      const Back = ( what, fn, to ) =>
+      {
+         dlg.lookAt( "ba_after" );
+         Assert( Shown() === "ba_after", "before " + what );
+         fn();
+         Assert( dlg.looking === to, what + ": " + dlg.looking );
+      };
+      Back( "a name", () => dlg.setCaption( "x" ), null );
+      Back( "the first name again", () => dlg.setCaption( "ba_before" ), null );
+      Back( "a time", () => dlg.setOwnTime( 2 ), null );
+      Back( "no time", () => dlg.setOwnTime( null ), null );
+      Back( "the names' place", () => dlg.setLook( "place", "bottomLeft" ), null );
+      Back( "Whole image", () => dlg.setWhole(), null );
+      Back( "a step", () => dlg.step( -1 ), null );
+      Back( "the stretch", () => dlg.setLook( "stretch", MLR_ANIM_BASIC ), "ba_after" );
+      PickFrames( [ 2 ] );
+      Assert( Shown() === "3" && dlg.session.frames.every( f => f.seconds === null ), "at the end" );
    } );
    Check( "boosted is brighter, none leaves a linear image dark; a frame's own stretch wins", () =>
    {
@@ -334,6 +471,7 @@ function Synthetic()
       Assert( before[0] > 200 && now[0] < 90 && Math.abs( now[1] - before[1] ) < 1 && Math.abs( now[2] - before[2] ) < 1 && Star( 1 ) > 200, note );
       Assert( runs.join() === "TestStars:900x1l", "the runs: " + runs.join() );
       Assert( dlg.frameTree.child( 0 ).text( 3 ) === "yes" && dlg.frameTree.child( 1 ).text( 3 ) === "" && dlg.starlessCheck.checked, "the list" );
+      Assert( dlg.frameTree.child( 0 ).text( 1 ) === "ba_before starless" && dlg.captionEdit.text === "ba_before starless" && dlg.session.frames[1].caption === "ba_after", "the name (D425): " + dlg.captionEdit.text );
       Shot( dlg, "compare-starless" );
       // a part, the whole again, off and on, a copy of the frame: no further run
       dlg.setRegion( 300, 200, 700, 500 );
@@ -342,7 +480,7 @@ function Synthetic()
       dlg.setWhole();
       dlg.refresh();
       Tick( false );
-      Assert( Star( 0 ) === before[0], "the star is not back" );
+      Assert( Star( 0 ) === before[0] && dlg.captionEdit.text === "ba_before", "the star is not back, or the name: " + dlg.captionEdit.text );
       Tick( true );
       dlg.duplicateFrames();
       dlg.refresh();
@@ -356,6 +494,7 @@ function Synthetic()
       PickFrames( [ 0, 1, 2 ] );
       Tick( true );
       Assert( runs.length === 2 && Star( 1 ) < 90 && dlg.pictures[2] === correction && !dlg.session.frames[2].starless, runs.join() + " " + Star( 1 ) );
+      Assert( dlg.session.frames.map( f => f.caption ).join() === "ba_before starless,ba_after starless,Correction", "the names: " + dlg.session.frames.map( f => f.caption ).join() );
       // another tool; one that fails
       dlg.starToolCombo.onItemSelected( 1 );
       dlg.refresh();
@@ -367,6 +506,7 @@ function Synthetic()
       const said = dlg.statusLabel.text;
       Assert( runs.length === 6 && dlg.session.frames.every( f => !f.starless ) && !dlg.starlessCheck.checked &&
               said.indexOf( "The stars of ba_before and ba_after could not be removed: TestStars did not finish." ) === 0, runs.length + ": " + said );
+      Assert( dlg.session.frames.map( f => f.caption ).join() === "ba_before,ba_after,Correction" && dlg.captionEdit.text === "ba_before", "the names after the tool failed" );
       answer = true;
       dlg.setWhole();
       Tick( false );
@@ -535,6 +675,25 @@ function Synthetic()
       Assert( r !== null && File.extractExtension( r.path ) === ".gif", dlg.statusLabel.text );
       return dlg.statusLabel.text + " " + T.value.toFixed( 2 ) + " s";
    } );
+   Check( "WebM of the same frames, in three rounds; its controls (D426)", () =>
+   {
+      const Format = k =>
+      {
+         dlg.formatCombo.currentItem = k;
+         dlg.formatCombo.onItemSelected( k );
+         return [ dlg.qualityEdit.enabled, dlg.roundsEdit.enabled ].join();
+      };
+      const enabled = [ Format( 0 ), Format( 1 ), Format( 2 ) ];
+      Assert( enabled.join( " " ) === "true,false false,false true,true", "the controls: " + enabled.join( " " ) );
+      Assert( dlg.roundsEdit.value === 5, "rounds at first: " + dlg.roundsEdit.value );
+      dlg.roundsEdit.setValue( 3 );
+      dlg.qualityEdit.setValue( 90 );
+      const r = dlg.create();
+      dlg.qualityEdit.setValue( 100 );
+      Assert( r !== null && File.extractExtension( r.path ) === ".webm" && r.rounds === 3 && Math.abs( r.bytes/whole.bytes - 3 ) < 0.1, dlg.statusLabel.text );
+      Assert( dlg.statusLabel.text.indexOf( "3.00 s a round, 3 rounds, " ) > 0, dlg.statusLabel.text );
+      return dlg.statusLabel.text;
+   } );
    Check( "different sizes, grey with colour: the largest size, the smaller image in the middle on black", () =>
    {
       dlg.clearFrames();
@@ -555,13 +714,16 @@ function Synthetic()
       Assert( Mean( a, BX + 300, BY - 60, 1 ) > Mean( b, BX + 300, BY - 60, 1 ) + 30, "the reflection" );
       Assert( dlg.statusLabel.text.indexOf( "500 x 400" ) > 0, dlg.statusLabel.text );
       dlg.nameEdit.text = "mixed";
+      dlg.roundsEdit.setValue( 1 );
+      const v = dlg.create();
+      dlg.formatCombo.currentItem = 1;
       const g = dlg.create();
       dlg.formatCombo.currentItem = 0;
       const w = dlg.create();
       dlg.pictures.forEach( ( p, k ) => p.save( folder + "/mixed-" + (k + 1) + ".png" ) );
       CoreApplication.processEvents();
       Shot( dlg, "compare-mixed" );
-      return "GIF " + MLRAnimBytesText( g.bytes ) + ", WebP " + MLRAnimBytesText( w.bytes ) + "; " + dlg.statusLabel.text;
+      return "GIF " + MLRAnimBytesText( g.bytes ) + ", WebP " + MLRAnimBytesText( w.bytes ) + ", WebM " + MLRAnimBytesText( v.bytes ) + "; " + dlg.statusLabel.text;
    } );
    Check( "a part of the images: a rectangle dragged over the preview, again in it, Whole image", () =>
    {
@@ -639,7 +801,8 @@ function Synthetic()
    {
       dlg.setLook( "stretch", 42 );
       dlg.setLook( "linked", true );
-      dlg.formatCombo.currentItem = 1;
+      dlg.formatCombo.currentItem = 2;
+      dlg.roundsEdit.setValue( 7 );
       dlg.longestEdit.onValueUpdated( 777 );
       dlg.secondsEdit.onValueUpdated( 0.7 );
       dlg.setLook( "place", "topRight" );
@@ -648,8 +811,8 @@ function Synthetic()
       dlg.hide();
       const d = new MLRCompareDialog( { auto: false } );
       const got = [ d.stretch.combo.itemText( d.stretch.combo.currentItem ), d.stretch.slider.value, d.linkedCheck.checked, d.formatCombo.currentItem, d.longestEdit.value, d.secondsEdit.value, d.openCheck.checked, d.folder === folder,
-                     d.placeCombo.currentItem, d.session.starTool, d.starToolCombo.currentItem ];
-      Assert( got.join() === "STF 42,42,true,1,777,0.7,false,true,2,OtherStars,1", got.join() );
+                     d.placeCombo.currentItem, d.session.starTool, d.starToolCombo.currentItem, d.roundsEdit.value ];
+      Assert( got.join() === "STF 42,42,true,2,777,0.7,false,true,2,OtherStars,1,7", got.join() );
       d.start();
       d.addImages( [ "ba_before", "ba_after" ] );
       const run = d.m_Run;
@@ -724,6 +887,21 @@ function Own( paths, starless )
          Assert( dlg.session.frames.every( f => f.starless === (f.source.length === 1) ), dlg.statusLabel.text );
          without = ", without stars by " + dlg.session.starTool + " " + T.value.toFixed( 1 ) + " s";
       }
+      T.reset();
+      const looks = dlg.session.images.map( q =>
+      {
+         dlg.session.m_Looked = [];
+         dlg.session.m_PlanesOf = "";
+         T.reset();
+         dlg.lookAt( q.id );
+         dlg.session.readImage( q.id );
+         const p = dlg.session.imagePicture( q.id ).bitmap;
+         p.save( s_OutDir + "/compare-own-open-" + q.id + ".png" );
+         return T.value.toFixed( 2 );
+      } );
+      without += ", an open image " + looks.join( " and " ) + " s";
+      dlg.showFrame( 0 );
+      dlg.refresh();
       dlg.show();
       CoreApplication.processEvents();
       Shot( dlg, "compare-own" );
@@ -739,7 +917,7 @@ function Own( paths, starless )
             dlg.pictures.forEach( ( p, k ) => p.save( s_OutDir + "/compare-own-amount" + v + "-" + (k + 1) + ".png" ) );
       }
       const times = [ "a stretch " + (drawing/6).toFixed( 3 ) + " s" ];
-      for ( const f of [ 0, 1 ] )
+      for ( const f of [ 0, 1, 2 ] )
       {
          T.reset();
          dlg.formatCombo.currentItem = f;

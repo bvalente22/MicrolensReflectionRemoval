@@ -325,10 +325,38 @@ Test( "Compare: frames move, are doubled and removed, one or several at once", (
    assert.equal( Text( F.MLRAnimRemove( list, [ 0, 1, 2, 3, 4 ] ) ), " " );
 } );
 
+Test( "Compare (D425): Starless puts ' starless' after a frame's name, once, and takes only its own away", () =>
+{
+   const Frame = ( caption, source ) => ( { source: source || [ "a" ], starless: false, named: false, caption } );
+   const f = Frame( "M42" );
+   const Set = ( q, on ) => { const r = F.MLRAnimSetStarless( q, on ); return [ r, q.starless, q.caption ].join(); };
+   assert.equal( Set( f, true ), "true,true,M42 starless" );
+   assert.equal( Set( f, true ), "false,true,M42 starless" );
+   const copy = F.MLRAnimDuplicate( [ f ], [ 0 ] ).frames[1];
+   assert.equal( Set( f, false ), "true,false,M42" );
+   assert.equal( Set( f, false ), "false,false,M42" );
+   assert.equal( Set( copy, false ), "true,false,M42" );
+   // typed over meanwhile
+   Set( f, true );
+   f.caption = "Before starless";
+   assert.equal( Set( f, false ), "true,false,Before" );
+   Set( f, true );
+   f.caption = "Without stars";
+   assert.equal( Set( f, false ), "true,false,Without stars" );
+   // a name that ends so by itself, none, a space at its end, a correction
+   const own = Frame( "M42 Starless" );
+   assert.equal( Set( own, true ), "true,true,M42 Starless" );
+   assert.equal( Set( own, false ), "true,false,M42 Starless" );
+   assert.equal( Set( Frame( "" ), true ), "true,true," );
+   assert.equal( Set( Frame( "Before " ), true ), "true,true,Before starless" );
+   assert.equal( Set( Frame( "Correction", [ "a", "b" ] ), true ), "false,false,Correction" );
+} );
+
 Test( "Compare: a file's name holds nothing a file system refuses", () =>
 {
    assert.equal( F.MLRAnimFileName( "M42: a/b?.WEBP" ), "M42_ a_b_" );
    assert.equal( F.MLRAnimFileName( "x.gif" ), "x" );
+   assert.equal( F.MLRAnimFileName( "x.webm" ), "x" );
    assert.equal( F.MLRAnimFileName( " \\ .. " ), "_" );
    assert.equal( F.MLRAnimFileName( "" ), "compare" );
 } );

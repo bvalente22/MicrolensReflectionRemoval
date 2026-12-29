@@ -18,7 +18,7 @@
 
 #feature-icon  @script_icons_dir/MicrolensReflectionRemoval.svg
 
-#feature-info  Makes an animated picture (WebP or GIF) of open images, to show \
+#feature-info  Makes an animated picture (WebP or GIF) or a WebM video of open images, to show \
    how well a correction worked: before, after, and the correction alone. The \
    images can be linear or stretched, grey or in colour, and of different \
    sizes. Each frame has its own time, can show the name of its file, and can \
@@ -35,6 +35,7 @@ CoreApplication.ensureMinimumVersion( 1, 9, 6 );
 
 #include "core/MLRAnimFrames.js"
 #include "core/MLRAnimGif.js"
+#include "core/MLRAnimWebM.js"
 #include "core/MLRAnimWebP.js"
 
 #ifndef MLR_CORE_ONLY

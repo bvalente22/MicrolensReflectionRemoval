@@ -103,7 +103,7 @@ const PAGES = [
      description: [ "What the script is for", "When to run it", "Step by step" ], usage: [ "The window, control by control" ],
      loose: true, links: { "user-guide.md": ID, "quick-start.md": ID } },
    { id: ANIM_ID, guide: ANIM_GUIDE, quickStart: null,
-     keywords: [ "before and after", "comparison", "blink", "animation", "WebP", "GIF", "correction", "reflection", "microlens" ],
+     keywords: [ "before and after", "comparison", "blink", "animation", "video", "WebP", "GIF", "WebM", "correction", "reflection", "microlens" ],
      description: [ "What the script is for", "Step by step" ], usage: [ "The window, control by control" ],
      loose: true, links: { "user-guide.md": ID, "quick-start.md": ID } }
 ];

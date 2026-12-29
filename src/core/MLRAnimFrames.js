@@ -29,6 +29,7 @@
 
 #define MLR_ANIM_SECONDS_MIN        0.05
 #define MLR_ANIM_SECONDS_MAX        60
+#define MLR_ANIM_ROUNDS_MAX         100    // of a video
 #define MLR_ANIM_SIDE_MIN           100
 #define MLR_ANIM_SIDE_MAX           4000
 #define MLR_ANIM_REGION_MIN         16     // a smaller part is taken for a click
@@ -51,6 +52,8 @@
 var MLR_ANIM_STRETCHES = [ { text: "None", amount: 0, light: 0 }, { text: "Basic STF", amount: MLR_DISPLAY_PRESETS[1].slider, light: 0.35 },
                            { text: "Boosted STF", amount: MLR_DISPLAY_PRESETS[2].slider, light: 0.65 } ];
 var MLR_ANIM_BASIC = MLR_ANIM_STRETCHES[1].amount;
+
+var MLR_ANIM_STARLESS_NAME = " starless";   // after the name of a frame without its stars
 
 /*
  * Processes that leave an image stretched, as an image's history names them.
@@ -518,12 +521,37 @@ function MLRAnimRemove( frames, selected )
 }
 
 /*
+ * Shows a frame with or without its stars; its name says so (D425): " starless"
+ * comes after it, unless it ends so already or there is none, and only what was
+ * put there goes again. Returns whether anything changed.
+ */
+function MLRAnimSetStarless( frame, on )
+{
+   if ( frame.source.length > 1 || frame.starless === on )
+      return false;
+   const ends = frame.caption.toLowerCase().endsWith( MLR_ANIM_STARLESS_NAME );
+   if ( on && !ends && frame.caption.trim().length > 0 )
+   {
+      frame.caption = frame.caption.replace( /\s+$/, "" ) + MLR_ANIM_STARLESS_NAME;
+      frame.named = true;
+   }
+   else if ( !on )
+   {
+      if ( frame.named && ends )
+         frame.caption = frame.caption.substring( 0, frame.caption.length - MLR_ANIM_STARLESS_NAME.length );
+      frame.named = false;
+   }
+   frame.starless = on;
+   return true;
+}
+
+/*
  * A file's name as typed, without an extension of ours and without what file
  * systems do not take.
  */
 function MLRAnimFileName( text )
 {
-   const name = String( text ).replace( /\.(webp|gif)$/i, "" ).replace( /[\x00-\x1f<>:"|?*\x5c\x2f]/g, "_" ).replace( /[. ]+$/, "" ).trim();
+   const name = String( text ).replace( /\.(webp|gif|webm)$/i, "" ).replace( /[\x00-\x1f<>:"|?*\x5c\x2f]/g, "_" ).replace( /[. ]+$/, "" ).trim();
    return (name.length > 0) ? name : "compare";
 }
 

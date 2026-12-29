@@ -1,6 +1,6 @@
 # MLR Compare: show what a correction did
 
-Makes an animated picture of images that are open in PixInsight, one after the other in the same place: before, after, and the correction alone. The result is one file, WebP or GIF, for a web page, a forum or a message.
+Makes an animated picture of images that are open in PixInsight, one after the other in the same place: before, after, and the correction alone. The result is one file for a web page, a forum or a message: an animated WebP or GIF, or a WebM video.
 
 It is the third script of [MicrolensReflectionRemoval](user-guide.md) and comes with it, in the same menu: **Script > MLR > MLR Compare**. **Help**, at the bottom of its window, shows this page.
 
@@ -25,7 +25,7 @@ Open the images you want to compare: for a correction, the original and the corr
 
 ### 1. Open Images
 
-1. **Click the first image, then the others with Ctrl held down.** The numbers in front show the order in which they will appear: the order of your clicks.
+1. **Click the first image, then the others with Ctrl held down.** The preview shows the image you clicked last, brightened when it is linear. The numbers in front show the order in which the images will appear: the order of your clicks.
 2. **Press Add.** The images are now frames, and the preview shows the first of them.
 3. **Press Add correction** for a frame that shows only what the correction took away. Select the image before and the image after for it, in this order; if you have just added them, they are still selected.
 
@@ -34,7 +34,7 @@ Open the images you want to compare: for a correction, the original and the corr
 1. **Press Play** under the preview to see the animation with its times.
 2. **Change the order** with **Up** and **Down**. **Duplicate** shows an image once more, for example the image before again at the end. **Remove** takes a frame out.
 3. **Set the time.** **Seconds per frame** is for all frames. To hold one frame longer, select it, tick **This one** and give its own time.
-4. **Tick Starless** for a frame that you want to see without its stars. Faint reflections are much easier to see then. Tick it for the image before and the image after alike, or show each of them twice, with its stars and without. The first time, the star removal tool takes a few seconds for each image with a graphics card, and some minutes without one.
+4. **Tick Starless** for a frame that you want to see without its stars. Faint reflections are much easier to see then. Tick it for the image before and the image after alike, or show each of them twice, with its stars and without. The frame's name then ends in "starless". The first time, the star removal tool takes a few seconds for each image with a graphics card, and some minutes without one.
 5. **Give the frames short names** if you like: select a frame and type under **Its name**, for example Before and After instead of two long file names.
 
 ### 3. Look
@@ -45,7 +45,7 @@ Open the images you want to compare: for a correction, the original and the corr
 
 ### 4. Output
 
-1. **Choose the format:** **Animated WebP** for web pages, **Animated GIF** where WebP is not taken.
+1. **Choose the format:** **Animated WebP** for web pages, **Animated GIF** where WebP is not taken, **WebM video** where a site takes videos. AstroBin, for example, lists GIF and WebM among the files it takes, but not WebP.
 2. **Set the longest side** of the picture in pixels. 1200 suits most web pages.
 3. **Choose the folder** and the file's name, and press **Create**. With **Open the folder when done** ticked, the folder opens with the new file in it. The window stays open, so you can change something and write another file.
 
@@ -55,13 +55,15 @@ Open the images you want to compare: for a correction, the original and the corr
 
 ### The preview
 
-- **The picture** is the frame exactly as it will be written: its size, its brightness and its name. A small picture is shown enlarged, and a large one reduced, to fill the space.
-- **Drag a rectangle** over it to keep only that part of the images, in every frame. You can do it again inside the part. **Whole image** goes back to all of it.
+- **It shows what you clicked last,** in either list: a frame, or an open image. The line under it says which. Changing a frame, or pressing **Play**, brings the frame back.
+- **A frame** is shown exactly as it will be written: its size, its brightness and its name. A small picture is shown enlarged, and a large one reduced, to fill the space.
+- **An open image** is shown whole and without a name. A linear one is brightened as step 3 says, but at least with **Basic STF**: without a stretch it would be almost black. Images with the same background are brightened alike, so you can click before and after in turn to compare them.
+- **Drag a rectangle** over a frame to keep only that part of the images, in every frame. You can do it again inside the part. **Whole image** goes back to all of it.
 - **Play** runs through the frames with their times, and **Stop** ends that. **<** and **>** go one frame back or on.
 
 ### The open images
 
-The list shows the images that are open in PixInsight, with their size and kind:
+The list shows the images that are open in PixInsight, with their size and kind. Click one to see it in the preview.
 
 - **Grey** or **Colour**. An animation can hold both.
 - **Linear** or **stretched**. An image counts as stretched when its history has a stretch in it, or when its background is bright. If the script is wrong about an image, choose the stretch of its frame yourself (**Its stretch**).
@@ -77,7 +79,7 @@ The list shows the images that are open in PixInsight, with their size and kind:
 - **This one:** a time of its own for the selected frames. Untick it to give them the time of all frames again.
 - **Its stretch:** how the selected frames are brightened, whatever step 3 says. Choose from the list, or move the slider for an amount of its own. For a correction, **None** shows its light evenly from black to white, and the more you give, the more its faint parts are lifted. **As set in 3 Look**, or a double-click on the slider, takes the frame's own stretch away again.
 - **Starless:** shows the selected frames without their stars. The script uses the same tools as MicrolensReflectionRemoval: StarXTerminator, StarNet2 or MLStarExtraction. When more than one of them is installed, a list beside the box offers the choice, for all frames. The tool works on a copy of the image, once for each image, and your images keep their stars. The brightness stays as it was, so only the stars go. What a tool leaves of a very bright star stays in the picture. A correction needs no star removal, because the stars are the same before and after and cancel: the box does nothing for it.
-- **Its name:** the text shown in the frame. At first it is the image's file name, or its identifier when it was never saved.
+- **Its name:** the text shown in the frame. At first it is the image's file name, or its identifier when it was never saved. **Starless** puts "starless" after it, and unticking it takes that away again. You can change the name afterwards.
 - **The column Stretch** says how each frame is brightened. "Basic STF, as 1" means: exactly as frame 1. "STF 37" is an amount set with the slider.
 
 ### The look
@@ -92,11 +94,13 @@ The list shows the images that are open in PixInsight, with their size and kind:
 
 ### The output
 
-- **Animated WebP** files are small and in full colour, and every current web browser shows them. **Quality** goes from 1 to 100; at 100 every pixel is kept exactly.
+- **Animated WebP** files are small and in full colour, and every current web browser shows them. With **Quality** at 100 every pixel is kept exactly.
 - **Animated GIF** files work everywhere, also in old programs and forums. They hold at most 255 colours, so smooth colours are made of fine dots, and the files are larger. Grey images look the same as in WebP.
+- **WebM video** files are small and in full colour too, for sites that take videos; current web browsers play them. A video ends, unless the player starts it again: **Rounds** says how often all frames are shown before that, from 1 to 100. The time of each frame is kept to a twentieth of a second.
+- **Quality:** for WebP and WebM, from 1 to 100. Lower values make smaller files, and 90 is hard to tell from 100.
 - **Longest side:** from 100 to 4000 pixels. Images are made smaller for it, but never larger.
 - **Images of different sizes:** the picture is as wide as the widest image and as high as the highest one. Smaller images lie in its middle, not enlarged, and the space around them is black.
-- **The file** repeats without end. A file that is there already is never replaced: the new one gets a number.
+- **The file:** an animated WebP or GIF repeats without end. A file that is there already is never replaced: the new one gets a number.
 - **Open the folder when done** shows the folder in your system's file browser.
 
 What you set is kept for the next time, also the folder. The frames are not.
@@ -119,4 +123,4 @@ What you set is kept for the next time, also the folder. The frames are not.
 - **The images are not aligned.** Before and after must show the same part of the sky in the same place. Register them first if they do not.
 - **Only whole images are listed,** no previews. Drag a rectangle over the picture for a part.
 - **The open images are read when the window opens.** To add one that you open later, close the window and start the script again.
-- **An animated picture has no sound and no pause button.** For long sequences a video is better.
+- **An animated picture has no pause button.** For long sequences choose **WebM video**.

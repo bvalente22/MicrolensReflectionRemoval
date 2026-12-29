@@ -23,7 +23,9 @@
  *                                   longest and seconds as wanted
  *    session.prepare()              reads what the frames need
  *    session.pictures()             a Bitmap per frame, as it is written
- *    r = session.write( { folder, name, format, quality } )
+ *    session.readImage( id )        reads an open image to look at it (D424)
+ *    session.imagePicture( id )     { bitmap, amount }: the image, brightened
+ *    r = session.write( { folder, name, format, quality, rounds } )
  *
  * A frame's source is one image ([ id ]) or a correction ([ before, after ]).
  * The images are only read. A frame can be shown without its stars (D422): the
@@ -41,6 +43,7 @@
 #include "MLRStarRemoval.js"
 #include "../core/MLRAnimFrames.js"
 #include "../core/MLRAnimGif.js"
+#include "../core/MLRAnimWebM.js"
 #include "../core/MLRAnimWebP.js"
 
 #define MLR_ANIM_SAMPLE_ROWS     256       // the background: from this many rows
@@ -50,16 +53,26 @@
 #define MLR_ANIM_CAPTION_MIN     11        // pixels
 #define MLR_ANIM_CAPTION_MAX     48
 #define MLR_ANIM_CAPTION_BOX     0xb0000000
+#define MLR_ANIM_LOOK_SIDE       1200      // an open image is looked at in this size at most
+#define MLR_ANIM_LOOK_KEPT       8         // and so many of them stay read
 
-var MLR_ANIM_FORMATS = [ { key: "webp", text: "Animated WebP", extension: ".webp" }, { key: "gif", text: "Animated GIF", extension: ".gif" } ];
+/*
+ * most: the largest quality (0: it has none); video: it ends, after so many
+ * rounds. WebP's 100 is another way of writing, without loss, that a video does
+ * not know.
+ */
+var MLR_ANIM_FORMATS = [ { key: "webp", text: "Animated WebP", extension: ".webp", most: 100, video: false },
+                         { key: "gif", text: "Animated GIF", extension: ".gif", most: 0, video: false },
+                         { key: "webm", text: "WebM video", extension: ".webm", most: 99, video: true } ];
 
 /*
  * A frame of a source, with its caption; seconds and stretch null: as set for
- * all frames; starless: shown without its stars (one image only).
+ * all frames; starless: shown without its stars (one image only); named: whether
+ * the caption was given its " starless" by the script (MLRAnimSetStarless()).
  */
 function MLRAnimFrame( source, caption )
 {
-   return { source: source.slice(), seconds: null, stretch: null, starless: false, caption };
+   return { source: source.slice(), seconds: null, stretch: null, starless: false, named: false, caption };
 }
 
 /*
@@ -209,6 +222,7 @@ var MLRAnimSession = class
       this.m_Planes = {};        // per part at the present region and size
       this.m_PlanesOf = "";
       this.m_Bitmaps = {};
+      this.m_Looked = [];        // the open images looked at: { id, planes }, the last one at the end
    }
 
    // -------------------------------------------------------------------------
@@ -378,7 +392,7 @@ var MLRAnimSession = class
          this.starNote = "The stars of " + failed.join( " and " ) + " could not be removed: " + r.reason + ". The Process Console says more.";
          for ( const f of this.frames )
             if ( f.source.indexOf( q.id ) >= 0 )
-               f.starless = false;
+               MLRAnimSetStarless( f, false );
       }
    }
 
@@ -400,6 +414,30 @@ var MLRAnimSession = class
    ready()
    {
       return this.frames.length === 0 || (this.m_PlanesOf === this.m_Place() && this.m_Parts().every( p => this.m_Planes[p.key] !== undefined ));
+   }
+
+   /*
+    * An image's planes: a region of the canvas, reduced to the size out. whole:
+    * read from these whole channels, null: from the image itself.
+    */
+   m_Read( q, whole, canvas, region, out )
+   {
+      const planes = [];
+      for ( let c = 0; c < q.channels; ++c )
+      {
+         const r = new MLRAnimReducer( q, MLRAnimPlace( canvas, q ), region, out );
+         const w = r.x1 - r.x0;
+         const rows = Math.max( 1, Math.floor( MLR_ANIM_STRIP_SAMPLES/Math.max( 1, w ) ) );
+         for ( let y = (w > 0) ? r.y0 : r.y1; y < r.y1; y += rows )
+         {
+            MLRHeartbeat( "read" );
+            const n = Math.min( rows, r.y1 - y );
+            r.addRows( (whole !== null) ? MLRAnimPart( whole[c], q.width, r.x0, y, r.x1, y + n ) :
+                                          q.view.image.toFloat32Array( r.x0, y, r.x1, y + n, c ), y, n );
+         }
+         planes.push( r.result() );
+      }
+      return planes;
    }
 
    /*
@@ -425,25 +463,70 @@ var MLRAnimSession = class
       {
          if ( this.m_Planes[p.key] !== undefined )
             continue;
-         const q = p.image;
-         const whole = p.starless ? this.m_Stars[p.key] : null;
-         const planes = [];
-         for ( let c = 0; c < q.channels; ++c )
-         {
-            const r = new MLRAnimReducer( q, MLRAnimPlace( canvas, q ), region, out );
-            const w = r.x1 - r.x0;
-            const rows = Math.max( 1, Math.floor( MLR_ANIM_STRIP_SAMPLES/Math.max( 1, w ) ) );
-            for ( let y = (w > 0) ? r.y0 : r.y1; y < r.y1; y += rows )
-            {
-               MLRHeartbeat( "read" );
-               const n = Math.min( rows, r.y1 - y );
-               r.addRows( (whole !== null) ? MLRAnimPart( whole[c], q.width, r.x0, y, r.x1, y + n ) :
-                                             q.view.image.toFloat32Array( r.x0, y, r.x1, y + n, c ), y, n );
-            }
-            planes.push( r.result() );
-         }
-         this.m_Planes[p.key] = planes;
+         const looked = (!p.starless && place === this.m_LookPlace( p.image )) ? this.m_Looked.find( l => l.id === p.image.id ) : undefined;
+         this.m_Planes[p.key] = (looked !== undefined) ? looked.planes : this.m_Read( p.image, p.starless ? this.m_Stars[p.key] : null, canvas, region, out );
       }
+   }
+
+   // -------------------------------------------------------------------------
+   // Looking at an open image (D424)
+   // -------------------------------------------------------------------------
+
+   m_LookSize( q )
+   {
+      return MLRAnimOutputSize( q, MLR_ANIM_LOOK_SIDE );
+   }
+
+   /*
+    * What m_Place() is when the frames show this image as it is looked at.
+    */
+   m_LookPlace( q )
+   {
+      const canvas = MLRAnimCanvas( [ q ] );
+      return JSON.stringify( [ canvas, MLRAnimRegion( canvas, null ), this.m_LookSize( q ) ] );
+   }
+
+   /*
+    * An open image's planes, the whole of it, when they were read already for
+    * looking at it or for a frame, else null.
+    */
+   m_LookPlanes( q )
+   {
+      const looked = this.m_Looked.find( l => l.id === q.id );
+      if ( looked !== undefined )
+         return looked.planes;
+      return (this.m_PlanesOf === this.m_LookPlace( q )) ? (this.m_Planes[q.id] || null) : null;
+   }
+
+   imageRead( id )
+   {
+      return this.m_LookPlanes( this.image( id ) ) !== null;
+   }
+
+   readImage( id )
+   {
+      const q = this.image( id );
+      const planes = this.m_LookPlanes( q );
+      const canvas = MLRAnimCanvas( [ q ] );
+      const read = (planes !== null) ? planes : this.m_Read( q, null, canvas, MLRAnimRegion( canvas, null ), this.m_LookSize( q ) );
+      this.m_Looked = this.m_Looked.filter( l => l.id !== id ).concat( [ { id, planes: read } ] ).slice( -MLR_ANIM_LOOK_KEPT );
+   }
+
+   /*
+    * An open image that was read, without a name: a linear one with the stretch of
+    * the look, but never less than the basic one, or it would be black; images
+    * with the same background are brightened alike here too. Returns { bitmap,
+    * amount (of the stretch) }.
+    */
+   imagePicture( id )
+   {
+      const q = this.image( id );
+      const size = this.m_LookSize( q );
+      const s = MLRAnimStretches( this.images.map( i => ( { stretch: null, linear: i.linear, stats: i.stats, correction: false, light: i.stats.light } ) ),
+                                  Object.assign( {}, this.look, { stretch: Math.max( MLR_ANIM_BASIC, this.look.stretch ) } ) )[this.images.indexOf( q )];
+      const bitmap = new Bitmap( size.width, size.height );
+      MLRAnimPixels( this.m_LookPlanes( q ), s, size.width, size.height, new Uint32Array( bitmap.pixelData() ) );
+      return { bitmap, amount: s.amount };
    }
 
    /*
@@ -518,9 +601,10 @@ var MLRAnimSession = class
    // -------------------------------------------------------------------------
 
    /*
-    * Writes the animation: o: { folder, name, format (a key), quality (WebP: 1
-    * ... 100, 100 without loss) }. An older file is never replaced. Returns {
-    * path, bytes, width, height, frames, seconds }.
+    * Writes the animation: o: { folder, name, format (a key), quality (1 ... 100;
+    * WebP: 100 without loss; not for GIF), rounds (of a video) }. An older file is
+    * never replaced. Returns { path, bytes, width, height, frames, seconds (of one
+    * round), rounds (0: without end) }.
     */
    write( o )
    {
@@ -529,20 +613,29 @@ var MLRAnimSession = class
       const pictures = this.pictures();
       const seconds = this.frames.map( f => this.secondsOf( f ) );
       const size = this.size();
-      const bytes = (format.key === "gif") ? MLRGifAnimation( seconds, k => new Uint32Array( pictures[k].pixelData() ), size.width, size.height, 0 ) :
-                                             this.m_WebP( pictures, seconds, o.quality );
+      const rounds = format.video ? Math.max( 1, Math.min( MLR_ANIM_ROUNDS_MAX, Math.round( o.rounds ) ) ) : 0;
+      let bytes = null;
+      if ( format.key === "gif" )
+         bytes = MLRGifAnimation( seconds, k => new Uint32Array( pictures[k].pixelData() ), size.width, size.height, rounds );
+      else
+      {
+         const files = this.m_Files( pictures, Math.max( 1, Math.min( format.most, Math.round( o.quality ) ) ) );
+         const frames = files.map( ( b, k ) => ( { bytes: b, seconds: seconds[k] } ) );
+         bytes = format.video ? MLRWebMVideo( frames, rounds ) : MLRWebPAnimation( frames, rounds );
+      }
       const path = MLRAnimFreePath( o.folder, MLRAnimFileName( o.name ), format.extension );
       File.writeFile( path, bytes );
-      return { path, bytes: bytes.length, width: size.width, height: size.height, frames: pictures.length, seconds: this.total() };
+      return { path, bytes: bytes.length, width: size.width, height: size.height, frames: pictures.length, seconds: this.total(), rounds };
    }
 
    /*
-    * PixInsight writes each picture as a file of its own; they are joined here.
+    * PixInsight writes each picture as a WebP file of its own, to be joined: the
+    * bytes of each, the same ones for a picture that is there twice.
     */
-   m_WebP( pictures, seconds, quality )
+   m_Files( pictures, quality )
    {
       const done = [];
-      return MLRWebPAnimation( pictures.map( ( bitmap, k ) =>
+      return pictures.map( ( bitmap, k ) =>
       {
          let one = done.find( d => d.bitmap === bitmap );
          if ( one === undefined )
@@ -551,7 +644,7 @@ var MLRAnimSession = class
             const path = MLRAnimFreePath( File.systemTempDirectory, "mlr_compare_" + Date.now() + "_" + k, ".webp" );
             try
             {
-               bitmap.save( path, Math.max( 1, Math.min( 100, Math.round( quality ) ) ) );
+               bitmap.save( path, quality );
                one = { bitmap, bytes: MLRAnimReadBytes( path ) };
             }
             finally
@@ -561,8 +654,8 @@ var MLRAnimSession = class
             }
             done.push( one );
          }
-         return { bytes: one.bytes, seconds: seconds[k] };
-      } ), 0 );
+         return one.bytes;
+      } );
    }
 };
 

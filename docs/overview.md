@@ -26,7 +26,7 @@ A PixInsight script that finds and removes the **microlens reflection pattern** 
 
 **A second script, MLR FixStarGlow,** comes with it. It works on the linear colour image made from the corrected red, green and blue: the remains of the ghosts differ from filter to filter, so the star's glow can have green or red parts there. The script finds the corrected stars, measures the star's own colour close to it, and brings the glow to that colour. It has a page of its own: `docs/fixstarglow.md`.
 
-**A third script, MLR Compare,** makes an animated picture (WebP or GIF) of open images to show what a correction did: before, after, and the correction alone, which it works out itself. It takes linear and stretched images, grey and in colour, of any size. Linear images are brightened for the picture only, and images with the same background in exactly the same way, so that only what was corrected changes. Any frame can be shown without its stars, by the star removal tools that the main script uses too. Its page: `docs/compare.md`.
+**A third script, MLR Compare,** makes an animated picture (WebP or GIF) or a WebM video of open images to show what a correction did: before, after, and the correction alone, which it works out itself. It takes linear and stretched images, grey and in colour, of any size. Linear images are brightened for the picture only, and images with the same background in exactly the same way, so that only what was corrected changes. Any frame can be shown without its stars, by the star removal tools that the main script uses too. Its page: `docs/compare.md`.
 
 ## How the reflections are found
 

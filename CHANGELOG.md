@@ -4,6 +4,18 @@ All notable changes to this project are documented here. The format follows [Kee
 
 Every copy that is handed out has the next number: 1.0.0, 1.0.1, 1.0.2. The number is in the title of the tool's window and beside the buttons at its bottom.
 
+## [1.0.25] - 2026-12-29
+
+### Added
+
+- **MLR Compare shows every image you click** (D424), also those in the list of open images, before they are frames. Linear images are brightened for it, and images with the same background alike.
+- **MLR Compare writes WebM videos** (D426), for sites that take videos. **Rounds** says how often the frames are shown before the video ends.
+
+### Changed
+
+- MLR Compare puts "starless" after a frame's name when you tick **Starless**, and takes it away again when you untick it (D425).
+- A click on a frame while the animation plays stops it and shows that frame.
+
 ## [1.0.24] - 2026-12-29
 
 ### Added
