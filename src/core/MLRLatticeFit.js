@@ -1612,6 +1612,105 @@ function MLRLatticeStateEdgeWidth( state, problem )
    return (state.edgeWidth >= 0) ? state.edgeWidth : problem.edgeWidth;
 }
 
+// D412 (design 8): the bytes of drawn basis images a fit keeps
+#define MLR_FIT_RENDERS_BYTES    134217728
+
+/*
+ * D412: the basis images a fit drew last. A fit asks for the same ones again
+ * (a search that starts where another ended, a golden section run a second
+ * time, a trial that is taken back); they are then not drawn again. map: key ->
+ * { classes, images, bytes }, the one used last at its end; hits: how often one
+ * was there; limit: the bytes kept.
+ */
+function MLRNewLatticeRenders( limit )
+{
+   return { map: new Map(), bytes: 0, hits: 0, limit: (limit > 0) ? limit : MLR_FIT_RENDERS_BYTES };
+}
+
+/*
+ * v (numbers, texts, arrays and plain objects) as text into parts, exactly: two
+ * values that differ in any bit that counts (also -0 and 0) give two texts.
+ * Returns false when v holds a function, which text cannot tell apart.
+ */
+function MLRLatticeRenderKey( v, parts )
+{
+   if ( typeof v === "number" )
+      parts.push( (v === 0 && 1/v < 0) ? "-0" : String( v ) );
+   else if ( typeof v === "string" )
+      parts.push( JSON.stringify( v ) );
+   else if ( typeof v === "function" )
+      return false;
+   else if ( v === null || typeof v !== "object" )
+      parts.push( String( v ) );
+   else if ( Array.isArray( v ) || ArrayBuffer.isView( v ) )
+   {
+      parts.push( "[" );
+      for ( let k = 0; k < v.length; ++k )
+         if ( !MLRLatticeRenderKey( v[k], parts ) )
+            return false;
+      parts.push( "]" );
+   }
+   else
+   {
+      parts.push( "{" );
+      for ( const k of Object.keys( v ) )
+      {
+         parts.push( k );
+         if ( !MLRLatticeRenderKey( v[k], parts ) )
+            return false;
+      }
+      parts.push( "}" );
+   }
+   return true;
+}
+
+/*
+ * MLRRenderLatticeBasisSparse() on a level with the level's work arrays, or the
+ * same images from the fit's last ones (level.renders, null: always drawn).
+ * options: edgeWidth, reflections, classes. The caller may put other images
+ * into the array returned; what an image holds (index, value) is never written.
+ */
+function MLRLatticeRender( level, star, geometry, options )
+{
+   const tile = level.grid.tile;
+   const renders = level.renders;
+   const parts = [];
+   const key = (renders !== null && renders !== undefined &&
+                MLRLatticeRenderKey( [ tile, star, geometry, options ], parts )) ? parts.join( " " ) : null;
+   if ( key !== null )
+   {
+      const kept = renders.map.get( key );
+      if ( kept !== undefined )
+      {
+         ++renders.hits;
+         renders.map.delete( key );
+         renders.map.set( key, kept );
+         return { classes: kept.classes, images: kept.images.slice() };
+      }
+   }
+   const b = MLRRenderLatticeBasisSparse( tile, star, geometry,
+                                          Object.assign( { scratch: level.renderScratch, mark: level.mark, list: level.list }, options ) );
+   if ( key !== null )
+   {
+      let bytes = 2*key.length;
+      for ( const image of b.images )
+         bytes += image.index.byteLength + image.value.byteLength;
+      if ( bytes <= renders.limit )
+      {
+         renders.map.set( key, { classes: b.classes, images: b.images.slice(), bytes } );
+         renders.bytes += bytes;
+         for ( const [ oldest, kept ] of renders.map )
+         {
+            if ( renders.bytes <= renders.limit )
+               break;
+            renders.map.delete( oldest );
+            renders.bytes -= kept.bytes;
+         }
+      }
+   }
+   return b;
+}
+
 /*
  * Sparse basis of a lattice state on a level (grid). The state's maxOrder is
  * used when set, else the automatic one.
@@ -1627,10 +1726,9 @@ function MLRLatticeBasis( level, state, problem )
    const edgeWidth = (state.edgeWidth >= 0) ? state.edgeWidth : problem.edgeWidth;
    const b = (state.copies !== undefined && state.copies !== null && state.copies.length > 0) ?
              MLRLatticeCopiesBasis( level, state, problem, gs, null, edgeWidth ) :
-             MLRRenderLatticeBasisSparse( level.grid.tile, gs.star, gs.geometry,
-                                          { scratch: level.renderScratch, mark: level.mark, list: level.list,
-                                            edgeWidth: MLRLatticeStateEdgeWidth( state, problem ),
-                                            reflections: (state.reflections !== undefined) ? state.reflections : null } );
+             MLRLatticeRender( level, gs.star, gs.geometry,
+                               { edgeWidth: MLRLatticeStateEdgeWidth( state, problem ),
+                                 reflections: (state.reflections !== undefined) ? state.reflections : null } );
    // A class whose discs show less than MLR_FIT_MIN_CLASS_AREA of one disc
    // inside the frame (a sliver at the edge) cannot be measured; its image
    // is emptied, so its amplitude is 0 (choice made in M6: such a sliver
@@ -1833,7 +1931,9 @@ function MLRLatticeLevel( problem, factor )
       mark: new Int32Array( grid.n ),
       list: new Int32Array( grid.n ),
       // M11s (D246): the fit's work, counted on this level (none outside a fit)
-      work: (problem.work !== undefined) ? problem.work : null
+      work: (problem.work !== undefined) ? problem.work : null,
+      // D412: the images drawn last, one store for the fit's levels
+      renders: (problem.renders !== undefined) ? problem.renders : null
    };
 }
 
@@ -4344,9 +4444,8 @@ function MLRLatticeClassGradients( problem, sys, state, rss0 )
       if ( state.copies !== undefined && state.copies !== null && state.copies.length > 0 )
          return MLRLatticeCopiesBasis( level, state, problem, { geometry: gm, star: basis.star }, [ classes[j] ],
                                        edgeWidth ).images[0];
-      return MLRRenderLatticeBasisSparse( level.grid.tile, basis.star, gm,
-                                          { classes: [ classes[j] ], scratch: level.renderScratch, mark: level.mark,
-                                            list: level.list, edgeWidth: MLRLatticeStateEdgeWidth( state, problem ) } ).images[0];
+      return MLRLatticeRender( level, basis.star, gm,
+                               { classes: [ classes[j] ], edgeWidth: MLRLatticeStateEdgeWidth( state, problem ) } ).images[0];
    }
    for ( let j = 0; j < classes.length; ++j )
    {
@@ -5690,9 +5789,7 @@ function MLRLatticeCopiesBasis( level, state, problem, gs, classes, edgeWidth )
    for ( const c of list )
    {
       const star = MLRStarForPatternCentre( x, y, c.cx, c.cy, state.K );
-      const b = MLRRenderLatticeBasisSparse( level.grid.tile, star, gs.geometry,
-                                             { classes: classes, scratch: level.renderScratch, mark: level.mark,
-                                               list: level.list, edgeWidth } );
+      const b = MLRLatticeRender( level, star, gs.geometry, { classes, edgeWidth } );
       per.push( b.images );
       cls = b.classes;
    }
@@ -6924,6 +7021,7 @@ function MLRFitLattice( maps, options )
 
    // levels: fit (bF), refine (2 bF), scan (4 bF), and the quick scans of
    // the reference choice (8 bF)
+   problem.renders = MLROption( options, "keepRenders", true ) ? MLRNewLatticeRenders() : null;
    problem.levels = {
       fit: MLRLatticeLevel( problem, f ),
       refine: MLRLatticeLevel( problem, 2*f ),

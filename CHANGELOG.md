@@ -4,6 +4,12 @@ All notable changes to this project are documented here. The format follows [Kee
 
 Every copy that is handed out has the next number: 1.0.0, 1.0.1, 1.0.2. The number is in the title of the tool's window and beside the buttons at its bottom.
 
+## [1.0.20] - 2026-12-29
+
+### Changed
+
+- **The detection no longer draws the same pattern twice** (D412). While it searches, it often comes back to a pattern it has tried before; the drawing is now kept for that search, up to 128 MB. The result is the same to the last bit. The gain is small: about 4 % on the IC2220 master.
+
 ## [1.0.19] - 2026-12-29
 
 ### Added
