@@ -133,26 +133,75 @@ Test( "Compare: linear or not, by the background and by the history", () =>
    assert.equal( s.channels[0].count, 3 );
 } );
 
+const BASIC = F.MLR_ANIM_BASIC;
+const BOOSTED = F.MLR_ANIM_STRETCHES[2].amount;
+
 Test( "Compare: basic is PixInsight's screen stretch, boosted is brighter, and a stretched image stays as it is", () =>
 {
    const frame = ( linear, stretch ) => ( { stretch, linear, stats: Stats( 0.01, 0.0005 ), correction: false, light: null } );
    const show = ( s, v ) => F.MLRDisplayMapValue( v, 0, s.mapping[0] );
-   const o = { stretch: "basic", linked: false, alike: false };
-   const [ basic, done, asked ] = F.MLRAnimStretches( [ frame( true, null ), frame( false, null ), frame( false, "boosted" ) ], o );
+   const o = { stretch: BASIC, linked: false, alike: false };
+   const [ basic, done, asked ] = F.MLRAnimStretches( [ frame( true, null ), frame( false, null ), frame( false, BOOSTED ) ], o );
    Near( show( basic, 0.01 ), 0.25, 0.005 );
-   assert.equal( done.key, "none" );
+   assert.equal( done.amount, 0 );
    Near( show( done, 0.4 ), 0.4, 1e-9 );
    Near( show( asked, 0.01 ), 0.75, 0.005 );
-   assert.equal( F.MLRAnimStretches( [ frame( true, null ) ], { stretch: "none", linked: false, alike: true } )[0].key, "none" );
+   assert.equal( F.MLRAnimStretches( [ frame( true, null ) ], { stretch: 0, linked: false, alike: true } )[0].amount, 0 );
    // an even image has no noise to stretch by
-   assert.equal( F.MLRAnimStretches( [ { stretch: null, linear: true, stats: Stats( 0.01, 0 ), correction: false, light: null } ], o )[0].key, "none" );
+   assert.equal( F.MLRAnimStretches( [ { stretch: null, linear: true, stats: Stats( 0.01, 0 ), correction: false, light: null } ], o )[0].amount, 0 );
+} );
+
+Test( "Compare (D423): every amount from none to the strongest: the presets are the main window's, between them nothing jumps, and more is never darker where light is", () =>
+{
+   const D = F.MLR_DISPLAY_PRESETS;
+   assert.deepEqual( Plain( F.MLR_ANIM_STRETCHES.map( s => [ s.text, s.amount ] ) ), [ [ "None", 0 ], [ "Basic STF", D[1].slider ], [ "Boosted STF", D[2].slider ] ] );
+   assert.deepEqual( [ BASIC, BOOSTED ], [ 25, 50 ] );
+   const stats = Stats( 0.01, 0.0005 );
+   const At = ( amount, v ) =>
+   {
+      const s = F.MLRAnimStretches( [ { stretch: null, linear: true, stats, correction: false, light: null } ], { stretch: amount, linked: false, alike: true } )[0];
+      assert.equal( s.amount, amount );
+      return F.MLRDisplayMapValue( v, 0, s.mapping[0] );
+   };
+   for ( const [ p, amount ] of [ [ D[1], 25 ], [ D[2], 50 ] ] )
+   {
+      const m = F.MLRDisplaySTF( 0.01, 0.0005, p.c, p.B );
+      for ( const v of [ 0.009, 0.01, 0.011, 0.2 ] )
+         Near( At( amount, v ), F.MLRDisplayMapValue( v, 0, { c0: m.c0, m: m.m, w: 0, sBar: 0 } ), 1e-6 );
+   }
+   // the sky, and a reflection on it
+   let last = [ At( 0, 0.01 ), At( 0, 0.0115 ) ];
+   Near( last[0], 0.01, 1e-9 );
+   for ( let a = 1; a <= 100; ++a )
+   {
+      const now = [ At( a, 0.01 ), At( a, 0.0115 ) ];
+      assert.ok( now[1] >= last[1] - 1e-9 && now[1] - last[1] < 0.04 && (a > 50 || now[0] > last[0] + 0.005) && Math.abs( now[0] - last[0] ) < 0.025, a + ": " + now + " after " + last );
+      if ( a < 25 )
+         Near( now[0], 0.01 + a/25*0.24, 0.005 );
+      last = now;
+   }
+   // beyond Boosted the difference between the two grows still
+   assert.ok( At( 100, 0.0115 ) - At( 100, 0.0100 ) > At( 50, 0.0115 ) - At( 50, 0.0100 ) + 0.02 );
+   // the three colours of an image together: they keep their balance below Basic too
+   const three = { channels: [ { med: 0.02, sigma: 0.001 }, { med: 0.01, sigma: 0.001 }, { med: 0.01, sigma: 0.001 } ], median: 0.0133 };
+   const Three = ( linked, amount ) => F.MLRAnimStretches( [ { stretch: null, linear: true, stats: three, correction: false, light: null } ], { stretch: amount, linked, alike: true } )[0].mapping.
+      map( ( m, c ) => F.MLRDisplayMapValue( three.channels[c].med, 0, m ) );
+   Near( Three( false, 12 )[0], Three( false, 12 )[1], 0.01 );
+   assert.ok( Three( true, 12 )[0] > Three( true, 12 )[1] + 0.05 );
+   // a correction: at least basic when all images are left as they are, and the same without a jump
+   const light = { white: 0.2, typical: 0.01, sign: 1 };
+   const Light = ( own, all ) => F.MLRDisplayMapValue( 0.01, 0, F.MLRAnimStretches( [ { stretch: own, linear: true, stats, correction: true, light } ], { stretch: all, linked: false, alike: true } )[0].mapping[0] );
+   assert.deepEqual( [ Light( null, 0 ), Light( null, 10 ), Light( null, 25 ) ].map( v => v.toFixed( 4 ) ), [ "0.3500", "0.3500", "0.3500" ] );
+   assert.deepEqual( [ Light( null, 40 ), Light( 100, 0 ), Light( 0, 50 ), Light( 10, 50 ) ].map( v => v.toFixed( 4 ) ), [ "0.5300", "0.8000", "0.0100", "0.1400" ] );
+   assert.deepEqual( [ 0, 25, 50, 37, 100 ].map( F.MLRAnimAmountText ), [ "None", "Basic STF", "Boosted STF", "STF 37", "STF 100" ] );
+   assert.deepEqual( [ 12.4, -3, 500, "x", undefined ].map( F.MLRAnimAmount ), [ 12, 0, 100, 25, 25 ] );
 } );
 
 Test( "Compare: images with the same background share one stretch, so what was corrected shows", () =>
 {
    const f = ( med, sigma, nc ) => ( { stretch: null, linear: true, stats: Stats( med, sigma, nc ), correction: false, light: null } );
    const frames = [ f( 0.0100, 0.0005 ), f( 0.0099, 0.0005 ), f( 0.0300, 0.0005 ), f( 0.0100, 0.0005, 3 ), f( 0.0100, 0.0500 ) ];
-   const o = { stretch: "basic", linked: false, alike: true };
+   const o = { stretch: BASIC, linked: false, alike: true };
    const alike = F.MLRAnimStretches( frames, o );
    assert.deepEqual( Plain( alike.map( s => s.as ) ), [ 0, 0, 2, 3, 0 ] );
    assert.equal( alike[1].mapping, alike[0].mapping );
@@ -169,11 +218,11 @@ Test( "Compare: reflections over nearly half of an image do not part before and 
    const after = new Float32Array( 60000 ).map( () => 0.0012 + 5e-5*(Noise() + Noise() + Noise()) );
    const before = after.map( ( v, q ) => (q % 100 < 45) ? v + 2.4e-4 : v );
    const frames = [ before, after ].map( a => ( { stretch: null, linear: true, stats: F.MLRAnimStatistics( [ a ] ), correction: false, light: null } ) );
-   for ( const stretch of [ "basic", "boosted" ] )
+   for ( const stretch of [ BASIC, BOOSTED ] )
       for ( const order of [ frames, frames.slice().reverse() ] )
       {
          const [ a, b ] = F.MLRAnimStretches( order, { stretch, linked: false, alike: true } );
-         assert.ok( b.as === 0 && a.mapping === b.mapping, stretch );
+         assert.ok( b.as === 0 && a.mapping === b.mapping, "at " + stretch );
          const show = v => F.MLRDisplayMapValue( v, 0, a.mapping[0] );
          assert.ok( show( 0.0012 ) > 0.1 && show( 0.0012 + 2.4e-4 ) > show( 0.0012 ) + 0.1 && show( 0.0012 + 2.4e-4 ) < 0.97, stretch + " " + show( 0.0012 ) + " " + show( 0.00144 ) );
          assert.ok( show( 0.0012 - 4e-5 ) > 0, "the shadows" );
@@ -184,7 +233,7 @@ Test( "Compare: linked, the three colours keep their balance; not linked, the ba
 {
    const stats = { channels: [ { med: 0.02, sigma: 0.001 }, { med: 0.01, sigma: 0.001 }, { med: 0.01, sigma: 0.001 } ], median: 0.0133 };
    const frame = [ { stretch: null, linear: true, stats, correction: false, light: null } ];
-   const value = linked => F.MLRAnimStretches( frame, { stretch: "basic", linked, alike: false } )[0].mapping.map( ( m, c ) => F.MLRDisplayMapValue( stats.channels[c].med, 0, m ) );
+   const value = linked => F.MLRAnimStretches( frame, { stretch: BASIC, linked, alike: false } )[0].mapping.map( ( m, c ) => F.MLRDisplayMapValue( stats.channels[c].med, 0, m ) );
    const each = value( false );
    Near( each[0], each[1], 0.005 );
    const one = value( true );
@@ -211,17 +260,17 @@ Test( "Compare: a correction is shown up to its brightest light, its typical lig
       const s = F.MLRAnimStretches( [ frame ], { stretch, linked: false, alike: true } )[0];
       return F.MLRDisplayMapValue( v/s.white, 0, s.mapping[0] );
    };
-   Near( show( f( null, plus ), "basic", 0.002 ), 0.35, 1e-6 );
-   Near( show( f( null, plus ), "none", 0.002 ), 0.35, 1e-6 );
-   Near( show( f( null, plus ), "boosted", 0.002 ), 0.65, 1e-6 );
-   Near( show( f( "none", plus ), "basic", 0.002 ), 0.01, 1e-6 );
-   for ( const s of [ "none", "basic", "boosted" ] )
+   Near( show( f( null, plus ), BASIC, 0.002 ), 0.35, 1e-6 );
+   Near( show( f( null, plus ), 0, 0.002 ), 0.35, 1e-6 );
+   Near( show( f( null, plus ), BOOSTED, 0.002 ), 0.65, 1e-6 );
+   Near( show( f( 0, plus ), BASIC, 0.002 ), 0.01, 1e-6 );
+   for ( const s of [ 0, BASIC, BOOSTED ] )
    {
-      Near( show( f( s, plus ), "basic", 0.2 ), 1, 1e-6 );
-      assert.equal( show( f( s, plus ), "basic", 0 ), 0 );
+      Near( show( f( s, plus ), BASIC, 0.2 ), 1, 1e-6 );
+      assert.equal( show( f( s, plus ), BASIC, 0 ), 0 );
    }
-   Near( show( f( null, { white: 0.2, typical: 0.6, sign: 1 } ), "basic", 0.12 ), 0.6, 1e-6 );
-   assert.equal( show( f( null, F.MLRAnimLight( [ new Float32Array( 10 ) ] ) ), "boosted", 1e-6 ), 1e-6, "nothing removed: black, not noise" );
+   Near( show( f( null, { white: 0.2, typical: 0.6, sign: 1 } ), BASIC, 0.12 ), 0.6, 1e-6 );
+   assert.equal( show( f( null, F.MLRAnimLight( [ new Float32Array( 10 ) ] ) ), BOOSTED, 1e-6 ), 1e-6, "nothing removed: black, not noise" );
 } );
 
 Test( "Compare: a mask of what was removed, black for a good part, is shown as a correction is; a sky with a border is not", () =>
@@ -232,15 +281,15 @@ Test( "Compare: a mask of what was removed, black for a good part, is shown as a
    Near( stats.light.white, 0.001, 1e-9 );
    assert.equal( F.MLRAnimIsLinear( stats, [] ), true );
    const frame = stretch => [ { stretch, linear: true, stats, correction: false, light: stats.light } ];
-   const o = { stretch: "basic", linked: false, alike: true };
+   const o = { stretch: BASIC, linked: false, alike: true };
    Near( F.MLRAnimStretches( frame( null ), o )[0].white, 0.001, 1e-9 );
-   assert.equal( F.MLRAnimStretches( frame( "none" ), o )[0].white, 1, "None leaves an image as it is" );
+   assert.equal( F.MLRAnimStretches( frame( 0 ), o )[0].white, 1, "None leaves an image as it is" );
    assert.equal( F.MLRAnimStatistics( [ mask.map( ( v, q ) => (q < 200) ? 0 : 0.001 ) ] ).light, null );
 } );
 
 Test( "Compare: pixels of grey and of colour frames, and what is outside an image is black under any stretch", () =>
 {
-   const s = F.MLRAnimStretches( [ { stretch: null, linear: true, stats: Stats( 0.01, 0.0005 ), correction: false, light: null } ], { stretch: "boosted", linked: false, alike: false } )[0];
+   const s = F.MLRAnimStretches( [ { stretch: null, linear: true, stats: Stats( 0.01, 0.0005 ), correction: false, light: null } ], { stretch: BOOSTED, linked: false, alike: false } )[0];
    const out = new Uint32Array( 3 );
    F.MLRAnimPixels( [ Float32Array.from( [ 0, 0.01, 1 ] ) ], s, 3, 1, out );
    assert.deepEqual( Array.from( out ), [ 0xff000000, 0xffc0c0c0, 0xffffffff ] );

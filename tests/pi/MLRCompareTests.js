@@ -227,7 +227,7 @@ function Synthetic()
    Check( "before and after have one stretch: the same outside the reflection, different in it; the correction is black outside", () =>
    {
       const s = dlg.session.stretches();
-      Assert( s[1].as === 0 && s[0].key === "basic", JSON.stringify( s.map( q => [ q.key, q.as ] ) ) );
+      Assert( s[1].as === 0 && s[0].amount === 25, JSON.stringify( s.map( q => [ q.amount, q.as ] ) ) );
       const [ a, b, c ] = dlg.pictures;
       Assert( a.width === BW && a.height === BH, a.width + " x " + a.height );
       const at = [ [ 130, 130 ], [ BX + 300, BY - 60 ] ];
@@ -239,23 +239,80 @@ function Synthetic()
    Check( "boosted is brighter, none leaves a linear image dark; a frame's own stretch wins", () =>
    {
       const Sky = () => Mean( dlg.pictures[0], 130, 130, 0 );
-      dlg.setLook( "stretch", "boosted" );
-      dlg.refresh();
+      const Item = ( control, index ) =>
+      {
+         control.combo.currentItem = index;
+         control.combo.onItemSelected( index );
+         dlg.refresh();
+      };
+      Item( dlg.stretch, 2 );
       const boosted = Sky();
-      dlg.setLook( "stretch", "none" );
-      dlg.refresh();
+      Assert( dlg.stretch.slider.value === 50, "the slider at Boosted: " + dlg.stretch.slider.value );
+      Item( dlg.stretch, 0 );
       const none = Sky();
       PickFrames( [ 0 ] );
-      dlg.ownStretchCombo.onItemSelected( 2 );
-      dlg.refresh();
+      Item( dlg.ownStretch, 2 );
       const own = Sky();
       const other = Mean( dlg.pictures[1], 130, 130, 0 );
-      dlg.setOwnStretch( null );
-      dlg.setLook( "stretch", "basic" );
-      dlg.refresh();
+      Item( dlg.ownStretch, 0 );
+      Assert( dlg.session.frames[0].stretch === null, "not as set for all again" );
+      Item( dlg.stretch, 1 );
       const note = [ boosted, none, own, other ].map( v => v.toFixed( 1 ) ).join( ", " );
       Assert( boosted > own + 60 && none < 2 && Math.abs( own - 64 ) < 8 && other < 2, note );
       return note;
+   } );
+   Check( "the slider: every amount between and beyond the presets, shown while it moves; a frame's own; a double-click", () =>
+   {
+      const Sky = k => Mean( dlg.pictures[k], 130, 130, 0 );
+      const Move = ( control, v ) =>
+      {
+         control.slider.value = v;
+         control.slider.onValueUpdated( v );
+      };
+      const Items = c => [ c.combo.numberOfItems, c.combo.itemText( c.combo.currentItem ) ].join();
+      dlg.show();
+      PickFrames( [ 0 ] );
+      const seen = [];
+      for ( const v of [ 0, 10, 25, 37, 50, 75, 100 ] )
+      {
+         Move( dlg.stretch, v );
+         dlg.refresh();
+         seen.push( Sky( 1 ) );
+         Assert( Items( dlg.stretch ) === ((v === 0) ? "3,None" : ((v === 25) ? "3,Basic STF" : ((v === 50) ? "3,Boosted STF" : "4,STF " + v))), v + ": " + Items( dlg.stretch ) );
+         Assert( dlg.frameTree.child( 1 ).text( 4 ).indexOf( dlg.stretch.combo.itemText( dlg.stretch.combo.currentItem ) ) === 0 && dlg.ownStretch.slider.value === v, "the frame's: " + dlg.frameTree.child( 1 ).text( 4 ) + ", " + dlg.ownStretch.slider.value );
+         dlg.pictures[0].save( s_OutDir + "/amount-" + v + ".png" );
+      }
+      const note = seen.map( v => v.toFixed( 1 ) ).join( ", " );
+      Assert( seen.every( ( v, k ) => k === 0 || k > 4 || v > seen[k - 1] + 20 ), note );
+      // moved without a pause, it draws on the way
+      let drawn = 0;
+      const refresh = dlg.refresh;
+      dlg.refresh = () => { ++drawn; refresh.call( dlg ); };
+      const T = new ElapsedTime;
+      let v = 0;
+      while ( T.value < 1.5 )
+      {
+         Move( dlg.stretch, v++ % 101 );
+         CoreApplication.processEvents();
+      }
+      const moving = drawn;
+      while ( T.value < 2 )
+         CoreApplication.processEvents();
+      dlg.refresh = refresh;
+      Assert( moving >= 8 && moving < 50 && drawn <= moving + 1, moving + " and " + drawn + " drawings of " + v + " moves" );
+      Assert( dlg.session.stretches()[1].amount === dlg.stretch.slider.value && dlg.amounts[1] === dlg.stretch.slider.value, "the last move is not shown" );
+      dlg.stretch.slider.onMouseDoubleClick();
+      dlg.refresh();
+      Assert( Items( dlg.stretch ) === "3,Basic STF" && dlg.stretch.slider.value === 25 && Math.abs( Sky( 1 ) - seen[2] ) < 0.01, "after the double-click" );
+      Move( dlg.ownStretch, 60 );
+      dlg.refresh();
+      Assert( Items( dlg.ownStretch ) === "5,STF 60" && Sky( 0 ) > Sky( 1 ) + 60 && dlg.frameTree.child( 0 ).text( 4 ) === "STF 60", "its own: " + Items( dlg.ownStretch ) );
+      Shot( dlg, "compare-amount" );
+      dlg.ownStretch.slider.onMouseDoubleClick();
+      dlg.refresh();
+      Assert( Items( dlg.ownStretch ) === "4,As set in 3 Look" && dlg.session.frames[0].stretch === null && Sky( 0 ) === Sky( 1 ) && dlg.ownStretch.slider.value === 25, "as set again: " + Items( dlg.ownStretch ) );
+      dlg.hide();
+      return note + "; " + moving + " drawings in 1.5 s of moving";
    } );
    Check( "Starless: the star goes, the rest stays as bright; the tool runs once for each image, on the whole of it", () =>
    {
@@ -580,7 +637,7 @@ function Synthetic()
    } );
    Check( "what was set comes back the next time; closing while it works stops it", () =>
    {
-      dlg.setLook( "stretch", "boosted" );
+      dlg.setLook( "stretch", 42 );
       dlg.setLook( "linked", true );
       dlg.formatCombo.currentItem = 1;
       dlg.longestEdit.onValueUpdated( 777 );
@@ -590,9 +647,9 @@ function Synthetic()
       dlg.m_Closing();
       dlg.hide();
       const d = new MLRCompareDialog( { auto: false } );
-      const got = [ d.stretchCombo.currentItem, d.linkedCheck.checked, d.formatCombo.currentItem, d.longestEdit.value, d.secondsEdit.value, d.openCheck.checked, d.folder === folder,
+      const got = [ d.stretch.combo.itemText( d.stretch.combo.currentItem ), d.stretch.slider.value, d.linkedCheck.checked, d.formatCombo.currentItem, d.longestEdit.value, d.secondsEdit.value, d.openCheck.checked, d.folder === folder,
                      d.placeCombo.currentItem, d.session.starTool, d.starToolCombo.currentItem ];
-      Assert( got.join() === "2,true,1,777,0.7,false,true,2,OtherStars,1", got.join() );
+      Assert( got.join() === "STF 42,42,true,1,777,0.7,false,true,2,OtherStars,1", got.join() );
       d.start();
       d.addImages( [ "ba_before", "ba_after" ] );
       const run = d.m_Run;
@@ -671,7 +728,17 @@ function Own( paths, starless )
       CoreApplication.processEvents();
       Shot( dlg, "compare-own" );
       dlg.pictures.forEach( ( p, k ) => p.save( s_OutDir + "/compare-own-" + (k + 1) + ".png" ) );
-      const times = [];
+      let drawing = 0;
+      for ( const v of [ 10, 37, 50, 75, 100, 25 ] )
+      {
+         dlg.setLook( "stretch", v );
+         T.reset();
+         dlg.refresh();
+         drawing += T.value;
+         if ( v !== 25 )
+            dlg.pictures.forEach( ( p, k ) => p.save( s_OutDir + "/compare-own-amount" + v + "-" + (k + 1) + ".png" ) );
+      }
+      const times = [ "a stretch " + (drawing/6).toFixed( 3 ) + " s" ];
       for ( const f of [ 0, 1 ] )
       {
          T.reset();

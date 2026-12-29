@@ -199,7 +199,7 @@ var MLRAnimSession = class
       this.images = [];
       this.frames = [];
       this.region = null;        // of the canvas; null: the whole
-      this.look = { stretch: "basic", linked: false, alike: true, names: true, place: "bottomLeft" };
+      this.look = { stretch: MLR_ANIM_BASIC, linked: false, alike: true, names: true, place: "bottomLeft" };
       this.longest = 1200;
       this.seconds = 1;          // of the frames without a time of their own
       this.starTool = "";        // the star removal process (a name of MLRStarTools())
@@ -447,18 +447,22 @@ var MLRAnimSession = class
    }
 
    /*
-    * A frame's planes: an image's own, or before minus after with its light.
+    * A frame's planes: an image's own, or before minus after with its light. The
+    * latter is kept with the planes it is made of.
     */
    m_PlanesFor( frame )
    {
-      const [ a, b ] = frame.source.map( id => this.m_Planes[this.m_PartKey( id, frame.starless )] );
       if ( frame.source.length < 2 )
-         return { planes: a, light: null };
+         return { planes: this.m_Planes[this.m_PartKey( frame.source[0], frame.starless )], light: null };
+      const key = frame.source.join( " - " );
+      if ( this.m_Planes[key] !== undefined )
+         return this.m_Planes[key];
+      const [ a, b ] = frame.source.map( id => this.m_Planes[id] );
       let planes = a.map( ( p, c ) => p.map( ( v, q ) => v - b[c][q] ) );
       const light = MLRAnimLight( planes );
       if ( light.sign < 0 )
          planes = planes.map( p => p.map( v => -v ) );
-      return { planes, light };
+      return this.m_Planes[key] = { planes, light };
    }
 
    /*
@@ -467,18 +471,11 @@ var MLRAnimSession = class
     */
    stretches()
    {
-      const lights = {};
       return MLRAnimStretches( this.frames.map( f =>
       {
          const q = this.image( f.source[0] );
          const correction = f.source.length > 1;
-         let light = q.stats.light;
-         if ( correction )
-         {
-            const key = f.source.join( " " );
-            light = lights[key] || (lights[key] = this.m_PlanesFor( f ).light);
-         }
-         return { stretch: f.stretch, linear: q.linear, stats: q.stats, correction, light };
+         return { stretch: f.stretch, linear: q.linear, stats: q.stats, correction, light: correction ? this.m_PlanesFor( f ).light : q.stats.light };
       } ), this.look );
    }
 

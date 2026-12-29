@@ -37,14 +37,20 @@
 #define MLR_ANIM_LIGHT_QUANTILE     0.999  // a correction's light at this quantile is shown white
 #define MLR_ANIM_LIGHT_FAINT        0.002  // of that light; below it there is none
 #define MLR_ANIM_LIGHT_EMPTY        0.33   // an image with more pixels of exactly 0 is a mask, not a sky
+#define MLR_ANIM_AMOUNT_MOST        100    // of a stretch
+#define MLR_ANIM_LIGHT_MOST         0.8    // the light (below) at that amount
+#define MLR_ANIM_CLIP_MOST          -0.6   // and the black point, in units of the noise from the sky (the main window's Strong)
 
 /*
- * The stretches, as the presets of the main window (design 7.19): PixInsight's
- * screen stretch and its boosted form. light: how bright the typical light of a
- * correction is shown (0: evenly from black to white).
+ * A stretch is an amount from 0 to 100 (D423). Its presets, at the places they
+ * have on the main window's slider (design 7.19): as the image is, PixInsight's
+ * screen stretch and the boosted form of it. light: how bright the typical light
+ * of a correction is shown (0: evenly from black to white); between the presets
+ * in proportion.
  */
-var MLR_ANIM_STRETCHES = [ { key: "none", text: "None", preset: -1, light: 0 }, { key: "basic", text: "Basic STF", preset: 1, light: 0.35 },
-                           { key: "boosted", text: "Boosted STF", preset: 2, light: 0.65 } ];
+var MLR_ANIM_STRETCHES = [ { text: "None", amount: 0, light: 0 }, { text: "Basic STF", amount: MLR_DISPLAY_PRESETS[1].slider, light: 0.35 },
+                           { text: "Boosted STF", amount: MLR_DISPLAY_PRESETS[2].slider, light: 0.65 } ];
+var MLR_ANIM_BASIC = MLR_ANIM_STRETCHES[1].amount;
 
 /*
  * Processes that leave an image stretched, as an image's history names them.
@@ -285,13 +291,61 @@ function MLRAnimAlike( a, b )
 }
 
 /*
- * The mapping of a preset for images with the same background: the darkest of
- * their black points, so that none loses its shadows, and the middle of their
- * medians at the preset's grey. An image that is there twice does not count more.
+ * An amount as a whole number from 0 to 100; what is none gives the basic one.
  */
-function MLRAnimMapping( all, preset, linked )
+function MLRAnimAmount( value )
 {
-   const p = MLR_DISPLAY_PRESETS[preset];
+   const v = Number( value );
+   return (v === v) ? Math.round( Math.max( 0, Math.min( MLR_ANIM_AMOUNT_MOST, v ) ) ) : MLR_ANIM_BASIC;
+}
+
+/*
+ * An amount in words: its preset, or "STF 37".
+ */
+function MLRAnimAmountText( amount )
+{
+   const s = MLR_ANIM_STRETCHES.find( q => q.amount === amount );
+   return (s !== undefined) ? s.text : "STF " + amount;
+}
+
+/*
+ * How bright the typical light of a correction is shown at an amount.
+ */
+function MLRAnimAmountLight( amount )
+{
+   const stops = MLR_ANIM_STRETCHES.concat( { amount: MLR_ANIM_AMOUNT_MOST, light: MLR_ANIM_LIGHT_MOST } );
+   const k = Math.max( 1, stops.findIndex( s => amount <= s.amount ) );
+   const a = stops[k - 1];
+   const b = stops[k];
+   return a.light + (b.light - a.light)*(amount - a.amount)/(b.amount - a.amount);
+}
+
+/*
+ * The black point c (in units of the noise from the sky) and the sky's grey B of an
+ * amount, and share: how much of them is used, 1 from Basic on. Above Boosted only
+ * the black point rises: the sky would soon be black at the main window's
+ * strongest, which flattens it first.
+ */
+function MLRAnimSetting( amount )
+{
+   const basic = MLR_DISPLAY_PRESETS[1];
+   const boosted = MLR_DISPLAY_PRESETS[2];
+   if ( amount <= basic.slider )
+      return { c: basic.c, B: basic.B, share: amount/basic.slider };
+   if ( amount <= boosted.slider )
+      return Object.assign( MLRDisplaySetting( amount ), { share: 1 } );
+   return { c: boosted.c*Math.pow( MLR_ANIM_CLIP_MOST/boosted.c, (amount - boosted.slider)/(MLR_ANIM_AMOUNT_MOST - boosted.slider) ), B: boosted.B, share: 1 };
+}
+
+/*
+ * The mapping of an amount for images with the same background: the darkest of
+ * their black points, so that none loses its shadows, and the middle of their
+ * medians at the amount's grey. An image that is there twice does not count more.
+ * From None to Basic the sky's grey rises evenly.
+ */
+function MLRAnimMapping( all, amount, linked )
+{
+   const p = MLRAnimSetting( amount );
    const channels = all[0].channels.map( ( x, c ) =>
    {
       const q = all.map( s => s.channels[c] );
@@ -299,15 +353,24 @@ function MLRAnimMapping( all, preset, linked )
       const sigma = (Math.min( ...q.map( s => s.med + p.c*s.sigma ) ) - med)/p.c;
       return { med0: med, sigma0: sigma, med1: med, sigma1: sigma, sBar: 0 };
    } );
-   return MLRDisplayMapping( { channels }, { low: -1, c: p.c, B: p.B, w: 0 }, linked );
+   const full = MLRDisplayMapping( { channels }, { low: -1, c: p.c, B: p.B, w: 0 }, linked );
+   if ( p.share === 1 )
+      return full;
+   const mean = channels.reduce( ( s, c ) => s + c.med0, 0 )/channels.length;
+   return full.map( ( m, c ) =>
+   {
+      const med = linked ? mean : channels[c].med0;
+      const c0 = p.share*m.c0;
+      return { c0, m: MLRDisplayMTF( med + p.share*(p.B - med), med - c0 ), w: 0, sBar: 0 };
+   } );
 }
 
 /*
- * How every frame is brightened. frames: [ { stretch (a key, or null: as
+ * How every frame is brightened. frames: [ { stretch (an amount, or null: as
  * o.stretch says, for linear images only), linear, stats, correction, light (of a
  * correction or a mask, else null) } ]; o: { stretch, linked (one stretch for the
  * three colours), alike (one stretch for frames with the same background) }.
- * Returns per frame { key, mapping (MLRDisplayMapping()'s), white (what the pixels
+ * Returns per frame { amount, mapping (MLRDisplayMapping()'s), white (what the pixels
  * are divided by first), as (the frame whose stretch it has, or its own number) }.
  *
  * A correction is mostly black, so its background says nothing. It is shown from
@@ -316,28 +379,27 @@ function MLRAnimMapping( all, preset, linked )
  */
 function MLRAnimStretches( frames, o )
 {
-   const groups = [];      // of frames with the same background: { key, preset, all (their stats), out (their results) }
+   const groups = [];      // of frames with the same background: { amount, all (their stats), out (their results) }
    const result = frames.map( ( f, k ) =>
    {
       const n = f.stats.channels.length;
       // (a correction is brightened also where linear images are not: it would be black)
-      const key = (f.stretch !== null) ? f.stretch :
-                  (f.correction ? ((o.stretch === "none") ? "basic" : o.stretch) : (f.linear ? o.stretch : "none"));
-      const s = MLR_ANIM_STRETCHES.find( q => q.key === key ) || MLR_ANIM_STRETCHES[0];
-      if ( f.light !== null && (f.correction || s.key !== "none") )
+      const amount = (f.stretch !== null) ? f.stretch : (f.correction ? Math.max( MLR_ANIM_BASIC, o.stretch ) : (f.linear ? o.stretch : 0));
+      if ( f.light !== null && (f.correction || amount > 0) )
       {
          const mapping = MLRAnimIdentity( n );
-         if ( s.light > 0 && f.light.typical > 0 && f.light.typical < s.light )
+         const light = MLRAnimAmountLight( amount );
+         if ( f.light.typical > 0 && f.light.typical < light )
             for ( const m of mapping )
-               m.m = MLRDisplayMTF( s.light, f.light.typical );
-         return { key: s.key, mapping, white: (f.light.white > 0) ? f.light.white : 1, as: k };
+               m.m = MLRDisplayMTF( light, f.light.typical );
+         return { amount, mapping, white: (f.light.white > 0) ? f.light.white : 1, as: k };
       }
-      if ( s.preset < 0 || f.stats.channels.some( c => !(c.sigma > 0) ) )
-         return { key: "none", mapping: MLRAnimIdentity( n ), white: 1, as: k };
-      const out = { key: s.key, mapping: null, white: 1, as: k };
-      const group = o.alike ? groups.find( g => g.key === s.key && MLRAnimAlike( g.all[0], f.stats ) ) : undefined;
+      if ( amount === 0 || f.stats.channels.some( c => !(c.sigma > 0) ) )
+         return { amount: 0, mapping: MLRAnimIdentity( n ), white: 1, as: k };
+      const out = { amount, mapping: null, white: 1, as: k };
+      const group = o.alike ? groups.find( g => g.amount === amount && MLRAnimAlike( g.all[0], f.stats ) ) : undefined;
       if ( group === undefined )
-         groups.push( { key: s.key, preset: s.preset, all: [ f.stats ], out: [ out ] } );
+         groups.push( { amount, all: [ f.stats ], out: [ out ] } );
       else
       {
          out.as = group.out[0].as;
@@ -348,7 +410,7 @@ function MLRAnimStretches( frames, o )
    } );
    for ( const g of groups )
    {
-      const mapping = MLRAnimMapping( g.all, g.preset, o.linked === true );
+      const mapping = MLRAnimMapping( g.all, g.amount, o.linked === true );
       for ( const out of g.out )
          out.mapping = mapping;
    }

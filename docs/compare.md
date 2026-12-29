@@ -39,7 +39,7 @@ Open the images you want to compare: for a correction, the original and the corr
 
 ### 3. Look
 
-1. **Choose how linear images are brightened:** **Basic STF** looks as PixInsight's automatic stretch. **Boosted STF** is much brighter and shows faint reflections. **None** leaves them as they are.
+1. **Choose how linear images are brightened:** **Basic STF** looks as PixInsight's automatic stretch. **Boosted STF** is much brighter and shows faint reflections. **None** leaves them as they are. The slider beside the list takes every amount between them, and stronger ones.
 2. **Choose where the names stand:** in one of the four corners, or in the middle at the top or the bottom. Untick **Show the file name in the frames** if you do not want names in the picture.
 3. **To show only a part of the images,** drag a rectangle over the preview. Every frame is cut to it. **Whole image** takes it back. A part around the star usually shows a correction much better than the whole field.
 
@@ -75,14 +75,17 @@ The list shows the images that are open in PixInsight, with their size and kind:
 - **Up, Down, Duplicate, Remove** work on the selected frames, one or several. **Clear** removes all of them.
 - **Seconds per frame:** from 0.05 to 60.
 - **This one:** a time of its own for the selected frames. Untick it to give them the time of all frames again.
-- **Its stretch:** how the selected frames are brightened, whatever step 3 says. For a correction, **None** shows its light evenly from black to white; the other two lift the faint parts.
+- **Its stretch:** how the selected frames are brightened, whatever step 3 says. Choose from the list, or move the slider for an amount of its own. For a correction, **None** shows its light evenly from black to white, and the more you give, the more its faint parts are lifted. **As set in 3 Look**, or a double-click on the slider, takes the frame's own stretch away again.
 - **Starless:** shows the selected frames without their stars. The script uses the same tools as MicrolensReflectionRemoval: StarXTerminator, StarNet2 or MLStarExtraction. When more than one of them is installed, a list beside the box offers the choice, for all frames. The tool works on a copy of the image, once for each image, and your images keep their stars. The brightness stays as it was, so only the stars go. What a tool leaves of a very bright star stays in the picture. A correction needs no star removal, because the stars are the same before and after and cancel: the box does nothing for it.
 - **Its name:** the text shown in the frame. At first it is the image's file name, or its identifier when it was never saved.
-- **The column Stretch** says how each frame is brightened. "Basic STF, as 1" means: exactly as frame 1.
+- **The column Stretch** says how each frame is brightened. "Basic STF, as 1" means: exactly as frame 1. "STF 37" is an amount set with the slider.
 
 ### The look
 
-- **Stretch linear images:** None, Basic STF or Boosted STF. Stretched images stay as they are.
+- **Stretch linear images:** how strong the stretch is, for all frames that have none of their own. Stretched images stay as they are. The list has the presets **None**, **Basic STF** and **Boosted STF**, and the slider beside it takes every amount from 0 to 100:
+  - at 0 is None, at 25 Basic STF and at 50 Boosted STF. The list shows the preset's name when the slider stands on one, and otherwise the amount, for example "STF 37";
+  - between None and Basic STF the sky brightens evenly. Beyond Boosted STF the sky gets no brighter, but the contrast grows: the faintest reflections stand out, and so does the noise;
+  - the picture follows while you move the slider. A double-click on it returns to Basic STF.
 - **Same stretch for images alike:** images with the same background are brightened in exactly the same way. Before and after a correction are such images, so only what was corrected changes between them. Untick it to brighten every image on its own.
 - **Link the colour channels:** brightens red, green and blue alike. Leave it off for images whose colour is not calibrated yet: their background then turns grey instead of red or green.
 - **Show the file name in the frames** writes each frame's name in the picture. The list beside it says where: **Top left**, **Top centre**, **Top right**, **Bottom left**, **Bottom centre** or **Bottom right**, the same in every frame.

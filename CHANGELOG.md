@@ -4,6 +4,16 @@ All notable changes to this project are documented here. The format follows [Kee
 
 Every copy that is handed out has the next number: 1.0.0, 1.0.1, 1.0.2. The number is in the title of the tool's window and beside the buttons at its bottom.
 
+## [1.0.24] - 2026-12-29
+
+### Added
+
+- **MLR Compare: a slider for the strength of the stretch** (D423). It takes every amount from none to stronger than Boosted. None, Basic STF and Boosted STF are now presets along it: choose one from the list and the slider moves there. The picture follows while you move the slider. A single frame can have an amount of its own in the same way.
+
+### Changed
+
+- MLR Compare draws the frames faster when only the stretch changes and a correction is among them.
+
 ## [1.0.23] - 2026-12-29
 
 ### Added
