@@ -21,7 +21,7 @@ Tell the tool what you know. All of these are optional. What you set in your las
 - **Telescope and Profile:** choose **Profile** in the Telescope line and your telescope in the list under it, or leave **Auto**. When your telescope is not in the list, press **New...**, give it a name, check the values and press **Save**. A profile without vane angles is fine: the tool looks for the vanes itself.
 - **Check the two numbers beside Telescope,** because they set the size of the reflections and of their holes:
   - **%** is the diameter of the central obstruction as a share of the aperture. Correct it if it is wrong. It is empty for a refractor.
-  - **f/** is the focal ratio. When it says "needed", type it.
+  - **f/** is the focal ratio, from the image or from the profile. When it is empty and says "needed", type it.
 - **Read WBPP log...:** recommended when the master covers several nights or both sides of a meridian flip. On other masters it changes nothing that is removed. A window tells you when the log is not of this image. The file ProcessLogger.txt is accepted too, but does not say which exposures were turned: take the log named by date and time if you have it.
 - **Other filters > Choose images...:** recommended when there is nebula in the field. Accept the ticks it suggests and press **Use**. For the next filter you need not choose them again: the tool opens them by itself and leaves out those that are too near in colour to the image you are working on.
 - **Use survey pictures automatically:** leave it ticked. It needs a plate solved image and an internet connection. The pictures are kept on your computer, so each field is downloaded only once. **Clear** deletes them.

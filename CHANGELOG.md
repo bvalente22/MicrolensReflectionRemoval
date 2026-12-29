@@ -4,6 +4,15 @@ All notable changes to this project are documented here. The format follows [Kee
 
 Every copy that is handed out has the next number: 1.0.0, 1.0.1, 1.0.2. The number is in the title of the tool's window and beside the buttons at its bottom.
 
+## [1.0.21] - 2026-12-29
+
+### Fixed
+
+- **The f/ field shows the focal ratio of the telescope profile** (D414). It showed 0.00 until a search had ended, whatever the profile or the image said. It now shows, from the moment the window opens and as soon as a profile is chosen, the focal ratio that the next search will use, and beside it where it comes from.
+- **A focal ratio that nothing gives is asked for** as soon as a telescope profile without one is chosen, and the field is then empty and says "needed". Before, the tool could search without asking, or ask although a profile you had made knew it.
+- A focal ratio typed earlier for a telescope no longer stands in the way of the one in the profile you choose. What you type after choosing it still counts for this image.
+- Clicking into the f/ field and out again no longer counts as typing a value.
+
 ## [1.0.20] - 2026-12-29
 
 ### Changed

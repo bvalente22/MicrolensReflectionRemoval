@@ -392,39 +392,12 @@ var MLRSession = class
          (profiles !== null) ? { cameras: profiles.cameras, trains: profiles.trains } : {},
          (stacking !== null) ? { stacking } : {},
          { outputs: { corrected: false, mask: null, grid: o.grid } } );
-      let plan = MLRPlanRun( input, planOptions );
-      // M12 (design 7.38, D266): the telescope profile chosen for this
-      // telescope before, when nothing names a train (an icon's telescope
-      // wins); one that is gone or of another camera is ignored silently
-      if ( o.plan.trainId === undefined && o.rememberTrain !== false )
-      {
-         const id = MLRPersistenceTrain( MLRTelescopeSettingsName( this.view ) );
-         const train = (id === null || id === "none") ? null :
-                       (planOptions.trains || MLRSeedOpticalTrains()).find( t => t.id === id ) || null;
-         const fits = id === "none" ||
-                      (train !== null && (train.cameraId === null || plan.camera === null || train.cameraId === plan.camera.id));
-         if ( fits )
-         {
-            o.plan.trainId = id;
-            planOptions.trainId = id;
-            plan = MLRPlanRun( input, planOptions );
-            this.m_Log( "MLR: Telescope profile " + ((train !== null) ? train.name : "none") + ", remembered for this telescope." );
-         }
-      }
-      // M11g (design 7.28, D140): a focal ratio typed for this telescope
-      // before, when the icon, the header and the profile give none
-      // (D370: it wins over the one that the telescope's name gives)
-      if ( plan.ready && o.rememberFocal !== false &&
-           (!(plan.instrument.focalRatio > 0) || String( plan.summary.focalRatioFrom ).indexOf( MLR_FOCAL_FROM_NAME ) === 0) )
-      {
-         const remembered = MLRReadRememberedFocalRatio( this.view );
-         if ( remembered > 0 )
-         {
-            plan = MLRPlanRun( input, Object.assign( {}, planOptions, { focalRatio: remembered } ) );
-            plan.summary.focalRatioFrom = "remembered";
-            this.m_Log( "MLR: Focal ratio f/" + remembered.toFixed( 2 ) + ", remembered for this telescope." );
-         }
-      }
+      const planned = MLRPlanForView( this.view, input, planOptions, o );
+      const plan = planned.plan;
+      if ( planned.trainId !== null )
+         o.plan.trainId = planned.trainId;
+      for ( const line of planned.notes )
+         this.m_Log( "MLR: " + line );
       // D335 (design 7.58): the closer look for the vanes' shadows
       if ( plan.ready && o.vaneLook !== false )
          plan.pipeline.vaneLook = MLRNewVaneLook();
@@ -1362,6 +1335,81 @@ function MLRTelescopeSettingsName( view )
    if ( telescope.length === 0 && focal.length === 0 )
       return null;
    return (telescope + "_" + focal + "mm").replace( /[^A-Za-z0-9_]/g, "_" );
+}
+
+/*
+ * D414 (design 7.90): the plan of a detection of view with what is remembered
+ * for its telescope, for the detection and for what the window shows before
+ * one. input: MLRViewInput(); planOptions: MLRPlanRun()'s, with the profiles
+ * (nothing is written into them); remember: { rememberTrain, rememberFocal }
+ * (false: not used). Returns { plan, trainId (a remembered telescope profile
+ * that was taken, or null), notes (a line for each value remembered) }.
+ */
+function MLRPlanForView( view, input, planOptions, remember )
+{
+   const notes = [];
+   let options = planOptions;
+   let trainId = null;
+   let plan = MLRPlanRun( input, options );
+   // M12 (design 7.38, D266): the telescope profile chosen for this telescope
+   // before, when nothing names a train (an icon's telescope wins); one that
+   // is gone or of another camera is ignored silently
+   if ( options.trainId === undefined && remember.rememberTrain !== false )
+   {
+      const id = MLRPersistenceTrain( MLRTelescopeSettingsName( view ) );
+      const train = (id === null || id === "none") ? null :
+                    (options.trains || MLRSeedOpticalTrains()).find( t => t.id === id ) || null;
+      const fits = id === "none" ||
+                   (train !== null && (train.cameraId === null || plan.camera === null || train.cameraId === plan.camera.id));
+      if ( fits )
+      {
+         trainId = id;
+         options = Object.assign( {}, options, { trainId: id } );
+         plan = MLRPlanRun( input, options );
+         notes.push( "Telescope profile " + ((train !== null) ? train.name : "none") + ", remembered for this telescope." );
+      }
+   }
+   // M11g (design 7.28, D140): a focal ratio typed for this telescope before,
+   // when the icon, the header and the profile give none (D370: it wins over
+   // the one that the telescope's name gives; D414: and over the one measured
+   // on a pattern saved in the profile)
+   const from = String( plan.summary.focalRatioFrom );
+   if ( plan.ready && remember.rememberFocal !== false &&
+        (!(plan.instrument.focalRatio > 0) || from === "profile" || from.indexOf( MLR_FOCAL_FROM_NAME ) === 0) )
+   {
+      const remembered = MLRReadRememberedFocalRatio( view );
+      if ( remembered > 0 )
+      {
+         plan = MLRPlanRun( input, Object.assign( {}, options, { focalRatio: remembered } ) );
+         plan.summary.focalRatioFrom = "remembered";
+         notes.push( "Focal ratio f/" + remembered.toFixed( 2 ) + ", remembered for this telescope." );
+      }
+   }
+   return { plan, trainId, notes };
+}
+
+/*
+ * D414: the focal ratio that a detection of view would take, and where it
+ * comes from: { N (0: not known), from: "typed", "remembered", "image" (its
+ * header), "profile" (its aperture), "pattern" (measured on a pattern saved in
+ * the profile), "name" (D370) or "none" }. options: the session's.
+ */
+function MLRFocalRatioForView( view, input, options )
+{
+   const p = options.plan || {};
+   const profiles = (p.cameras === undefined && p.trains === undefined && options.profiles !== false) ?
+                    MLRProfilesForPlan( MLR_PROFILE_SETTINGS_PREFIX ) : null;
+   const plan = MLRPlanForView( view, input, Object.assign( {}, p,
+                   (profiles !== null) ? { cameras: profiles.cameras, trains: profiles.trains } : {} ), options ).plan;
+   const N = plan.instrument.focalRatio;
+   if ( !(N > 0) )
+      return { N: 0, from: "none" };
+   const from = String( plan.summary.focalRatioFrom );
+   return { N, from: (from === "remembered") ? from :
+                     ((from === "user") ? "typed" :
+                     ((from === "profile") ? "pattern" :
+                     ((from.indexOf( "/train aperture:" ) > 0) ? "profile" :
+                     ((from.indexOf( MLR_FOCAL_FROM_NAME ) === 0) ? "name" : "image")))) };
 }
 
 function MLRReadRememberedFocalRatio( view )

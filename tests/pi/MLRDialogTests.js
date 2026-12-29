@@ -39,6 +39,7 @@
  * "surveysOnly": the survey pictures' download alone (D334); "offOnly": a
  * reflection disabled and Ghost correction alone (D368, D369);
  * "correctedOnly": an image corrected already and its original (D394);
+ * "focalOnly": the f/ field and the question for it alone (D414; no detection);
  * "ghostOnly", "monoOnly", "restOnly": the dialog on windowGhost, on
  * obstructedVanes, and what the whole suite runs after them. The parts may
  * run at once, each in its own output folder (-Out tests/pi/output/<part>/
@@ -760,7 +761,8 @@ function MLRTestDialogScene( entry, screenshots )
    MLRTestCheck( name + ": Telescope: Profile (D288, D289): the profile line sits under the Telescope line; a profile chosen there, or by Profile, is the plan's with its own obstruction; Auto lets it go and forgets it", () =>
    {
       const plan = dlg.session.options.plan;
-      const saved = { obstruction: plan.obstruction, trainId: plan.trainId };
+      // (D414: a chosen profile lets go of the typed focal ratio)
+      const saved = { obstruction: plan.obstruction, trainId: plan.trainId, focalRatio: plan.focalRatio };
       const Kind = () => MLR_DIALOG_SCOPES[dlg.scopeCombo.currentItem].kind;
       const settingsName = MLRTelescopeSettingsName( dlg.targetView );
       try
@@ -833,7 +835,7 @@ function MLRTestDialogScene( entry, screenshots )
       finally
       {
          MLRPersistenceForgetTrain( settingsName );
-         for ( const q of [ "obstruction", "trainId" ] )
+         for ( const q of [ "obstruction", "trainId", "focalRatio" ] )
             if ( saved[q] === undefined )
                delete plan[q];
             else
@@ -3135,7 +3137,8 @@ function MLRTestDialogScene( entry, screenshots )
                      new FITSKeyword( "XBINNING", "2", "" ), new FITSKeyword( "YBINNING", "2", "" ) ];
       try
       {
-         MLRTestAssert( !MLRDialogImageFocalRatio( w.mainView ) && MLRDialogImageFocalRatio( w.mainView, true ), "known by its name only" );
+         const known = MLRFocalRatioForView( w.mainView, MLRViewInput( w.mainView, { subHeaders: false } ), { plan: {}, rememberFocal: false } );
+         MLRTestAssert( known.from === "name" && Math.abs( known.N - 10.3 ) < 0.01, "known by its name only: " + JSON.stringify( known ) );
          let named = 0;
          const d6 = new MLRDialog( w.mainView, { plan: {}, autoDetect: false, rememberFocal: false, focalPrompt: function( v ) { ++named; return 0; } } );
          d6.m_AskFocalRatio();
@@ -9945,6 +9948,203 @@ function MLRTestOff( ghostEntry, monoEntry )
 }
 
 /*
+ * D414 (design 7.90; -ScriptArgs focalOnly): the f/ field shows the focal ratio
+ * the next search takes, before any search; a chosen telescope profile brings
+ * its own; what nothing gives is asked for as the profile is chosen.
+ */
+function MLRTestFocal()
+{
+   const prefix = MLR_PROFILE_SETTINGS_PREFIX;
+   const Window = ( id, keys ) =>
+   {
+      const w = new ImageWindow( 320, 240, 1, 32, true, false, id );
+      w.keywords = [ [ "XPIXSZ", "3.76" ], [ "YPIXSZ", "3.76" ], [ "XBINNING", "1" ], [ "YBINNING", "1" ] ].concat( keys ).map(
+                      k => new FITSKeyword( k[0], k[1], "" ) );
+      return w;
+   };
+   const Clear = () =>
+   {
+      MLRPersistenceClear( prefix );
+      MLRProfileStoreClear( prefix );
+      for ( const q of [ w, h ] )
+         MLRRememberFocalRatio( q.mainView, 0 );
+   };
+   const Put = trains => MLRProfileStoreSave( { version: MLR_PROFILE_STORE_VERSION, cameras: [], trains }, prefix );
+   const known = MLRNewOpticalTrain( { id: "test-f68", name: "Scope A", apertureMm: 508, focalLengthMm: 3456.5, obstruction: 0.39 } );
+   // (f/5.91 at this image's 3000 mm)
+   const unknown = MLRNewOpticalTrain( { id: "test-nof", name: "Scope B", obstruction: 0.4 } );
+   // the field, the word beside it, and what a detection would take
+   const Shows = ( d, N, note, what ) =>
+   {
+      const text = (N > 0) ? N.toFixed( 2 ) : "";
+      MLRTestAssert( d.focalEdit.edit.text === text && d.focalNote.text === note,
+                     what + ": shown '" + d.focalEdit.edit.text + "' '" + d.focalNote.text + "', not '" + text + "' '" + note + "'" );
+      const o = d.session.options;
+      const profiles = MLRProfilesForPlan( prefix );
+      const plan = MLRPlanForView( d.targetView, MLRViewInput( d.targetView, { subHeaders: false } ),
+                                   Object.assign( {}, o.plan, { cameras: profiles.cameras, trains: profiles.trains } ), o ).plan;
+      const M = plan.instrument.focalRatio;
+      MLRTestAssert( (N > 0) ? Math.abs( M - N ) < 0.005 : !(M > 0), what + ": a detection takes " + M );
+   };
+   let asked = [];
+   let answer = 0;
+   const Open = w => new MLRDialog( w.mainView, { plan: {}, autoDetect: false,
+                                    focalPrompt: ( v, name, chosen ) => { asked.push( name + "/" + chosen ); return answer; } } );
+   const w = Window( "MLRDlg_focal", [ [ "TELESCOP", "'MLR Test Scope'" ], [ "FOCALLEN", "3000" ] ] );
+   const h = Window( "MLRDlg_focalKey", [ [ "TELESCOP", "'MLR Other Scope'" ], [ "FOCRATIO", "5.6" ] ] );
+   try
+   {
+      MLRTestCheck( "focalProfile (D414): a chosen telescope profile's f/ is shown at once, replaces a typed one, and is there in the next session; an emptied field goes back to it", () =>
+      {
+         Put( [ known, unknown ] );
+         const T = new ElapsedTime;
+         const d = Open( w );
+         Shows( d, 0, "needed", "at the start" );
+         MLRTestAssert( !/0\.00/.test( d.focalEdit.edit.text ), "no 0.00" );
+         T.reset();
+         d.trainChosen( known.id );
+         const ms = 1000*T.value;
+         Shows( d, 5.91, "profile", "chosen" );
+         // left without a change: not a typed value
+         d.focalEdit.evaluate();
+         MLRTestAssert( d.session.options.plan.focalRatio === undefined, "passed through: " + d.session.options.plan.focalRatio );
+         // typed over it; the obstruction typed leaves it alone
+         d.focalEdit.edit.text = "7.95";
+         d.focalEdit.evaluate();
+         Shows( d, 7.95, "", "typed" );
+         d.obstructionTyped( 0.5 );
+         Shows( d, 7.95, "", "an obstruction typed after it" );
+         // the telescope chosen again; then typed and emptied
+         d.trainChosen( known.id );
+         Shows( d, 5.91, "profile", "chosen again" );
+         d.focalEdit.edit.text = "7.95";
+         d.focalEdit.evaluate();
+         d.focalEdit.edit.text = "";
+         d.focalEdit.evaluate();
+         Shows( d, 5.91, "profile", "emptied" );
+         // typed: remembered for the telescope, but the profile counts more
+         d.focalEdit.edit.text = "7.95";
+         d.focalEdit.evaluate();
+         d.trainChosen( known.id );
+         d.onClose();
+         const e = Open( w );
+         Shows( e, 5.91, "profile", "the next session" );
+         // Auto and no profile: the one typed for this telescope before
+         e.trainChosen( "none" );
+         Shows( e, 7.95, "remembered", "None" );
+         e.onClose();
+         MLRTestAssert( asked.length === 0, "asked: " + asked.join() );
+         return "f/5.91 in " + ms.toFixed( 0 ) + " ms";
+      } );
+
+      MLRTestCheck( "focalAsked (D414): a profile without a focal ratio: asked as it is chosen, by its name; Not now leaves the field empty and Detect does not ask again; an answer is used and remembered; the profile's own once it has one", () =>
+      {
+         Clear();
+         Put( [ known, unknown ] );
+         asked = [];
+         const d = Open( w );
+         d.trainChosen( unknown.id );
+         MLRTestAssert( asked.join() === "Scope B/true", "asked: " + asked.join() );
+         Shows( d, 0, "needed", "Not now" );
+         d.m_AskFocalRatio();
+         MLRTestAssert( asked.length === 1, "asked again: " + asked.join() );
+         // an empty field left as it is: no error box, nothing changed
+         d.focalEdit.evaluate();
+         Shows( d, 0, "needed", "passed through empty" );
+         answer = 7.5;
+         d.trainChosen( unknown.id );
+         MLRTestAssert( asked.length === 2 && d.session.options.plan.focalRatio === 7.5, "answered: " + d.session.options.plan.focalRatio );
+         Shows( d, 7.50, "", "answered" );
+         MLRTestAssert( /press Detect again/.test( d.statusLabel.text ), d.statusLabel.text );
+         d.onClose();
+         const e = Open( w );
+         Shows( e, 7.50, "remembered", "the next session" );
+         e.trainChosen( unknown.id );
+         MLRTestAssert( asked.length === 2, "asked though remembered" );
+         // its aperture given under Edit...
+         Put( [ known, MLRNewOpticalTrain( { id: "test-nof", name: "Scope B", apertureMm: 610, obstruction: 0.4 } ) ] );
+         e.profilesChanged();
+         Shows( e, 4.92, "profile", "edited" );
+         // no profile any more, and nothing remembered: asked before the search
+         e.onClose();
+         MLRRememberFocalRatio( w.mainView, 0 );
+         answer = 0;
+         const f = Open( w );
+         f.trainChosen( "none" );
+         Shows( f, 0, "needed", "None" );
+         MLRTestAssert( asked.length === 2, "asked for None" );
+         f.m_AskFocalRatio();
+         MLRTestAssert( asked.length === 3 && asked[2] === "/false", "before the search: " + asked.join() );
+         f.onClose();
+         return asked.length + " times asked";
+      } );
+
+      MLRTestCheck( "focalImage (D414): the image's own focal ratio is shown before any search, and with a profile too", () =>
+      {
+         Clear();
+         Put( [ known, unknown ] );
+         asked = [];
+         const d = Open( h );
+         Shows( d, 5.60, "", "at the start" );
+         d.trainChosen( known.id );
+         Shows( d, 5.60, "", "with a profile" );
+         d.trainChosen( unknown.id );
+         MLRTestAssert( asked.length === 0, "asked: " + asked.join() );
+         d.onClose();
+         return "f/5.60";
+      } );
+
+      MLRTestCheck( "focalPattern (D414): the focal ratio measured on a pattern saved in the profile is shown where nothing else gives one, and lets a typed or remembered one stand", () =>
+      {
+         Clear();
+         const view = w.mainView;
+         const plan = MLRPlanRun( MLRViewInput( view, { subHeaders: false } ), { trainId: "none" } );
+         const key = MLRTrainResultKey( plan.metadata.filterName, plan.instrument.binning );
+         const results = {};
+         results[key] = { reflectors: [], lattices: [ { K: 1400, discRadius: 100, s: 0.01, epsilon: 0.4, kappa: 0, edgeWidth: 2, vanesDeg: null } ], ghosts: [], patternOffset: null,
+                          saved: { pitchUm: 3.76, sImgUm: 3.76, count: 1 } };
+         const t = MLRNewOpticalTrain( { id: "test-pat", name: "Scope C", obstruction: 0.4, results } );
+         Put( [ t ] );
+         asked = [];
+         const d = Open( w );
+         d.trainChosen( t.id );
+         Shows( d, 7.00, "profile", "the pattern's" );
+         d.focalEdit.edit.text = "7.95";
+         d.focalEdit.evaluate();
+         d.trainChosen( t.id );
+         Shows( d, 7.95, "", "typed, and chosen again" );
+         d.onClose();
+         const e = Open( w );
+         Shows( e, 7.95, "remembered", "the next session" );
+         e.onClose();
+         MLRTestAssert( asked.length === 0, "asked: " + asked.join() );
+         return "f/7.00 from the pattern";
+      } );
+
+      MLRTestCheck( "focalPrompt (D414): the window's words with and without a profile", () =>
+      {
+         const a = new MLRFocalRatioPrompt( "Scope B", true );
+         const b = new MLRFocalRatioPrompt( "", false );
+         const Texts = q => q.children.filter( c => c instanceof Label || c instanceof PushButton ).map( c => c.text ).join( " | " );
+         MLRTestAssert( /profile Scope B nor this image says/.test( Texts( a ) ) && /\| OK \| Not now$/.test( Texts( a ) ), Texts( a ) );
+         MLRTestAssert( /^This image does not say/.test( Texts( b ) ) && /\| Search \| Search without it$/.test( Texts( b ) ), Texts( b ) );
+         MLRTestAssert( a.edit.edit.text === "", "the empty field: '" + a.edit.edit.text + "'" );
+         a.show();
+         processEvents();
+         MLRTestScreenshot( a, "focal-prompt" );
+         a.hide();
+         return Texts( a );
+      } );
+   }
+   finally
+   {
+      Clear();
+      w.forceClose();
+      h.forceClose();
+   }
+}
+
+/*
  * D394 (design 7.86; -ScriptArgs correctedOnly): an image that this tool has
  * corrected is known at the start, and the image it was made from is found
  * among the open ones, the files of the last session and those beside it.
@@ -10190,6 +10390,8 @@ function MLRTestMain()
          MLRTestSetUp( monoEntry, logFolder );
       else if ( args.indexOf( "correctedOnly" ) >= 0 )
          MLRTestCorrected( monoEntry );
+      else if ( args.indexOf( "focalOnly" ) >= 0 )
+         MLRTestFocal();
       else if ( args.indexOf( "offOnly" ) >= 0 )
          MLRTestOff( ghostEntry, monoEntry );
       else if ( args.indexOf( "ghostOnly" ) >= 0 )
@@ -10220,6 +10422,7 @@ function MLRTestMain()
          MLRTestSurveys();
          MLRTestOthers( monoEntry, logFolder );
          MLRTestSetUp( monoEntry, logFolder );
+         MLRTestFocal();
          MLRTestCorrected( monoEntry );
          MLRTestOff( ghostEntry, monoEntry );
       }

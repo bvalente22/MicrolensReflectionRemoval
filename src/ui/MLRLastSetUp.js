@@ -334,7 +334,6 @@ var MLRLastSetUp = class
       const d = this.dialog;
       const plan = d.session.options.plan;
       const before = JSON.stringify( [ d.m_PlanTexts(), d.surveysCheck.checked ] );
-      const typed = plan.focalRatio > 0;
       for ( const key of [ "obstruction", "focalRatio", "trainId", "stacking", "others", "exclusion", "nebulaRetry" ] )
          delete plan[key];
       MLRPersistenceForgetTrain( MLRTelescopeSettingsName( d.targetView ) );
@@ -384,14 +383,6 @@ var MLRLastSetUp = class
       d.loadNote = "";
       d.m_LastSaved = false;
       d.m_ShowPlanOptions();
-      // (the image's own is shown by the next detection)
-      if ( typed )
-      {
-         d.m_ScopeUpdating = true;
-         d.focalEdit.setValue( 0 );
-         d.m_ScopeUpdating = false;
-         d.focalNote.text = "";
-      }
       return { detectAgain: JSON.stringify( [ d.m_PlanTexts(), d.surveysCheck.checked ] ) !== before };
    }
 };

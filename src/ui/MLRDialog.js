@@ -144,25 +144,6 @@ function MLRDialogMarkedText( L, isColor, full )
 }
 
 /*
- * True when the image's own information gives a focal ratio (keywords,
- * properties or a matching profile): a remembered value is then not used.
- * byName: also when only the telescope's name gives it (D370).
- */
-function MLRDialogImageFocalRatio( view, byName )
-{
-   try
-   {
-      const plan = MLRPlanRun( MLRViewInput( view, { subHeaders: false } ), {} );
-      return plan.instrument !== undefined && plan.instrument.focalRatio > 0 &&
-             (byName === true || String( plan.summary.focalRatioFrom ).indexOf( MLR_FOCAL_FROM_NAME ) !== 0);
-   }
-   catch ( x )
-   {
-      return false;
-   }
-}
-
-/*
  * D284: a screen's available area as a text, to see the window move to
  * another screen.
  */
@@ -426,13 +407,54 @@ var MLR_DIALOG_PRESET_TIPS = {
 };
 
 /*
+ * D414 (design 7.90): a NumericEdit whose 0 stands for "not known" and is shown
+ * as an empty field. Without this an empty field opens an error box when it is
+ * left, and one only passed through counts as typed (6.804 is shown as 6.80).
+ */
+function MLREmptyWhenZero( edit )
+{
+   const Shown = edit.valueAsString;
+   const Read = edit.evaluate;
+   edit.valueAsString = function( value )
+   {
+      return (value > 0) ? Shown.call( this, value ) : "";
+   };
+   edit.evaluate = function()
+   {
+      const text = this.edit.text.trim();
+      if ( text === this.valueAsString( this.value ) )
+         return;
+      if ( text.length > 0 )
+      {
+         Read.call( this );
+         return;
+      }
+      this.setValue( 0 );
+      if ( this.onValueUpdated )
+         this.onValueUpdated( 0 );
+   };
+}
+
+/*
+ * D414: what the window below says; profile: the telescope profile's name, or "".
+ */
+function MLRFocalPromptText( profile )
+{
+   return ((profile.length > 0) ? "Neither the telescope profile " + profile + " nor this image says" : "This image does not say") +
+          " the telescope's focal ratio. The size of the reflections depends on it, and the search is much more reliable with it." +
+          ((profile.length > 0) ? " To keep it in the profile, give the telescope's aperture and focal length there (Edit...)." : "");
+}
+
+/*
  * M11g (design 7.28, D140): the small window that asks for a missing focal
  * ratio before the first search. ask() returns the value typed (1 to 50),
- * or 0 for Search without it.
+ * or 0 for Search without it. D414 (design 7.90): profile, the name of the
+ * telescope profile in use, or ""; chosen true: asked as it is chosen, with
+ * no search to follow.
  */
 var MLRFocalRatioPrompt = class extends Dialog
 {
-   constructor()
+   constructor( profile, chosen )
    {
       super();
       const self = this;
@@ -440,14 +462,14 @@ var MLRFocalRatioPrompt = class extends Dialog
       this.windowTitle = "Focal ratio";
       const text = new Label( this );
       text.wordWrapping = true;
-      text.text = "This image does not say the telescope's focal ratio. The size of the reflections depends on it, and " +
-                  "the search is much more reliable with it.";
+      text.text = MLRFocalPromptText( profile );
       text.setScaledMinWidth( 380 );
       this.edit = new NumericEdit( this );
       this.edit.label.text = "Focal ratio: f/";
       this.edit.setReal( true );
       this.edit.setPrecision( 2 );
       this.edit.setRange( 0, 50 );
+      MLREmptyWhenZero( this.edit );
       this.edit.setValue( 0 );
       this.edit.edit.setScaledFixedWidth( 60 );
       this.edit.toolTip = "The telescope's focal length divided by its aperture, for example 7.95. It is remembered for " +
@@ -455,9 +477,9 @@ var MLRFocalRatioPrompt = class extends Dialog
       this.note = new Label( this );
       this.note.text = "";
       const search = new PushButton( this );
-      search.text = "Search";
+      search.text = (chosen === true) ? "OK" : "Search";
       search.defaultButton = true;
-      search.toolTip = "Search with this focal ratio.";
+      search.toolTip = (chosen === true) ? "Use this focal ratio in the next search." : "Search with this focal ratio.";
       search.onClick = function()
       {
          const v = self.edit.value;
@@ -467,11 +489,12 @@ var MLRFocalRatioPrompt = class extends Dialog
             self.ok();
          }
          else
-            self.note.text = "Type a value from 1 to 50, or press Search without it.";
+            self.note.text = "Type a value from 1 to 50, or press " + without.text + ".";
       };
       const without = new PushButton( this );
-      without.text = "Search without it";
-      without.toolTip = "Search as before: the size of the reflections is then guessed from the pattern.";
+      without.text = (chosen === true) ? "Not now" : "Search without it";
+      without.toolTip = "Without it the size of the reflections is guessed from the pattern." +
+                        ((chosen === true) ? " You can type it later in the f/ field." : "");
       without.onClick = function()
       {
          self.value = 0;
@@ -568,11 +591,12 @@ var MLRDialog = class extends Dialog
       this.focalRemembered = 0;
       if ( o.session === null && o.plan !== null && !(o.plan.focalRatio > 0) && o.rememberFocal !== false )
       {
-         const remembered = MLRReadRememberedFocalRatio( view );
-         if ( remembered > 0 && !MLRDialogImageFocalRatio( view ) )
+         // (D414: a profile that knows its own counts more, the user's too)
+         const f = this.m_FocalOf( { plan: o.plan } );
+         if ( f.from === "remembered" )
          {
-            o.plan = Object.assign( {}, o.plan, { focalRatio: remembered } );
-            this.focalRemembered = remembered;
+            o.plan = Object.assign( {}, o.plan, { focalRatio: f.N } );
+            this.focalRemembered = f.N;
          }
       }
       this.session = (o.session !== null) ? o.session :
@@ -1117,15 +1141,18 @@ var MLRDialog = class extends Dialog
       this.focalEdit.label.text = "";
       this.focalEdit.setReal( true );
       this.focalEdit.setPrecision( 2 );
-      this.focalEdit.setRange( 0, 40 );
+      this.focalEdit.setRange( 0, 50 );
+      MLREmptyWhenZero( this.focalEdit );
       this.focalEdit.setValue( 0 );
       this.focalEdit.edit.setScaledFixedWidth( 44 );
       this.focalEdit.toolTip = "The telescope's focal ratio (focal length divided by aperture), which sets the size of " +
-                               "the reflections. It is filled in from the image's information when the image has it. " +
-                               "When it shows \"needed\", type it and press Detect again: without it the size of the " +
-                               "reflections is guessed from the pattern alone, and the correction is less exact. A " +
-                               "value you type is remembered for this telescope (by the telescope name and focal " +
-                               "length in the image's information) and used the next time the image has none.";
+                               "the reflections. It is filled in from the image's information, or from the telescope " +
+                               "profile (\"profile\"). When it is empty and says \"needed\", type it and press Detect " +
+                               "again: without it the size of the reflections is guessed from the pattern alone, and the " +
+                               "correction is less exact. A value you type counts for this image, and is remembered for " +
+                               "this telescope (by the telescope name and focal length in the image's information) for " +
+                               "images where nothing else gives it. Empty the field to go back to the image's or the " +
+                               "profile's.";
       this.focalEdit.onValueUpdated = function( value )
       {
          self.m_FocalChanged( value );
@@ -1165,6 +1192,7 @@ var MLRDialog = class extends Dialog
       this.trainBefore = null;
       this.m_ShowScopeKind();
       this.fillTrains();
+      this.m_ShowFocal();
       // (a line of their own: the list keeps the room for the telescope's name)
       const profileButtons = new HorizontalSizer;
       profileButtons.spacing = 6;
@@ -3578,6 +3606,8 @@ var MLRDialog = class extends Dialog
             this.trainEdited = true;
          }
          this.fillTrains();
+         this.focalAsked = false;
+         this.m_ShowFocal();
       }
       else
       {
@@ -3605,7 +3635,7 @@ var MLRDialog = class extends Dialog
       const t = this.shownTrain();
       if ( t === null || !(t.obstruction > 0) )
          return;
-      this.trainChosen( t.id );
+      this.trainChosen( t.id, true/*keepFocal*/ );
       const own = Math.round( 100*t.obstruction );
       if ( Math.round( 100*value ) === own )
          return;
@@ -3788,6 +3818,74 @@ var MLRDialog = class extends Dialog
       if ( this.scopeKind() !== "auto" )
          this.m_ShowScopeKind();
       this.fillTrains();
+      this.m_ShowFocal();
+   }
+
+   /*
+    * D414 (design 7.90): MLRFocalRatioForView() of this image with a session's
+    * options, or with nothing known when the image cannot be read.
+    */
+   m_FocalOf( options )
+   {
+      try
+      {
+         // (the image's information stays while the window is open)
+         if ( this.m_FocalInput === undefined )
+            this.m_FocalInput = MLRViewInput( this.targetView, { subHeaders: false } );
+         return MLRFocalRatioForView( this.targetView, this.m_FocalInput,
+                                      (this.options.rememberFocal === false) ? Object.assign( {}, options, { rememberFocal: false } ) : options );
+      }
+      catch ( x )
+      {
+         return { N: 0, from: "none" };
+      }
+   }
+
+   /*
+    * D414: the f/ field: the focal ratio that the next search will take, typed,
+    * the image's or the profile's, and in a word where it comes from; empty and
+    * "needed" while nothing gives it.
+    */
+   m_ShowFocal()
+   {
+      const f = this.m_FocalOf( this.session.options );
+      const updating = this.m_ScopeUpdating;
+      this.m_ScopeUpdating = true;
+      this.focalEdit.setValue( f.N );
+      this.m_ScopeUpdating = updating;
+      const back = f.from === "remembered" || (f.from === "typed" && this.focalRemembered > 0 && f.N === this.focalRemembered);
+      this.focalNote.text = back ? "remembered" : ((f.from === "none") ? "needed" :
+                                                   ((f.from === "profile" || f.from === "pattern") ? "profile" :
+                                                   ((f.from === "name") ? "by name" : "")));
+      this.m_FocalTrain = this.m_TrainOptics();
+      return f;
+   }
+
+   /*
+    * D414: the chosen profile's aperture and focal length, as a text.
+    */
+   m_TrainOptics()
+   {
+      const t = this.chosenTrain();
+      return (t !== null) ? JSON.stringify( [ t.id, t.apertureMm, t.focalLengthMm ] ) : "";
+   }
+
+   /*
+    * D414: a chosen profile that knows its focal ratio brings it, as it brings
+    * its obstruction: a value typed before is let go (one measured on a saved
+    * pattern counts less than a typed one).
+    */
+   m_TakeProfileFocal()
+   {
+      const o = this.session.options;
+      if ( !(o.plan.focalRatio > 0) || this.chosenTrain() === null )
+         return;
+      const plan = Object.assign( {}, o.plan );
+      delete plan.focalRatio;
+      if ( this.m_FocalOf( Object.assign( {}, o, { plan } ) ).from !== "profile" )
+         return;
+      delete o.plan.focalRatio;
+      this.focalRemembered = 0;
    }
 
    /*
@@ -3806,37 +3904,23 @@ var MLRDialog = class extends Dialog
       if ( this.options.rememberFocal !== false )
          MLRRememberFocalRatio( this.targetView, value );
       this.focalRemembered = 0;
-      this.focalNote.text = (value > 0) ? "" : "needed";
+      this.m_ShowFocal();
       this.statusLabel.text = "Focal ratio changed: press Detect again to search with it.";
    }
 
    /*
     * The telescope row from what the detection used: the user's choice
     * stays; on Auto, the obstruction the plan or the fit settled on; the
-    * focal ratio typed, or the image's, or "needed".
+    * focal ratio (m_ShowFocal()).
     */
    m_ShowScope()
    {
-      const plan = this.session.options.plan;
-      // the value typed (or given by a script) wins; else the image's
-      const N = (plan.focalRatio > 0) ? plan.focalRatio :
-                ((this.session.plan !== null && this.session.plan !== undefined) ? this.session.plan.instrument.focalRatio : 0);
-      this.m_ScopeUpdating = true;
-      this.focalEdit.setValue( (N > 0) ? N : 0 );
-      this.m_ScopeUpdating = false;
-      // M11b (D77): a focal ratio taken from a saved pattern reads "profile"
-      const fromProfile = !(plan.focalRatio > 0) && this.session.plan !== null && this.session.plan !== undefined &&
-                          this.session.plan.summary.focalRatioFrom === "profile";
-      // D370: one that follows from the telescope's name
-      const byName = !(plan.focalRatio > 0) && this.session.plan !== null && this.session.plan !== undefined &&
-                     String( this.session.plan.summary.focalRatioFrom ).indexOf( MLR_FOCAL_FROM_NAME ) === 0;
-      this.focalNote.text = (N > 0) ? ((this.focalRemembered > 0 && N === this.focalRemembered) ? "remembered" :
-                                       (fromProfile ? "profile" : (byName ? "by name" : ""))) : "needed";
       // D288: the kind of telescope the detection was made with (a profile
       // remembered for this telescope shows as Profile)
       this.trainEdited = false;
       this.m_ShowScopeKind();
       this.fillTrains();
+      this.m_ShowFocal();
    }
 
    m_Detected( applied )
@@ -4853,10 +4937,12 @@ var MLRDialog = class extends Dialog
     * focal ratio (no keyword, no profile, nothing remembered), a small
     * window asks for it once. A value from 1 to 50 fills the field, is
     * remembered and goes to the plan; Search without it searches as before.
-    * options.focalPrompt: a function( view ) standing in for the window
-    * (the tests); in automation mode without it nothing is asked.
+    * D414: chosen true: asked when a telescope profile is chosen that does not
+    * know it either. Another telescope: it may be asked again.
+    * options.focalPrompt: a function( view, profile's name, chosen ) standing in
+    * for the window (the tests); in automation mode without it nothing is asked.
     */
-   m_AskFocalRatio()
+   m_AskFocalRatio( chosen )
    {
       if ( this.focalAsked === true )
          return;
@@ -4867,19 +4953,19 @@ var MLRDialog = class extends Dialog
       const hook = this.options.focalPrompt;
       if ( typeof hook !== "function" && CoreApplication.automationMode )
          return;
-      if ( MLRDialogImageFocalRatio( this.targetView, true/*byName*/ ) )
+      if ( this.m_FocalOf( this.session.options ).N > 0 )
          return;
-      const v = (typeof hook === "function") ? hook( this.targetView ) : (new MLRFocalRatioPrompt()).ask();
+      const t = this.chosenTrain();
+      const name = (t !== null) ? t.name : "";
+      const v = (typeof hook === "function") ? hook( this.targetView, name, chosen === true ) :
+                                               (new MLRFocalRatioPrompt( name, chosen === true )).ask();
       if ( v >= 1 && v <= 50 )
       {
          plan.focalRatio = v;
          if ( this.options.rememberFocal !== false )
             MLRRememberFocalRatio( this.targetView, v );
          this.focalRemembered = 0;
-         this.m_ScopeUpdating = true;
-         this.focalEdit.setValue( v );
-         this.m_ScopeUpdating = false;
-         this.focalNote.text = "";
+         this.m_ShowFocal();
       }
    }
 
@@ -6018,9 +6104,10 @@ var MLRDialog = class extends Dialog
     * effect at Detect again, as the Telescope row does. D288: the choice is
     * kept as made, also when the tool had picked the same profile, the
     * profile's own obstruction replaces a typed one, and the line says so
-    * when the detection on screen was already made with it.
+    * when the detection on screen was already made with it. D414: so does its
+    * focal ratio, unless keepFocal; one that nothing gives is asked for.
     */
-   trainChosen( id )
+   trainChosen( id, keepFocal )
    {
       const plan = this.session.options.plan;
       plan.trainId = id;
@@ -6028,12 +6115,22 @@ var MLRDialog = class extends Dialog
          delete plan.obstruction;
       // M12 (D266): remembered for this telescope, "none" too
       MLRPersistenceTrain( MLRTelescopeSettingsName( this.targetView ), id );
+      if ( keepFocal !== true )
+         this.m_TakeProfileFocal();
       this.m_ShowScopeKind();
       this.fillTrains();
-      const made = (this.session.plan !== undefined) ? this.session.plan : null;
+      this.m_ShowFocal();
       const t = this.chosenTrain();
+      if ( keepFocal !== true )
+      {
+         this.focalAsked = false;
+         if ( t !== null )
+            this.m_AskFocalRatio( true/*chosen*/ );
+      }
+      const made = (this.session.plan !== undefined) ? this.session.plan : null;
       const inUse = this.trainEdited !== true && made !== null && t !== null && made.train !== null && made.train.id === id &&
-                    made.summary.sources.obstruction === "train:" + id;
+                    made.summary.sources.obstruction === "train:" + id &&
+                    Math.abs( ((made.instrument.focalRatio > 0) ? made.instrument.focalRatio : 0) - this.focalEdit.value ) < 0.005;
       this.statusLabel.text = inUse ? "This image was already searched with the profile " + t.name + "." :
                                       "Telescope profile changed: press Detect again to search with it.";
    }
@@ -6125,6 +6222,7 @@ var MLRDialog = class extends Dialog
          return;
       }
       this.fillTrains();
+      this.m_ShowFocal();
       this.statusLabel.text = "Saved to " + train.name + ", filter " +
                               ((plan.metadata.filterName !== null) ? plan.metadata.filterName : "none") + ", binning " + binning +
                               ((train.vanes !== true) ? "" : ((train.spiderAnglesDeg.length > 0) ?
@@ -6221,8 +6319,15 @@ var MLRDialog = class extends Dialog
             this.statusLabel.text = "Telescope profile changed: press Detect again to search with it.";
          }
       }
+      // D414: a new aperture or focal length counts more than a value typed
+      if ( this.m_TrainOptics() !== this.m_FocalTrain )
+      {
+         this.m_TakeProfileFocal();
+         this.focalAsked = false;
+      }
       this.m_ShowScopeKind();
       this.fillTrains();
+      this.m_ShowFocal();
    }
 
    /*
@@ -7400,11 +7505,7 @@ var MLRDialog = class extends Dialog
       this.m_ScopeUpdating = true;
       try
       {
-         if ( plan.focalRatio > 0 )
-         {
-            this.focalEdit.setValue( plan.focalRatio );
-            this.focalNote.text = "";
-         }
+         this.m_ShowFocal();
          this.m_ShowScopeKind();
          this.nebulaAutoCheck.checked = plan.nebulaRetry !== false;
       }

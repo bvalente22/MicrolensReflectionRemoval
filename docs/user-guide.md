@@ -376,11 +376,21 @@ The tool reads the telescope from the image's header when it can. When it cannot
 
 With a telescope profile the field beside it shows the profile's obstruction, and you can change it there. What you type counts for this image; the profile keeps its own value until you press **Save...** and save to it. Choosing the telescope in the list again brings its own value back. The field is empty when the telescope has no central obstruction (a refractor), and on **Auto** while it is not known.
 
-The same row has the **focal ratio** (f/). It is filled in from the image's header when the header has it. Many headers have only the telescope's name and focal length; for well-known telescopes (Celestron EdgeHD and RASA, PlaneWave CDK, Takahashi and others) the tool then works it out, and the field says **by name**. When it shows **needed**, type your telescope's focal ratio (focal length divided by aperture) and press **Detect again**. Without it, the size of the reflections has to be guessed from the pattern alone, and the correction is less exact. The value you type is remembered for that telescope (by the telescope name and focal length in the header) and filled in the next time an image from it has none; the field then says **remembered**. A process icon made in the dialog carries the Telescope row's values too.
+The same row has the **focal ratio** (f/): the one the next search will use. The word beside it says where it comes from:
+
+| Beside the field | Where the focal ratio comes from |
+|---|---|
+| (nothing) | The image's header, or you typed it. |
+| **profile** | The telescope profile: the image's focal length (without one, the profile's) divided by the profile's aperture, or a pattern saved in the profile. |
+| **by name** | The telescope's name and focal length in the header, for well-known telescopes (Celestron EdgeHD and RASA, PlaneWave CDK, Takahashi and others). |
+| **remembered** | You typed it before for this telescope. |
+| **needed** | Nothing gives it, and the field is empty. Type it and press **Detect again**. |
+
+When the image's header has a focal ratio of its own, that one is used, with a profile too. What you type counts for this image. Choosing the telescope in the Profile list again brings the profile's value back, and so does emptying the field. A process icon made in the dialog carries the values you typed or chose in the Telescope row.
 
 ### The focal ratio
 
-When the image does not give the focal ratio and none is remembered for its telescope, a small window asks for it the first time you press **Detect** (or when the dialog opens and searches). Type the focal length divided by the aperture, for example 7.95, and press **Search**: the value goes into the Telescope row and is remembered for that telescope. **Search without it** searches anyway; the window does not ask again while the dialog is open.
+When neither the image nor the telescope profile gives the focal ratio, and none is remembered for the telescope, a small window asks for it: as soon as you choose such a profile, or else when the search starts. Type the focal length divided by the aperture, for example 7.95. The value goes into the Telescope row and is remembered for that telescope (by the telescope name and focal length in the header). **Not now**, or **Search without it**, goes on without the focal ratio; the window then asks again only when you change the telescope. To keep the value in the profile itself, press **Edit...** and give the telescope's aperture and focal length.
 
 Without the focal ratio the search tries several sizes for the reflections, one after another. That takes longer, and the size it settles on is measured on the reflections themselves. Type the focal ratio in the Telescope row and press **Detect again** when you know it: the search is quicker and surer. A process icon run on its own never asks; it uses the remembered value and, without one, writes a warning to the console.
 
