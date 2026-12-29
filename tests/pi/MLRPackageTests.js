@@ -162,7 +162,7 @@ function MLRPkgDiff( a, b )
 
 function MLRPkgSyntax( root )
 {
-   MLRPkgCheck( "packageSyntax: run -c+ passed on both unpacked entry scripts and every file they include", () =>
+   MLRPkgCheck( "packageSyntax: run -c+ passed on the three unpacked entry scripts and every file they include", () =>
    {
       const p = JSON.parse( File.readTextFile( MLRPkgDir( root ) + "/package.json" ) );
       return p.archive + ", " + p.size + " bytes, SHA-1 " + p.sha1 + "; the command script went on past the check";
@@ -212,7 +212,7 @@ function MLRPkgCheckAll( root )
       return changed + " samples corrected in " + a.id + ", identical to " + b.id;
    } );
 
-   MLRPkgCheck( "packageFiles: every unpacked file lies under the package's folders; the script, its licence, the icon and both scripts' pages are there", () =>
+   MLRPkgCheck( "packageFiles: every unpacked file lies under the package's folders; the script, its licence, the icon and the three scripts' pages are there", () =>
    {
       const files = MLRPkgFiles( tree, "" );
       const outside = files.filter( f => !MLR_PKG_FOLDERS.some( d => f.indexOf( d + "/" ) === 0 ) );
