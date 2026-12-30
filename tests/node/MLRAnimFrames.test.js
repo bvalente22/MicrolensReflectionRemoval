@@ -239,26 +239,50 @@ Test( "Compare (D427): a map of rejected pixels, or another filter's master, doe
    assert.deepEqual( As( master, master.map( ( v, q ) => (q % 200 < 80) ? v - 2e-5 : v ), master.map( ( v, q ) => (q < 2) ? v : (v + master[q - 1] + master[q - 2])/3 ) ), [ 0, 0, 0 ] );
 } );
 
-Test( "Compare (D427): the stretch on PixInsight's screen: the same picture, and how bright its automatic stretch makes the sky", () =>
+Test( "Compare (D427, D429): the stretch on PixInsight's screen, exactly as it is there, each channel with its own white", () =>
 {
    const none = [ 0.5, 0, 1, 0, 1 ];
-   const Auto = ( med, sigma, grey ) => { const c0 = med - 2.8*sigma; return [ F.MLRDisplayMTF( grey, med - c0 ), c0, 1, 0, 1 ]; };
-   assert.equal( F.MLRAnimScreen( [ none, none, none, none ], Stats( 0.01, 0.0005 ) ), null );
-   const s = F.MLRAnimScreen( [ Auto( 0.01, 0.0005, 0.15 ), none, none, none ], Stats( 0.01, 0.0005 ) );
-   Near( s.grey, 0.15, 1e-6 );
-   Near( F.MLRDisplayMapValue( 0.01, 0, s.mapping[0] ), 0.15, 0.002 );
-   // the basic one with the same grey is the same stretch
-   const b = F.MLRAnimMapping( [ Stats( 0.01, 0.0005 ) ], BASIC, false, 0.15 )[0];
-   Near( b.c0, s.mapping[0].c0, 1e-9 );
-   Near( b.m, s.mapping[0].m, 1e-9 );
-   // colours, one stretch for all and one each
-   const stats = { channels: [ { med: 0.02, sigma: 0.001 }, { med: 0.01, sigma: 0.0008 }, { med: 0.009, sigma: 0.0006 } ], median: 0.013 };
-   const one = Auto( 0.013, 0.0008, 0.2 );
-   Near( F.MLRAnimScreen( [ one, one, one, none ], stats ).grey, 0.2, 1e-6 );
-   Near( F.MLRAnimScreen( stats.channels.map( c => Auto( c.med, c.sigma, 0.3 ) ).concat( [ none ] ), stats ).grey, 0.3, 1e-6 );
-   // set by hand: shown, but it says nothing about the automatic one
-   const hand = F.MLRAnimScreen( [ [ 0.1, 0.002, 0.5, 0, 1 ] ], Stats( 0.01, 0.0005 ) );
-   assert.deepEqual( [ hand.grey, hand.white, hand.mapping[0].c0, hand.mapping[0].m ], [ 0, 0.5, 0.004, 0.1 ] );
+   assert.equal( F.MLRAnimScreen( [ none, none, none, none ], 1 ), null );
+   assert.equal( F.MLRAnimScreen( [ [ 0.1, 0.5, 0.5, 0, 1 ], none, none, none ], 1 ), null );
+   const rows = [ [ 0.1, 0.002, 0.5, 0, 1 ], [ 0.2, 0.004, 1, 0, 1 ], [ 0.5, 0, 0.25, 0, 1 ] ];
+   const mapping = F.MLRAnimScreen( rows.concat( [ none ] ), 3 );
+   const out = new Uint32Array( 2 );
+   const x = [ 0.05, 0.3 ];
+   F.MLRAnimPixels( rows.map( () => Float32Array.from( x ) ), { mapping, white: 1 }, 2, 1, out );
+   x.forEach( ( v, q ) => rows.forEach( ( r, c ) =>
+   {
+      const want = Math.round( 255*F.MLRDisplayMTF( r[0], Math.max( 0, Math.min( 1, (v - r[1])/(r[2] - r[1]) ) ) ) );
+      assert.ok( Math.abs( ((out[q] >> (16 - 8*c)) & 255) - want ) <= 1, "channel " + c + " at " + v + ": " + ((out[q] >> (16 - 8*c)) & 255) + " for " + want );
+   } ) );
+} );
+
+Test( "Compare (D429): PI Stretch gives every image its own of PixInsight's screen; images alike the first one's; without one, and for a correction, the basic one", () =>
+{
+   const PI = F.MLR_ANIM_PI;
+   const Screen = m => F.MLRAnimScreen( [ [ m, 0.001, 1, 0, 1 ] ], 1 );
+   const f = ( med, screen, more ) => Object.assign( { stretch: null, linear: true, stats: Stats( med, 0.0005 ), screen, correction: false, light: null }, more );
+   const Of = ( frames, o ) => F.MLRAnimStretches( frames, Object.assign( { stretch: PI, linked: false, alike: true }, o ) );
+   const Tell = all => Plain( all.map( s => [ s.amount, s.as, s.missing ] ) );
+   const [ a, b ] = [ Screen( 0.01 ), Screen( 0.02 ) ];
+   // two pictures, each its own; the third is alike to the first; the fourth has none
+   const four = [ f( 0.01, a ), f( 0.05, b ), f( 0.01, b ), f( 0.09, null ) ];
+   let s = Of( four );
+   assert.deepEqual( Tell( s ), [ [ PI, 0, false ], [ PI, 1, false ], [ PI, 0, false ], [ BASIC, 3, true ] ] );
+   assert.ok( s[0].mapping === a && s[1].mapping === b && s[2].mapping === a );
+   assert.ok( Of( four, { alike: false } )[2].mapping === b );
+   // the one that has it need not be the first
+   assert.deepEqual( Tell( Of( [ f( 0.01, null ), f( 0.01, b ) ] ) ), [ [ PI, 1, false ], [ PI, 1, false ] ] );
+   // without one: exactly the script's own basic one, never a mixture
+   assert.deepEqual( Plain( s[3].mapping ), Plain( Of( [ f( 0.09, null ) ], { stretch: BASIC } )[0].mapping ) );
+   // a stretched image: as on the screen too, and without a stretch there as it is
+   assert.deepEqual( Tell( Of( [ f( 0.3, a, { linear: false } ), f( 0.4, null, { linear: false } ) ] ) ), [ [ PI, 0, false ], [ 0, 1, false ] ] );
+   // a correction is on no screen
+   const light = { white: 0.1, typical: 0.001, sign: 1 };
+   s = Of( [ f( 0.01, a, { correction: true, light } ), f( 0.01, a, { correction: true, light, stretch: PI } ) ] );
+   assert.deepEqual( Tell( s ), [ [ BASIC, 0, false ], [ BASIC, 1, false ] ] );
+   // for one frame alone; the others keep the script's
+   assert.deepEqual( Tell( Of( [ f( 0.01, a ), f( 0.01, b, { stretch: PI } ), f( 0.05, b, { stretch: BOOSTED } ) ], { stretch: BASIC } ) ), [ [ BASIC, 0, false ], [ PI, 1, false ], [ BOOSTED, 2, false ] ] );
+   assert.deepEqual( [ F.MLRAnimAmount( PI ), F.MLRAnimAmountText( PI ), F.MLRAnimAmount( "x" ) ], [ PI, "PI Stretch", BASIC ] );
 } );
 
 Test( "Compare: reflections over nearly half of an image do not part before and after: one stretch, the same sky equally bright, nothing cut off", () =>

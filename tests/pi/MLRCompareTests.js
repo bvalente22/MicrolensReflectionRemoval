@@ -211,7 +211,7 @@ function Synthetic()
       Assert( Math.abs( dlg.session.image( "ba_small" ).stats.median - sky ) < 0.1*sky, "16 bits: " + dlg.session.image( "ba_small" ).stats.median );
       return kinds.join( ", " );
    } );
-   Check( "a click on an open image shows it whole, a linear one stretched, whatever 3 Look says; its own slider moves it (D424, D427)", () =>
+   Check( "a click on an open image shows it whole, a linear one stretched, whatever 3 Look says; its own slider moves it, linear and stretched ones apart (D424, D427, D429)", () =>
    {
       const Sky = () => Mean( dlg.preview.bitmap, 130, 130, 0 );
       const Look = id =>
@@ -234,24 +234,39 @@ function Synthetic()
       }
       dlg.setLook( "stretch", MLR_ANIM_BASIC );
       const Item = () => dlg.openStretch.combo.itemText( dlg.openStretch.combo.currentItem );
-      Assert( Item() === "As in PixInsight" && dlg.openStretch.slider.value === 25, "its control: " + Item() );
-      for ( const v of [ 50, 0, 25 ] )
+      const Slide = v =>
       {
          dlg.openStretch.slider.value = v;
          dlg.openStretch.slider.onValueUpdated( v );
          dlg.refresh();
+      };
+      Assert( Item() === "Basic STF" && dlg.openStretch.slider.value === 25, "its control: " + Item() );
+      for ( const v of [ 50, 0 ] )
+      {
+         Slide( v );
          seen.push( Sky() );
       }
-      Assert( seen[1] > seen[0] + 60 && seen[2] < 2 && seen[3] === seen[0] && Item() === "Basic STF", "with its slider: " + seen.map( v => v.toFixed( 1 ) ).join() );
       dlg.openStretch.slider.onMouseDoubleClick();
       dlg.refresh();
-      Assert( Item() === "As in PixInsight" && dlg.session.lookAmount === null && Sky() === seen[0], "after the double-click: " + Item() );
+      seen.push( Sky() );
+      Assert( seen[1] > seen[0] + 60 && seen[2] < 2 && seen[3] === seen[0] && Item() === "Basic STF", "with its slider: " + seen.map( v => v.toFixed( 1 ) ).join() );
       Look( "ba_after" );
       Assert( Math.abs( Sky() - seen[0] ) < 8, "after: " + Sky() );
       const small = Look( "ba_small" );
       Assert( small.width === 500 && small.height === 400, "the small one: " + small.width );
       Look( "ba_stretched" );
       Assert( Math.abs( Sky() - 51 ) < 2 && dlg.frameLabel.text === "Open image: ba_stretched", "the stretched one: " + Sky() + ", " + dlg.frameLabel.text );
+      // the two kinds have a stretch each
+      Assert( Item() === "None" && dlg.openStretch.slider.value === 0, "the control for a stretched one: " + Item() );
+      Slide( 50 );
+      Assert( Sky() > 90 && Item() === "Boosted STF", "a stretched one brightened: " + Sky() + ", " + Item() );
+      Look( "ba_before" );
+      Assert( Sky() === seen[0] && Item() === "Basic STF", "the linear one after it: " + Sky() + ", " + Item() );
+      Look( "ba_stretched" );
+      Assert( Item() === "Boosted STF", "the stretched one again: " + Item() );
+      dlg.openStretch.slider.onMouseDoubleClick();
+      dlg.refresh();
+      Assert( Math.abs( Sky() - 51 ) < 2 && Item() === "None", "as it is again: " + Sky() + ", " + Item() );
       Look( "ba_rgb_before" );
       const green = [ 0, 1, 2 ].map( c => Mean( dlg.preview.bitmap, BX + 300, BY - 60, c ) );
       Assert( green[1] > green[0] + 30 && green[1] > green[2] + 30, "in colour: " + green.join() );
@@ -269,7 +284,7 @@ function Synthetic()
       Assert( dlg.looking === null && dlg.preview.bitmap === null && dlg.frameLabel.text === "", "none" );
       return seen.map( v => v.toFixed( 1 ) ).join( ", " );
    } );
-   Check( "an open image looks as on PixInsight's screen; one without a stretch there gets a basic one with as bright a sky; an undone stretch does not count; a rejection map beside it changes nothing (D427)", () =>
+   Check( "the script's own stretch takes no notice of PixInsight's; PI Stretch is that one, in the preview and in the frames; an undone stretch does not count; a rejection map beside it changes nothing (D427, D429)", () =>
    {
       const made = [];
       const Make = ( id, planes ) => { const w = NewWindow( id, BW, BH, planes ); made.push( w ); return w.mainView; };
@@ -303,20 +318,63 @@ function Synthetic()
          d.setLook( "stretch", 51 );
          d.setLook( "linked", true );
          d.start();
-         const out = {};
-         for ( const q of d.session.images.filter( i => i.id.startsWith( "ca_" ) || i.id === "ba_before" ) )
+         const All = name =>
          {
-            d.lookAt( q.id );
-            d.refresh();
-            out[q.id] = [ Mean( d.preview.bitmap, 130, 130, 0 ), d.frameLabel.text ];
-            d.preview.bitmap.save( s_OutDir + "/open-" + q.id + ".png" );
-         }
-         const note = JSON.stringify( out );
-         Assert( Math.abs( d.session.grey - 0.15 ) < 0.003, "the grey: " + d.session.grey );
+            const out = {};
+            for ( const q of d.session.images.filter( i => i.id.startsWith( "ca_" ) || i.id === "ba_before" ) )
+            {
+               d.lookAt( q.id );
+               d.refresh();
+               out[q.id] = [ Mean( d.preview.bitmap, 130, 130, 0 ), d.frameLabel.text ];
+               d.preview.bitmap.save( s_OutDir + "/open-" + name + q.id + ".png" );
+            }
+            return out;
+         };
+         const own = All( "" );
+         let note = JSON.stringify( own );
          for ( const id of [ "ca_shown", "ca_plain", "ca_undone", "ba_before" ] )
-            Assert( Math.abs( out[id][0] - 0.15*255 ) < 8, id + ": " + note );
-         Assert( out.ca_shown[1] === "Open image: ca_shown, shown as in PixInsight" && out.ca_plain[1] === "Open image: ca_plain, shown with Basic STF", note );
-         Assert( d.session.image( "ca_undone" ).linear && out.ca_levels[0] > 20, note );
+            Assert( Math.abs( own[id][0] - 0.25*255 ) < 8 && own[id][1] === "Open image: " + id + ", shown with Basic STF", id + ": " + note );
+         Assert( d.session.image( "ca_undone" ).linear && own.ca_levels[0] > 20, note );
+         const Choose = ( control, text ) =>
+         {
+            const k = control.items.findIndex( i => i.text === text );
+            Assert( control.combo.itemText( k ) === text, "the list has no " + text );
+            control.combo.onItemSelected( k );
+            d.refresh();
+         };
+         Choose( d.openStretch, "PI Stretch" );
+         const pi = All( "pi-" );
+         note += " " + JSON.stringify( pi );
+         Assert( Math.abs( pi.ca_shown[0] - 0.15*255 ) < 5 && pi.ca_shown[1] === "Open image: ca_shown, shown with PI Stretch", note );
+         for ( const id of [ "ca_plain", "ca_undone", "ba_before" ] )
+            Assert( pi[id][0] === own[id][0] && pi[id][1] === "Open image: " + id + ", shown with Basic STF (none in PI)", id + ": " + note );
+         // in the frames: for all, then for one alone
+         const Skies = () => d.pictures.map( p => Math.round( Mean( p, 130, 130, 0 ) ) );
+         const Column = () => d.session.frames.map( ( f, k ) => d.frameTree.child( k ).text( 4 ) );
+         d.addImages( [ "ca_shown", "ca_plain", "ca_undone" ] );
+         Choose( d.stretch, "PI Stretch" );
+         Assert( Column().join( "; " ) === "PI Stretch; Basic STF (none in PI); PI Stretch, as 1" && Math.abs( Skies()[0] - 38 ) < 5 && Math.abs( Skies()[1] - 64 ) < 8 && Math.abs( Skies()[2] - 38 ) < 8,
+                 "frames: " + Column().join( "; " ) + " " + Skies().join() );
+         note += " " + Skies().join();
+         d.m_SaveState();
+         const again = new MLRCompareDialog( { auto: false } );
+         Assert( again.session.look.stretch === MLR_ANIM_PI && again.session.lookAmounts.linear === 25, "kept: " + again.session.look.stretch );
+         again.m_Closing();
+         d.setLook( "linked", false );
+         Choose( d.stretch, "Basic STF" );
+         d.m_Filling = true;
+         for ( let k = 0; k < 3; ++k )
+            d.frameTree.child( k ).selected = k === 0;
+         d.m_Filling = false;
+         d.m_FramesSelected();
+         Choose( d.ownStretch, "PI Stretch" );
+         Assert( Column().join( "; " ) === "PI Stretch; Basic STF; Basic STF" && Math.abs( Skies()[0] - 38 ) < 5 && Math.abs( Skies()[2] - 64 ) < 8, "one frame: " + Column().join( "; " ) + " " + Skies().join() );
+         d.ownStretch.slider.onMouseDoubleClick();
+         d.refresh();
+         Assert( Column()[0] === "Basic STF" && d.session.frames[0].stretch === null, "as set in 3 Look again: " + Column().join( "; " ) );
+         d.clearFrames();
+         d.setLook( "stretch", 51 );
+         d.setLook( "linked", true );
          // the map as a frame beside the master
          d.addImages( [ "ba_before", "ca_map" ] );
          d.refresh();
@@ -509,7 +567,7 @@ function Synthetic()
          Move( dlg.stretch, v );
          dlg.refresh();
          seen.push( Sky( 1 ) );
-         Assert( Items( dlg.stretch ) === ((v === 0) ? "3,None" : ((v === 25) ? "3,Basic STF" : ((v === 50) ? "3,Boosted STF" : "4,STF " + v))), v + ": " + Items( dlg.stretch ) );
+         Assert( Items( dlg.stretch ) === ((v === 0) ? "4,None" : ((v === 25) ? "4,Basic STF" : ((v === 50) ? "4,Boosted STF" : "5,STF " + v))), v + ": " + Items( dlg.stretch ) );
          Assert( dlg.frameTree.child( 1 ).text( 4 ).indexOf( dlg.stretch.combo.itemText( dlg.stretch.combo.currentItem ) ) === 0 && dlg.ownStretch.slider.value === v, "the frame's: " + dlg.frameTree.child( 1 ).text( 4 ) + ", " + dlg.ownStretch.slider.value );
          dlg.pictures[0].save( s_OutDir + "/amount-" + v + ".png" );
       }
@@ -534,14 +592,14 @@ function Synthetic()
       Assert( dlg.session.stretches()[1].amount === dlg.stretch.slider.value && dlg.amounts[1] === dlg.stretch.slider.value, "the last move is not shown" );
       dlg.stretch.slider.onMouseDoubleClick();
       dlg.refresh();
-      Assert( Items( dlg.stretch ) === "3,Basic STF" && dlg.stretch.slider.value === 25 && Math.abs( Sky( 1 ) - seen[2] ) < 0.01, "after the double-click" );
+      Assert( Items( dlg.stretch ) === "4,Basic STF" && dlg.stretch.slider.value === 25 && Math.abs( Sky( 1 ) - seen[2] ) < 0.01, "after the double-click" );
       Move( dlg.ownStretch, 60 );
       dlg.refresh();
-      Assert( Items( dlg.ownStretch ) === "5,STF 60" && Sky( 0 ) > Sky( 1 ) + 60 && dlg.frameTree.child( 0 ).text( 4 ) === "STF 60", "its own: " + Items( dlg.ownStretch ) );
+      Assert( Items( dlg.ownStretch ) === "6,STF 60" && Sky( 0 ) > Sky( 1 ) + 60 && dlg.frameTree.child( 0 ).text( 4 ) === "STF 60", "its own: " + Items( dlg.ownStretch ) );
       Shot( dlg, "compare-amount" );
       dlg.ownStretch.slider.onMouseDoubleClick();
       dlg.refresh();
-      Assert( Items( dlg.ownStretch ) === "4,As set in 3 Look" && dlg.session.frames[0].stretch === null && Sky( 0 ) === Sky( 1 ) && dlg.ownStretch.slider.value === 25, "as set again: " + Items( dlg.ownStretch ) );
+      Assert( Items( dlg.ownStretch ) === "5,As set in 3 Look" && dlg.session.frames[0].stretch === null && Sky( 0 ) === Sky( 1 ) && dlg.ownStretch.slider.value === 25, "as set again: " + Items( dlg.ownStretch ) );
       dlg.hide();
       return note + "; " + moving + " drawings in 1.5 s of moving";
    } );

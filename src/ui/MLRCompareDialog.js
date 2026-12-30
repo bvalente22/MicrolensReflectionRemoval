@@ -196,16 +196,17 @@ var MLRAnimPreview = class extends Control
 // ----------------------------------------------------------------------------
 
 /*
- * A list of the presets with a slider beside it that takes every amount (D423);
- * an amount between the presets is a further item of the list while it is set.
- * first: an item in front ("": none), for which onAmount is given null. A
- * double-click on the slider sets reset.
+ * A list of the presets and PixInsight's stretch (D429) with a slider beside it
+ * that takes every amount (D423); an amount between the presets is a further item
+ * of the list while it is set. first: an item in front ("": none), for which
+ * onAmount is given null. A double-click on the slider sets reset.
  */
 var MLRAnimAmountControl = class
 {
    constructor( parent, first, reset, listTip, sliderTip, onAmount )
    {
-      this.items = ((first.length > 0) ? [ { text: first, amount: null } ] : []).concat( MLR_ANIM_STRETCHES );
+      this.items = ((first.length > 0) ? [ { text: first, amount: null } ] : []).concat( MLR_ANIM_STRETCHES, { text: MLR_ANIM_PI_TEXT, amount: MLR_ANIM_PI } );
+      this.reset = reset;
       this.m_OnAmount = onAmount;
       this.combo = new ComboBox( parent );
       for ( const s of this.items )
@@ -221,7 +222,7 @@ var MLRAnimAmountControl = class
       this.slider.setScaledMinWidth( 100 );
       this.slider.toolTip = sliderTip;
       this.slider.onValueUpdated = value => this.set( value );
-      this.slider.onMouseDoubleClick = () => this.set( reset );
+      this.slider.onMouseDoubleClick = () => this.set( this.reset );
    }
 
    set( amount )
@@ -231,7 +232,8 @@ var MLRAnimAmountControl = class
    }
 
    /*
-    * Shows an amount; for null the slider stands at general, the amount in use.
+    * Shows an amount; for what is none the slider stands at general, the amount in
+    * use, or at Basic.
     */
    show( amount, general )
    {
@@ -248,7 +250,7 @@ var MLRAnimAmountControl = class
       this.combo.currentItem = at;
       if ( at < n && this.combo.numberOfItems > n )
          this.combo.removeItem( n );
-      const v = (amount !== null) ? amount : general;
+      const v = [ amount, general, MLR_ANIM_BASIC ].find( a => typeof a === "number" );
       if ( this.slider.value !== v )
          this.slider.value = v;
    }
@@ -482,12 +484,13 @@ var MLRCompareDialog = class extends Dialog
          "image after the correction; with none selected, the first two images of the frames are taken.", () => this.addCorrection() );
       images.sizer.add( this.m_Row( this.addButton, this.correctionButton, null ) );
 
-      this.openStretch = new MLRAnimAmountControl( images, "As in PixInsight", null,
-         "How the image you click is brightened here, in the preview. It changes nothing in the frames.\n\nAs in PixInsight: a linear image looks as on PixInsight's " +
-         "screen now; one without a screen stretch there gets a basic one. An image that is stretched already stays as it is.\n\nThe other choices are for any image.",
-         "The strength of the stretch in the preview, from none (left) to the strongest (right). Double-click to see the images as in PixInsight again.",
+      this.openStretch = new MLRAnimAmountControl( images, "", MLR_ANIM_BASIC,
+         "How the image you click is brightened here, in the preview. It changes nothing in the frames.\n\nBasic STF, Boosted STF and the slider: an automatic stretch " +
+         "that this script works out from the image.\nPI Stretch: the stretch the image has on PixInsight's screen now.\n\nLinear images start with Basic STF and stretched " +
+         "ones with None. Each of the two kinds keeps what you choose for it.",
+         "The strength of the stretch in the preview, from none (left) to the strongest (right). Double-click to return to Basic STF, or to None for a stretched image.",
          amount => this.setLookAmount( amount ) );
-      this.openStretch.show( null, MLR_ANIM_BASIC );
+      this.m_ShowLookAmount( "linear" );
       images.sizer.add( this.m_Row( this.m_Label( images, "Preview stretch:", labelWidth ), [ this.openStretch.combo, 50 ], [ this.openStretch.slider, 50 ] ) );
 
       const frames = Section( "2  Frames", 60 );
@@ -524,7 +527,7 @@ var MLRCompareDialog = class extends Dialog
       frames.sizer.add( this.m_Row( this.secondsEdit, null, this.ownCheck, this.ownEdit ) );
       this.ownStretch = new MLRAnimAmountControl( frames, "As set in 3 Look", null,
          "How the selected frames are brightened, whatever 3 Look says. Use it when an image was taken for linear and is not, or the other way round. " +
-         "For a correction, None shows its light evenly from black to white; the others lift the faint parts.",
+         "PI Stretch takes the stretch the image has on PixInsight's screen.\n\nFor a correction, None shows its light evenly from black to white; the others lift the faint parts.",
          "Give the selected frames an amount of their own, from none (left) to the strongest (right). Double-click to have them as set in 3 Look again.",
          amount => this.setOwnStretch( amount ) );
       frames.sizer.add( this.m_Row( this.m_Label( frames, "Its stretch:", labelWidth ), [ this.ownStretch.combo, 50 ], [ this.ownStretch.slider, 50 ] ) );
@@ -542,8 +545,9 @@ var MLRCompareDialog = class extends Dialog
       const look = Section( "3  Look", 0 );
       this.stretch = new MLRAnimAmountControl( look, "", MLR_ANIM_BASIC,
          "How linear images are brightened; images that are stretched already stay as they are. Your images are not changed.\n\n" +
-         "None: shown as they are, almost black.\nBasic STF: as PixInsight's auto-stretch.\nBoosted STF: much brighter, for faint reflections.\n\n" +
-         "The slider takes every amount between them and beyond.",
+         "None: shown as they are, almost black.\nBasic STF: an automatic stretch as PixInsight's, worked out by this script.\nBoosted STF: the same, much brighter, for faint " +
+         "reflections.\nPI Stretch: the stretch each image has on PixInsight's screen now. Images without one get Basic STF.\n\n" +
+         "The slider takes every amount of this script's own stretch.",
          "How strong the stretch of linear images is, from none (left) to the strongest (right). Basic STF is at a quarter of the way and Boosted STF at half; " +
          "beyond it faint light stands out still more, and the noise too. Double-click to return to Basic STF.",
          amount => this.setLook( "stretch", amount ) );
@@ -821,6 +825,7 @@ var MLRCompareDialog = class extends Dialog
       }
       this.setPlaying( false );
       this.looking = id;
+      this.m_ShowLookAmount( MLRAnimSession.lookKind( this.session.image( id ) ) );
       this.changed( true );
    }
 
@@ -829,13 +834,22 @@ var MLRCompareDialog = class extends Dialog
     */
    setLookAmount( amount )
    {
-      this.session.lookAmount = amount;
-      if ( amount === null )
-         this.openStretch.show( null, MLR_ANIM_BASIC );
+      const last = (this.picked.length > 0) ? this.session.images[this.picked[this.picked.length - 1]].id : null;
+      const id = (this.looking !== null) ? this.looking : last;
+      this.session.lookAmounts[(id !== null) ? MLRAnimSession.lookKind( this.session.image( id ) ) : "linear"] = amount;
       if ( this.looking !== null )
          this.changed( true );
-      else if ( this.picked.length > 0 )
-         this.lookAt( this.session.images[this.picked[this.picked.length - 1]].id );
+      else if ( last !== null )
+         this.lookAt( last );
+   }
+
+   /*
+    * The control has the stretch of the kind of image that is looked at.
+    */
+   m_ShowLookAmount( kind )
+   {
+      this.openStretch.reset = (kind === "linear") ? MLR_ANIM_BASIC : 0;
+      this.openStretch.show( this.session.lookAmounts[kind], this.openStretch.reset );
    }
 
    /*
@@ -896,6 +910,8 @@ var MLRCompareDialog = class extends Dialog
          const at = this.picked.indexOf( k );
          this.imageTree.child( k ).setText( 0, (at >= 0) ? String( at + 1 ) : "" );
       }
+      if ( this.picked.length === 0 )
+         this.m_ShowLookAmount( "linear" );
       this.lookAt( (this.picked.length > 0) ? this.session.images[this.picked[this.picked.length - 1]].id : null );
       this.m_EnableControls();
    }
@@ -942,8 +958,8 @@ var MLRCompareDialog = class extends Dialog
          if ( stretches !== null )
          {
             const t = stretches[k];
-            how = MLRAnimAmountText( t.amount ) + ((t.as !== k) ? ", as " + (t.as + 1) : "");
-            tip = (t.as !== k) ? "Brightened exactly as frame " + (t.as + 1) + ", which shows the same picture." :
+            how = MLRAnimAmountText( t.amount ) + ((t.as !== k) ? ", as " + (t.as + 1) : "") + (t.missing ? " (none in PI)" : "");
+            tip = t.missing ? "PixInsight shows this image without a stretch, so it has this script's basic one." : (t.as !== k) ? "Brightened exactly as frame " + (t.as + 1) + ", which shows the same picture." :
                                  ((f.source.length > 1) ? "What the correction took away, from black (nothing) to white (the most)." : "");
          }
          [ String( k + 1 ), f.caption, s.secondsOf( f ).toFixed( 2 ) + " s", f.starless ? "yes" : "", how ].forEach( ( t, c ) => node.setText( c, t ) );
@@ -1438,7 +1454,7 @@ var MLRCompareDialog = class extends Dialog
       {
          const s = this.session;
          MLRSettingsWriteText( MLRPersistenceKey( "Compare/State" ), JSON.stringify( {
-            look: s.look, grey: s.grey, starTool: s.starTool, seconds: s.seconds, longest: s.longest, format: MLR_ANIM_FORMATS[this.formatCombo.currentItem].key, quality: this.qualityEdit.value,
+            look: s.look, starTool: s.starTool, seconds: s.seconds, longest: s.longest, format: MLR_ANIM_FORMATS[this.formatCombo.currentItem].key, quality: this.qualityEdit.value,
             rounds: this.roundsEdit.value, folder: this.folder, open: this.openCheck.checked, size: [ this.width, this.height ] } ) );
       }
       catch ( x )
@@ -1461,15 +1477,13 @@ var MLRCompareDialog = class extends Dialog
          return;
       const look = (s.look !== null && typeof s.look === "object") ? s.look : {};
       const mine = this.session.look;
-      if ( typeof look.stretch === "number" )
+      if ( typeof look.stretch === "number" || look.stretch === MLR_ANIM_PI )
          mine.stretch = MLRAnimAmount( look.stretch );
       for ( const key of [ "alike", "linked", "names" ] )
          if ( typeof look[key] === "boolean" )
             mine[key] = look[key];
       if ( MLR_ANIM_PLACES.some( p => p.key === look.place ) )
          mine.place = look.place;
-      if ( s.grey > 0 && s.grey < 1 )
-         this.session.grey = s.grey;
       if ( this.starTools.indexOf( s.starTool ) >= 0 )
          this.session.starTool = s.starTool;
       if ( s.seconds > 0 )

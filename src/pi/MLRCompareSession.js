@@ -25,7 +25,7 @@
  *    session.prepare()              reads what the frames need
  *    session.pictures()             a Bitmap per frame, as it is written
  *    session.readImage( id )        reads an open image to look at it (D424)
- *    session.imagePicture( id )     { bitmap, how }: the image, as lookAmount says
+ *    session.imagePicture( id )     { bitmap, how }: the image, as lookAmounts says
  *    r = session.write( { folder, name, format, quality, rounds } )
  *
  * A frame's source is one image ([ id ]) or a correction ([ before, after ]).
@@ -223,8 +223,7 @@ var MLRAnimSession = class
       this.m_Planes = {};        // per part at the present region and size
       this.m_PlanesOf = "";
       this.m_Bitmaps = {};
-      this.lookAmount = null;    // the stretch of the open images looked at; null: as on PixInsight's screen
-      this.grey = 0;             // the sky's under PixInsight's automatic screen stretch, as seen last (0: never)
+      this.lookAmounts = { linear: MLR_ANIM_BASIC, stretched: 0 };   // the stretch of the open images looked at, per kind (D429)
       this.m_Looked = [];        // the open images looked at: { id, planes }, the last one at the end
    }
 
@@ -251,11 +250,8 @@ var MLRAnimSession = class
          const stats = MLRAnimStatistics( MLRAnimSamples( image, channels ) );
          this.images.push( { id: view.id, view, width: image.width, height: image.height, channels, file: MLRAnimImageName( window ),
                              folder: (window.filePath.length > 0) ? File.extractDrive( window.filePath ) + File.extractDirectory( window.filePath ) : "",
-                             stats, linear: MLRAnimIsLinear( stats, MLRViewHistory( view ) ), screen: MLRAnimScreen( view.stf, stats ) } );
+                             stats, linear: MLRAnimIsLinear( stats, MLRViewHistory( view ) ), screen: MLRAnimScreen( view.stf, channels ) } );
       }
-      const greys = this.images.filter( q => q.linear && q.screen !== null && q.screen.grey > 0 ).map( q => q.screen.grey ).sort( ( a, b ) => a - b );
-      if ( greys.length > 0 )
-         this.grey = greys[Math.floor( greys.length/2 )];
       return this.images;
    }
 
@@ -520,22 +516,24 @@ var MLRAnimSession = class
    }
 
    /*
-    * How an open image is shown (D427): { mapping, white, how (in words) }. By
-    * itself a linear one as it is on PixInsight's screen, or, without a stretch
-    * there, with the basic one, its sky as bright as PixInsight makes it elsewhere;
-    * a stretched one as it is. With an amount set, any image has that.
+    * The kind of an open image: a key of lookAmounts.
+    */
+   static lookKind( q )
+   {
+      return q.linear ? "linear" : "stretched";
+   }
+
+   /*
+    * How an open image is shown (D427, D429): { mapping, white, how (in words) }.
+    * Linear and stretched images have an amount each, so that both kinds start as
+    * they are best seen, and either can be changed.
     */
    m_LookStretch( q )
    {
-      const amount = this.lookAmount;
-      const own = amount === null && q.stats.light === null;
-      if ( amount === null && !q.linear )
-         return { mapping: MLRAnimIdentity( q.channels ), white: 1, how: "" };
-      if ( amount === null && q.screen !== null )
-         return { mapping: q.screen.mapping, white: q.screen.white, how: "as in PixInsight" };
-      const s = MLRAnimStretches( [ { stretch: (amount !== null) ? amount : MLR_ANIM_BASIC, linear: true, stats: q.stats, correction: false, light: q.stats.light } ],
+      const s = MLRAnimStretches( [ { stretch: this.lookAmounts[MLRAnimSession.lookKind( q )], linear: q.linear, stats: q.stats, screen: q.screen, correction: false, light: q.stats.light } ],
                                   { stretch: 0, linked: false, alike: false } )[0];
-      return { mapping: (own && s.amount > 0) ? MLRAnimMapping( [ q.stats ], s.amount, false, this.grey ) : s.mapping, white: s.white, how: (s.amount > 0) ? "with " + MLRAnimAmountText( s.amount ) : "without a stretch" };
+      return { mapping: s.mapping, white: s.white,
+               how: ((s.amount !== 0) ? "with " + MLRAnimAmountText( s.amount ) : (q.linear ? "without a stretch" : "")) + (s.missing ? " (none in PI)" : "") };
    }
 
    /*
@@ -580,7 +578,7 @@ var MLRAnimSession = class
       {
          const q = this.image( f.source[0] );
          const correction = f.source.length > 1;
-         return { stretch: f.stretch, linear: q.linear, stats: q.stats, correction, light: correction ? this.m_PlanesFor( f ).light : q.stats.light };
+         return { stretch: f.stretch, linear: q.linear, stats: q.stats, screen: q.screen, correction, light: correction ? this.m_PlanesFor( f ).light : q.stats.light };
       } ), this.look );
    }
 

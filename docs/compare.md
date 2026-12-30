@@ -25,7 +25,7 @@ Open the images you want to compare: for a correction, the original and the corr
 
 ### 1. Open Images
 
-1. **Click the first image, then the others with Ctrl held down.** The preview shows the image you clicked last, as bright as it is on PixInsight's screen. If you see too little there, or too much, change **Preview stretch**; the frames are not affected. The numbers in front show the order in which the images will appear: the order of your clicks.
+1. **Click the first image, then the others with Ctrl held down.** The preview shows the image you clicked last, a linear one with an automatic stretch. If you see too little there, or too much, change **Preview stretch**; the frames are not affected. The numbers in front show the order in which the images will appear: the order of your clicks.
 2. **Press Add.** The images are now frames, and the preview shows the first of them.
 3. **Press Add correction** for a frame that shows only what the correction took away. Select the image before and the image after for it, in this order; if you have just added them, they are still selected.
 
@@ -39,7 +39,7 @@ Open the images you want to compare: for a correction, the original and the corr
 
 ### 3. Look
 
-1. **Choose how linear images are brightened:** **Basic STF** looks as PixInsight's automatic stretch. **Boosted STF** is much brighter and shows faint reflections. **None** leaves them as they are. The slider beside the list takes every amount between them, and stronger ones.
+1. **Choose how linear images are brightened:** **Basic STF** is an automatic stretch like PixInsight's. **Boosted STF** is much brighter and shows faint reflections. **None** leaves them as they are. The slider beside the list takes every amount between them, and stronger ones. **PI Stretch** takes the stretch that each image has on PixInsight's screen instead.
 2. **Choose where the names stand:** in one of the four corners, or in the middle at the top or the bottom. Untick **Show the name in the frames** if you do not want names in the picture.
 3. **To show only a part of the images,** drag a rectangle over the preview. Every frame is cut to it. **Whole image** takes it back. A part around the star usually shows a correction much better than the whole field.
 
@@ -57,7 +57,7 @@ Open the images you want to compare: for a correction, the original and the corr
 
 - **It shows what you clicked last,** in either list: a frame, or an open image. The line under it says which. Changing a frame, or pressing **Play**, brings the frame back.
 - **A frame** is shown exactly as it will be written: its size, its brightness and its name. A small picture is shown enlarged, and a large one reduced, to fill the space.
-- **An open image** is shown whole and without a name, with the stretch that **Preview stretch** says (see "The open images"). The line under the preview names it, for example "shown as in PixInsight". What you set in step 3 is for the frames and has no effect here.
+- **An open image** is shown whole and without a name, with the stretch that **Preview stretch** says (see "The open images"). The line under the preview names it, for example "shown with Basic STF". What you set in step 3 is for the frames and has no effect here.
 - **Drag a rectangle** over a frame to keep only that part of the images, in every frame. You can do it again inside the part. **Whole image** goes back to all of it.
 - **Play** runs through the frames with their times, and **Stop** ends that. **<** and **>** go one frame back or on.
 
@@ -70,10 +70,7 @@ The list shows the images that are open in PixInsight, with their size and kind.
 
 **Add** puts the selected images into the animation after the selected frame, and so does a double-click on one image. An image can be added as often as you like.
 
-**Preview stretch** says how the image you click is brightened in the preview. It changes nothing in the frames, and it starts at **As in PixInsight** each time you open the window:
-
-- **As in PixInsight:** a linear image looks as it does on PixInsight's screen, with the stretch it has there. One without a screen stretch gets a basic one, which makes its sky as bright as your other images' automatic screen stretch does. Stretched images stay as they are.
-- **None**, **Basic STF**, **Boosted STF** and the slider beside the list are as in step 3, for any image. A double-click on the slider returns to **As in PixInsight**.
+**Preview stretch** says how the image you click is brightened in the preview. It changes nothing in the frames. The choices are the same as in step 3 (see "The look"). Linear images start with **Basic STF** and stretched ones with **None**, each time you open the window. Each of the two kinds keeps what you choose for it, so a stronger stretch for the linear images leaves the stretched ones alone. A double-click on the slider returns to the start.
 
 **Add correction** makes a frame from two images of the same size: the first minus the second one. It takes the first two images you selected, or, with fewer than two selected, the first two images among the frames. It is black where nothing was changed, and its brightest light is white. Light that the correction added is not shown, unless the correction added more than it took away: then you see what it added.
 
@@ -82,18 +79,19 @@ The list shows the images that are open in PixInsight, with their size and kind.
 - **Up, Down, Duplicate, Remove** work on the selected frames, one or several. **Clear** removes all of them.
 - **Seconds per frame:** from 0.05 to 60.
 - **This one:** a time of its own for the selected frames. Untick it to give them the time of all frames again.
-- **Its stretch:** how the selected frames are brightened, whatever step 3 says. Choose from the list, or move the slider for an amount of its own. For a correction, **None** shows its light evenly from black to white, and the more you give, the more its faint parts are lifted. **As set in 3 Look**, or a double-click on the slider, takes the frame's own stretch away again.
+- **Its stretch:** how the selected frames are brightened, whatever step 3 says. Choose from the list, or move the slider for an amount of its own. **PI Stretch** works here for a stretched image too. For a correction, **None** shows its light evenly from black to white, and the more you give, the more its faint parts are lifted. **As set in 3 Look**, or a double-click on the slider, takes the frame's own stretch away again.
 - **Starless:** shows the selected frames without their stars. The script uses the same tools as MicrolensReflectionRemoval: StarXTerminator, StarNet2 or MLStarExtraction. When more than one of them is installed, a list beside the box offers the choice, for all frames. The tool works on a copy of the image, once for each image, and your images keep their stars. The brightness stays as it was, so only the stars go. What a tool leaves of a very bright star stays in the picture. A correction needs no star removal, because the stars are the same before and after and cancel: the box does nothing for it.
 - **Its name:** the text shown in the frame. At first it is the name the image has in PixInsight, as in the list of open images. **Starless** puts "starless" after it, and unticking it takes that away again. You can change the name afterwards.
-- **The column Stretch** says how each frame is brightened. "Basic STF, as 1" means: exactly as frame 1. "STF 37" is an amount set with the slider.
+- **The column Stretch** says how each frame is brightened. "Basic STF, as 1" means: exactly as frame 1. "STF 37" is an amount set with the slider. "Basic STF (none in PI)" means that you chose **PI Stretch**, but PixInsight shows that image without a stretch.
 
 ### The look
 
-- **Stretch linear images:** how strong the stretch is, for all frames that have none of their own. Stretched images stay as they are. The list has the presets **None**, **Basic STF** and **Boosted STF**, and the slider beside it takes every amount from 0 to 100:
+- **Stretch linear images:** how strong the stretch is, for all frames that have none of their own. Stretched images stay as they are. The script works its stretch out from each image by the same rule as PixInsight's automatic screen stretch with its standard settings: the sky becomes a dark grey, a quarter of the way from black to white. What you have set in PixInsight plays no part. The list has the presets **None**, **Basic STF** and **Boosted STF**, and the slider beside it takes every amount from 0 to 100:
   - at 0 is None, at 25 Basic STF and at 50 Boosted STF. The list shows the preset's name when the slider stands on one, and otherwise the amount, for example "STF 37";
   - between None and Basic STF the sky brightens evenly. Beyond Boosted STF the sky gets no brighter, but the contrast grows: the faintest reflections stand out, and so does the noise;
   - the picture follows while you move the slider. A double-click on it returns to Basic STF.
-- **Same stretch for images alike:** images that show the same picture, as before and after a correction, are brightened in exactly the same way, so only what was corrected changes between them. Images through different filters are not alike. Untick it to brighten every image on its own.
+- **PI Stretch,** the last item of the same list, takes PixInsight's screen stretch instead: each image looks as it does on PixInsight's screen, with whatever you set there, by its automatic stretch or by hand. A linear image without a stretch there gets **Basic STF**, and so does a correction, which is on no screen. The script reads the stretch when its window opens.
+- **Same stretch for images alike:** images that show the same picture, as before and after a correction, are brightened in exactly the same way, so only what was corrected changes between them. With **PI Stretch**, they all take the stretch of the first of them that has one in PixInsight. Images through different filters are not alike. Untick it to brighten every image on its own.
 - **Link the colour channels:** brightens red, green and blue alike. Leave it off for images whose colour is not calibrated yet: their background then turns grey instead of red or green.
 - **Show the name in the frames** writes each frame's name in the picture. The list beside it says where: **Top left**, **Top centre**, **Top right**, **Bottom left**, **Bottom centre** or **Bottom right**, the same in every frame.
 

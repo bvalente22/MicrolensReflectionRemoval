@@ -4,6 +4,17 @@ All notable changes to this project are documented here. The format follows [Kee
 
 Every copy that is handed out has the next number: 1.0.0, 1.0.1, 1.0.2. The number is in the title of the tool's window and beside the buttons at its bottom.
 
+## [1.0.27] - 2026-12-29
+
+### Added
+
+- **MLR Compare: PI Stretch** (D429), in all three lists of stretches: for the preview, for all frames and for a single one. It takes the stretch that each image has on PixInsight's screen, whether set by hand or by its automatic stretch.
+
+### Changed
+
+- **MLR Compare always works out its own automatic stretch** (D429) for None, Basic STF, Boosted STF and the slider, in the preview as in the frames. It follows the rule of PixInsight's automatic screen stretch with its standard settings, and takes no notice of the stretch an image has there: that is what PI Stretch is for. The preview's choice "As in PixInsight" is gone.
+- In the preview, linear images start with Basic STF and stretched ones with None, and each of the two kinds keeps its own choice.
+
 ## [1.0.26] - 2026-12-29
 
 ### Added
