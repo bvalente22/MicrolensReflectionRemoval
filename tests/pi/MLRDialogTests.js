@@ -9403,6 +9403,67 @@ function MLRTestOthers( entry, logFolder )
          return files.join();
       } );
 
+      MLRTestCheck( "others (D444): No nebula shows the nebula worked out without the reflections around the star as they are fitted: the same whatever is set by hand and whether they are removed; the one the fits use stays", () =>
+      {
+         const s = dlg.session;
+         const kept = s.sky;
+         const star = s.result.sources[0];
+         const R = truth.discRadius;
+         const donut = { at: [ star.x + 3, star.y - 2 ], R, outer: [ 1, 0.05 ], hole: [ 0.45, 0.05, 0, 0 ], fringe: 0.03, light: [ 1, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0 ],
+                         amounts: [ 3*Best( s ).amplitudes[0] ], sigma: 1e-6 };
+         const more = { stacks: {} };
+         more.stacks[star.id] = { copies: [ [ 0, 0, 1 ] ], hole: [ 0.45, 0.05, 0, 0 ], outer: [ 1, 0.05 ], orders: [],
+                                  edges: { centre: [ 0, 0 ], orders: {}, around: MLRStarGhostSizes( R ), ghosts: {} } };
+         more.stacks[star.id].edges.ghosts["G" + Math.round( R )] = donut;
+         const fitted = MLRNewAdjust( more );
+         const plan = MLRPipelineRemovalPlan( s.result.sources, s.result.lattices, W, H, 1, { adjust: fitted } );
+         const tile = MLRNewTile( 0, 0, kept.width, kept.height, kept.factor );
+         const G = MLRRenderGhostLayer( plan, tile )[0];
+         const lattice = MLRRenderLatticeLayer( MLRPipelineRemovalPlan( s.result.sources, s.result.lattices, W, H, 1, { adjust: MLRNewAdjust( {} ) } ), tile );
+         // how much of the donut's light a nebula has, beside the one of the image without it
+         const Share = cells => G.reduce( ( v, g, q ) => v + g*(cells[q] - kept.cells[0][q]), 0 )/G.reduce( ( v, g ) => v + g*g, 0 );
+         const was = dlg.adjust;
+         try
+         {
+            // the image with the donut in it
+            const sky = Object.assign( {}, kept, { stars: Object.assign( {}, kept.stars, { cells: [ kept.stars.cells[0].map( ( v, q ) => v + G[q] ) ] } ) } );
+            sky.cells = MLROtherFilterWithout( sky, lattice );
+            s.sky = sky;
+            const T = new ElapsedTime;
+            MLRTestAssert( !s.nebulaReady( fitted ), "ready" );
+            const shown = s.nebulaShown( fitted );
+            const seconds = T.value;
+            const [ before, after ] = [ sky.cells[0], shown.cells[0] ].map( Share );
+            MLRTestAssert( s.sky === sky && before > 0.01 && Math.abs( after ) < 0.25*before, "the donut's light in the nebula: " + before + ", then " + after );
+            const by = {};
+            by[star.id] = { "1,0": { amount: 0.5 } };
+            by[star.id]["G" + Math.round( R )] = { amount: 0.7 };
+            MLRTestAssert( s.nebulaReady( MLRNewAdjust( Object.assign( { ghosts: 0, latticeAmount: 0.5, reflections: by }, more ) ) ) &&
+                           s.nebulaShown( MLRNewAdjust( Object.assign( { ghosts: 0, latticeAmount: 0.5, reflections: by }, more ) ) ) === shown, "by hand" );
+            // in the dialog: with the box, and after a fit while it is ticked; Undo fit goes back
+            dlg.model.setNebula( sky );
+            MLRTestAssert( dlg.model.nebula === sky, "the box off" );
+            const plain = s.nebulaShown( was );
+            dlg.setNebulaHidden( true );
+            MLRTestAssert( dlg.model.nebula === plain && plain !== shown, "ticked" );
+            dlg.adjust = fitted;
+            dlg.reflectionsChanged( "adjust" );
+            MLRTestAssert( dlg.model.nebula === shown, "after a fit" );
+            dlg.adjust = was;
+            dlg.reflectionsChanged( "adjust" );
+            MLRTestAssert( dlg.model.nebula === plain, "undone" );
+            return "the donut's light in the nebula " + (100*before).toFixed( 0 ) + " %, then " + (100*after).toFixed( 1 ) + " %; " + seconds.toFixed( 1 ) + " s";
+         }
+         finally
+         {
+            s.sky = kept;
+            dlg.adjust = was;
+            dlg.setNebulaHidden( false );
+            dlg.model.setNebula( kept );
+            dlg.reflectionsChanged( "adjust" );
+         }
+      } );
+
       MLRTestCheck( "others (D313): the edges are fitted, and a pattern marked again, on the image less the nebula too; the tool does not run again", () =>
       {
          const s = dlg.session;

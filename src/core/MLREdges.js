@@ -80,6 +80,7 @@
 #include "MLRReflections.js"
 #include "MLRStack.js"
 #include "MLRStarGhosts.js"
+#include "MLRPlacedGhosts.js"
 
 /*
  * The options of MLRFitEdges() (lengths in disc radii R of the fitted
@@ -2198,7 +2199,9 @@ function MLREdgesSeeds( source )
  * images: the image's channels with the stars, whole, { data: [ per channel ],
  * width, height }; adjust: with the pattern's new edges (key); at: the star;
  * pupil: { radius, fringe (px), toward, angles, hole, holeAt, vanes, seeds (D326:
- * MLREdgesSeeds()) }; known:
+ * MLREdgesSeeds()), placed (D443: the differences of the exposures' stacks less
+ * the pattern, { list, usable, width, height, factor }, with edge, holeEdge
+ * (radii) and copies, for MLRFitPlacedGhosts(); or null) }; known:
  * sizes (px) that other filters of the same telescope show. Returns { around
  * (px, from and to: the sizes looked for), ghosts (the entry's edges.ghosts, or
  * null), rows: [ { key, R, z, amount, sigma, weak } ] } or null.
@@ -2209,13 +2212,34 @@ function MLREdgesAround( images, result, adjust, ref, at, pupil, known, Log )
    const options = Object.assign( { star: { x: at.x, y: at.y }, known, log: Log }, pupil );
    const Search = c => Object.assign( {}, options, { layer: tile => MLRRenderLatticeLayer( plan, tile )[c].map( v => v*plan.latticeAmount ) } );
    const image = { data: images.data[ref], width: images.width, height: images.height };
+   const out = { around: MLRStarGhostSizes( pupil.radius ), ghosts: null, rows: [] };
+   // D443 (design 7.99): the exposures show the whole donuts, not only their edges
+   const inPlaces = (pupil.placed !== undefined && pupil.placed !== null) ?
+      Object.assign( {}, options, { copies: pupil.placed.copies, edge: pupil.placed.edge, holeEdge: pupil.placed.holeEdge } ) : null;
+   const placed = (inPlaces !== null) ? MLRFitPlacedGhosts( pupil.placed, inPlaces ) : null;
+   if ( placed !== null )
+   {
+      if ( placed.length === 0 )
+         return out;
+      // the other channels: as bright as each shows them
+      const seen = images.data.map( ( data, c ) => (c === ref) ? null : MLRStarStackAmounts( Object.assign( {}, image, { data } ), placed.map( d => MLRPlacedAsStack( d, inPlaces ) ),
+         Object.assign( Search( c ), { copies: inPlaces.copies } ) ) );
+      out.ghosts = {};
+      placed.forEach( ( d, k ) =>
+      {
+         const e = MLRPlacedGhostEntry( d, seen.map( s => (s === null) ? d.amount : s[k].amount ), inPlaces );
+         const key = "G" + Math.round( d.R );
+         out.ghosts[key] = e;
+         out.rows.push( { key, R: d.R, z: d.z, amount: d.amount, sigma: e.sigma, weak: e.weak === true, places: e.copies.length } );
+      } );
+      return out;
+   }
    // D325: in a stack of exposures with the pattern in several places, as many donuts each
    const stacks = (pupil.copies !== undefined && pupil.copies !== null) ? MLRFindStarStacks( image, Search( ref ) ) : null;
    const stacked = stacks !== null && stacks.length > 0;
    const found = stacked ? { donuts: stacks } : MLRFindStarGhosts( image, Search( ref ) );
    if ( found === null )
       return null;
-   const out = { around: MLRStarGhostSizes( pupil.radius ), ghosts: null, rows: [] };
    if ( found.donuts.length === 0 )
       return out;
    // the other channels: the same donuts, as bright (and, D322, as large) as each shows them
@@ -3278,7 +3302,11 @@ function MLRFitEdges( maps, result, adjust, options )
       // light that falls straight in draws a little smaller. D355 (design
       // 7.67): and the pattern's middle where the edges have it
       const radius = R*z.outer/MLR_EDGES_SLANT;
-      out.centre = MLREdgesAround( images, result, MLRApplyStack( a0, out, result ), ref, at, {
+      const drawnNow = MLRApplyStack( a0, out, result );
+      out.centre = MLREdgesAround( images, result, drawnNow, ref, at, {
+         placed: (exposures === null) ? null :
+            { list: MLREdgesPlaced( maps, drawnNow, key, ref, scene, start, exposures ).planes, usable: scene.usable, width: maps.width, height: maps.height, factor: maps.factor,
+              edge: z.outerEdge/z.outer, holeEdge: (z.hole > 0) ? z.holeEdge/z.outer : 0, copies: entry.copies.map( ( c, k ) => [ c[0], c[1], exposures.places[k][2] ] ) },
          radius, fringe: (z.fringe > 0) ? Math.min( wide, z.fringe*R/MLR_GHOSTS.scale ) : wide,
          toward: [ (item.star.x - at.x + (z.centreX - shared.centre[0])*R)/radius, (item.star.y - at.y + (z.centreY - shared.centre[1])*R)/radius ],
          angles, hole: (z.hole > 0) ? z.hole/z.outer : 0,

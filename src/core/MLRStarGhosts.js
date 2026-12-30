@@ -1723,7 +1723,9 @@ function MLRFindStarStacks( image, options )
       w: wide*G.scale*options.fringe*Math.sqrt( R/RL ), shaped: false, hole, hx: pupil.at[0]*R, hy: pupil.at[1]*R, holeWide: 0, holeMeasured: hole > 0, holeZ: 0,
       vaneWidth: vanes.width, vaneDepth: (hole > 0) ? vanes.depth : 0, outer: [ 1, 0, 0, 0, 0 ], inner: [ 1, 0, 0, 0, 0 ], innerOwn: false,
       z: 0, positive: 1, sigma: 0, uneven: 0, nulls: [], holeNulls: [], capped: false, copies } );
-   // a stack of light 1, turned about the star by an angle (degrees)
+   // a stack of light 1, turned about the star by an angle (degrees): even, or
+   // (D443) as it is known to fall off (lit)
+   const EVEN = { outer: [ 1, 0, 0, 0, 0 ], inner: [ 1, 0, 0, 0, 0 ] };
    const small = { w, h, x0: crop.x0/n, y0: crop.y0/n, f: n*f };
    const Drawn = ( g, angle ) =>
    {
@@ -1734,7 +1736,7 @@ function MLRFindStarStacks( image, options )
       const [ x, y ] = Turn( g.x - star.x, g.y - star.y );
       const [ hx, hy ] = Turn( g.hx, g.hy );
       const out = new Float64Array( w*h );
-      MLRGhostDraw( small, Object.assign( {}, g, { x: star.x + x, y: star.y + y, hx, hy, outer: [ 1, 0, 0, 0, 0 ], inner: [ 1, 0, 0, 0, 0 ],
+      MLRGhostDraw( small, Object.assign( {}, g, { x: star.x + x, y: star.y + y, hx, hy }, (g.lit !== undefined && angle === 0) ? g.lit : EVEN, {
                                                    copies: g.copies.map( q => Turn( q[0], q[1] ).concat( q[2] ) ) } ), lines.vanes, out, 1 );
       return Less( out );
    };

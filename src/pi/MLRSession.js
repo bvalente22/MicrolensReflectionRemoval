@@ -196,6 +196,7 @@ var MLRSession = class
       this.sky = null;
       this.surveys = null;
       this.m_AsDetected = null;   // D392: { sky, maps, work } of the detection with other filters
+      this.m_Shown = null;     // D444: nebulaShown()'s, { of, list }
       this.m_Auto = null;      // MLRAutoSurveys()'s, while its windows are open
    }
 
@@ -274,6 +275,79 @@ var MLRSession = class
       else
          this.m_Log( "MLR: ! The nebula worked out again without the pattern does not fit it (light " + light + "): the first one stays" );
       return r.ok;
+   }
+
+   /*
+    * D444 (design 7.99): the nebula for the view "No nebula". The one that is
+    * set aside for the measurements (this.sky) was worked out with the grid
+    * out of the image as it was detected; the reflections around the stars,
+    * and what the fit of the edges has added since, were still in it, and a
+    * share of their light passes for nebula. Taken out of a corrected picture
+    * it takes that share off twice, and leaves a dark disc. So here all the
+    * reflections are out first, as they were fitted (the stacks and the second
+    * colours of adjust; no value set by hand, and the ghosts also while Ghost
+    * correction is off: the nebula is the same behind them). The measurements
+    * stay with this.sky: what is fitted must not depend on what was fitted
+    * before. The last few are kept (Undo fit goes back to one).
+    */
+   nebulaShown( adjust )
+   {
+      const at = this.m_NebulaKey( adjust );
+      if ( at === null )
+         return (this.sky !== undefined) ? this.sky : null;
+      const known = this.m_Shown.list.filter( q => q.at === at );
+      if ( known.length > 0 )
+         return known[0].sky;
+      const sky = this.sky;
+      const plan = MLRPipelineRemovalPlan( this.result.sources, this.result.lattices, this.view.image.width, this.view.image.height, this.channels.length,
+                                           { adjust: this.m_AsFitted( adjust ) } );
+      const tile = MLRNewTile( 0, 0, sky.width, sky.height, sky.factor );
+      const pattern = MLRRenderLatticeLayer( plan, tile );
+      const ghosts = MLRRenderGhostLayer( plan, tile );
+      if ( ghosts !== null )
+         pattern.forEach( ( p, c ) =>
+         {
+            for ( let q = 0; q < p.length; ++q )
+               p[q] += ghosts[c][q];
+         } );
+      const cells = MLROtherFilterWithout( sky, pattern );
+      // (nothing left to work with: the one there is)
+      const shown = (cells !== null) ? Object.assign( {}, sky, { cells } ) : sky;
+      this.m_Shown.list = [ { at, sky: shown } ].concat( this.m_Shown.list ).slice( 0, 3 );
+      return shown;
+   }
+
+   /*
+    * Whether nebulaShown() has it ready (else it takes seconds).
+    */
+   nebulaReady( adjust )
+   {
+      const at = this.m_NebulaKey( adjust );
+      return at === null || this.m_Shown.list.some( q => q.at === at );
+   }
+
+   // the fitted part of an adjust
+   m_AsFitted( adjust )
+   {
+      const a = MLRNewAdjust( adjust || {} );
+      const f = {};
+      for ( const k of [ "stacks", "colours" ] )
+         if ( a[k] !== undefined && a[k] !== null )
+            f[k] = a[k];
+      return MLRNewAdjust( f );
+   }
+
+   // what nebulaShown() depends on; null where there is nothing to work out
+   m_NebulaKey( adjust )
+   {
+      const sky = this.sky;
+      if ( sky === null || sky === undefined || sky.less === null || sky.cells === null || this.result === null || this.result.lattices.length === 0 )
+         return null;
+      if ( this.m_Shown === null || this.m_Shown.of !== sky )
+         this.m_Shown = { of: sky, list: [] };
+      const f = this.m_AsFitted( adjust );
+      return JSON.stringify( [ f.stacks || null, f.colours || null, this.result.markedKey || "", this.result.forcedKey || "",
+                               this.result.lattices.map( L => [ L.sourceId, L.accepted === true, L.K ] ) ] );
    }
 
    m_CloseSurveys()
@@ -742,6 +816,7 @@ var MLRSession = class
       this.channels = null;
       this.sky = null;
       this.m_AsDetected = null;
+      this.m_Shown = null;
       this.result = null;
       this.removalPlan = null;
    }

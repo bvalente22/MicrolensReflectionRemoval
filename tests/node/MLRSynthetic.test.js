@@ -688,7 +688,7 @@ Test( "the entry script includes every core file and loads in library mode", () 
                               "MLRMask.js", "MLRDetect.js", "MLRFieldMap.js", "MLRSpikes.js", "MLRSourceEstimate.js",
                               "MLRSourceLocate.js", "MLREdgeSearch.js", "MLRVaneLines.js",
                               "MLRInterior.js", "MLRPipeline.js", "MLRMarks.js", "MLRWBPPLog.js", "MLRPlan.js", "MLRRefit.js",
-                              "MLRReflections.js", "MLRStack.js", "MLRStarGhosts.js", "MLREdges.js", "MLRExposures.js", "MLRVaneLook.js", "MLRGrid.js", "MLRColour.js", "MLRLadder.js", "MLRProfiles.js", "MLRPlotData.js",
+                              "MLRReflections.js", "MLRStack.js", "MLRStarGhosts.js", "MLRPlacedGhosts.js", "MLREdges.js", "MLRExposures.js", "MLRVaneLook.js", "MLRGrid.js", "MLRColour.js", "MLRLadder.js", "MLRProfiles.js", "MLRPlotData.js",
                               "MLRRunRecord.js",
                               "MLRStore.js", "MLRContrast.js", "MLROriginal.js", "MLRSky.js", "MLRSkyClean.js", "MLRSurveys.js" ] );
    assert.equal( typeof lib.context.MLRDisplayMapping, "function", "MLRDisplay.js" );

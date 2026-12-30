@@ -581,13 +581,25 @@ function MLROtherFilterLess( sky, channels, W, H )
  */
 function MLROtherFilterAgain( sky, channels, W, H, pattern )
 {
-   const out = Object.assign( {}, sky );
-   out.cells = sky.cells.map( ( N, c ) => (N === null) ? null :
-                              MLRSkyFromOthers( sky.stars.cells[c].map( ( v, q ) => v - pattern[c][q] ), sky.refs, sky.width, sky.height ) );
-   if ( out.cells.some( ( N, c ) => N === null && sky.cells[c] !== null ) )
+   const cells = MLROtherFilterWithout( sky, pattern );
+   if ( cells === null )
       return null;
+   const out = Object.assign( {}, sky, { cells } );
    out.less = MLROtherFilterLess( out, channels, W, H );
    return out;
+}
+
+/*
+ * The cells of the nebula worked out with pattern (per channel, on the sky's
+ * cells) out of the image; null where that leaves nothing to work with.
+ */
+function MLROtherFilterWithout( sky, pattern )
+{
+   // (the others are the same in every pass and channel: a third less time)
+   const kept = new Map;
+   const cells = sky.cells.map( ( N, c ) => (N === null) ? null :
+                                MLRSkyFromOthers( sky.stars.cells[c].map( ( v, q ) => v - pattern[c][q] ), sky.refs, sky.width, sky.height, { kept } ) );
+   return cells.some( ( N, c ) => N === null && sky.cells[c] !== null ) ? null : cells;
 }
 
 /*

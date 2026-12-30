@@ -127,6 +127,44 @@ const Nebula = () => Kept( "nebula", () =>
    return out;
 } );
 
+// D443: a star's glow, brighter than what lies in it
+const Glow = () => Kept( "glow", () =>
+{
+   const out = new Float32Array( W*W );
+   for ( let j = 0; j < W; ++j )
+      for ( let i = 0; i < W; ++i )
+      {
+         const r = Math.hypot( 2*i + 0.5 - N/2, 2*j + 0.5 - N/2 );
+         out[j*W + i] = 0.05*Math.exp( -r/30 ) + 0.004*Math.exp( -r/90 );
+      }
+   return out;
+} );
+
+/*
+ * The donuts around the star itself at place k, the pattern's being (dx, dy) from the
+ * lattice's: [ { x, y (px from the star), R, move (of the pattern's), light (at the hole),
+ * fall (how much less at the rim, of it), at: how strong at each place } ].
+ */
+function Donuts( list, k, dx, dy )
+{
+   const out = new Float32Array( W*W );
+   const Step = t => (t <= 0) ? 0 : ((t >= 1) ? 1 : t);
+   for ( const d of list )
+      for ( let j = 0; j < W; ++j )
+         for ( let i = 0; i < W; ++i )
+         {
+            const x = 2*i + 0.5 - N/2 - d.x - d.move*dx;
+            const y = 2*j + 0.5 - N/2 - d.y - d.move*dy;
+            const r = Math.hypot( x, y )/d.R;
+            if ( r < 1.1 )
+               out[j*W + i] += d.light*d.at[k]*Step( (1 - r)/0.05 + 0.5 )*Step( (Math.hypot( x/d.R - 0.03, y/d.R + 0.02 ) - EPS)/0.05 + 0.5 )*(1 - d.fall*Math.max( 0, r - EPS )/(1 - EPS));
+         }
+   return out;
+}
+
+const DONUTS = [ { x: -4, y: 3, R: 86, move: 1, light: 0.004, fall: 0.8, at: [ 1.2, 1, 0.7 ] },
+                 { x: 3, y: -2, R: 65, move: 0.75, light: 0.005, fall: 0.6, at: [ 1.1, 1, 0.85 ] } ];
+
 function Lattice()
 {
    return { id: "L1", K, s: S, discRadius: R, epsilon: EPS, holeEdgeWidth: -1, phi: PHI, maxOrder: 2, gradient: -0.35,
@@ -435,6 +473,124 @@ Test( "fitted with the exposures (D431): under a bright nebula less is left than
    console.log( "      left (RMS): " + [ before, other, after ].map( v => (1e6*v).toFixed( 0 ) + "e-6" ).join( ", " ) + " (as detected, from the image alone, with the exposures)" );
    assert.ok( after < before/4 && after < 0.6*other, "left: " + before + " -> " + after + ", alone " + other );
 }, { slow: true } );
+
+// ----------------------------------------------------------------------------
+// The reflections around the star itself (D443)
+// ----------------------------------------------------------------------------
+
+const Rms = ( a, Lit ) =>
+{
+   let sum = 0;
+   let count = 0;
+   for ( let q = 0; q < a.length; ++q )
+      if ( Lit( q ) )
+      {
+         sum += a[q]*a[q];
+         ++count;
+      }
+   return Math.sqrt( sum/count );
+};
+
+/*
+ * A star with donuts around it at the three places, under its glow and the nebula, with
+ * no other reflections: { image: [ per channel ], around (the donuts' light in it, cells),
+ * placed (MLREdgesAround()'s pupil.placed: two differences of the places' stacks, whose
+ * glow is not the same), result }. channels: how bright the donuts are in each; only the
+ * first has the nebula.
+ */
+function StarScene( donuts, channels )
+{
+   const Gauss = Noise( 11 );
+   const glow = Glow();
+   const nebula = Nebula();
+   const at = PLACES.map( ( p, k ) => Donuts( donuts, k, p[0], p[1] ) );
+   const around = Float64Array.from( glow, ( v, q ) => PLACES.reduce( ( s, p, k ) => s + p[2]*at[k][q], 0 ) );
+   const image = channels.map( ( times, channel ) =>
+   {
+      const img = new Float32Array( N*N );
+      for ( let q = 0; q < img.length; ++q )
+      {
+         const c = (Math.floor( q/N ) >> 1)*W + ((q % N) >> 1);
+         img[q] = 0.02 + ((channel === 0) ? nebula[c] : 0) + glow[c] + times*around[c] + 0.0003*Gauss();
+      }
+      return img;
+   } );
+   const L = Lattice();
+   L.perChannel = channels.map( ( v, channel ) => ( { channel, accepted: true, amplitudes: new Float64Array( AMPLITUDES.length ) } ) );
+   const placed = { list: [ [ 0.7, -0.7, 0 ], [ 0.4, 0.4, -0.8 ] ].map( ( shares, p ) => ( { shares, E: Float64Array.from( glow, ( v, q ) =>
+                       shares.reduce( ( s, w, k ) => s + w*at[k][q], 0 ) + (0.05 - 0.02*p)*v + 0.0003*Gauss() ) } ) ),
+                    usable: new Uint8Array( W*W ).fill( 1 ), width: W, height: W, factor: FACTOR, edge: 0.05, holeEdge: 0.05, copies: PLACES };
+   return { image, around, placed, result: { sources: [ { id: "S1", x: N/2, y: N/2, rCore: 0, lattices: [ L ], ghosts: [], halo: null } ], lattices: [ L ] } };
+}
+
+const PUPIL = { radius: R, toward: [ 0, 0 ], hole: EPS, holeAt: [ 0, 0 ], fringe: 4, angles: [], vanes: null };
+
+Test( "around the star (D443): from the exposures their sizes, places, falling light and strength by place, and how bright they are in another channel; much less is left than from the image alone", () =>
+{
+   const scene = StarScene( DONUTS, [ 1, 0.5 ] );
+   const none = Q.MLRNewAdjust( {} );
+   const lines = [];
+   const Around = more => E.MLREdgesAround( { data: scene.image, width: N, height: N }, scene.result, none, 0, { x: N/2, y: N/2 }, Object.assign( { copies: null, seeds: [] }, PUPIL, more ), [], t => lines.push( t ) );
+   // what a correction with these leaves, in each channel, outside the star's middle
+   const Lit = q => scene.around[q] > 0 && Math.hypot( 2*(q % W) + 0.5 - N/2, 2*Math.floor( q/W ) + 0.5 - N/2 ) > 0.3*R;
+   const Rest = found =>
+   {
+      const adjust = Q.MLRNewAdjust( { stacks: { S1: Entry( { "1,0": [ 2, -1, 0, 0 ].concat( LIGHT ) }, { ghosts: found.ghosts, around: found.around } ) } } );
+      const plan = Q.MLRRemovalPlan( scene.result.lattices, N, N, 2, { sources: scene.result.sources, adjust } );
+      return Q.MLRRenderGhostLayer( plan, Q.MLRNewTile( 0, 0, W, W, FACTOR ) ).map( ( G, c ) => Rms( scene.around.map( ( v, q ) => [ 1, 0.5 ][c]*v - G[q] ), Lit ) );
+   };
+   const found = Around( { placed: scene.placed } );
+   const ghosts = Object.values( found.ghosts || {} );
+   assert.equal( ghosts.length, 2, lines.join( "\n" ) );
+   assert.equal( found.rows.map( r => r.places ).join(), "3,3" );
+   for ( const d of DONUTS )
+   {
+      const g = ghosts.reduce( ( a, b ) => (Math.abs( b.R - d.R ) < Math.abs( a.R - d.R )) ? b : a );
+      Near( g.R/d.R, 1, 0.03, "size" );
+      Near( g.at[0] - N/2, d.x, 2, "x" );
+      Near( g.at[1] - N/2, d.y, 2, "y" );
+      Near( g.hole[0], EPS, (d.move === 1) ? 0.04 : 0.1, "hole" );   // (the small one's edge is in the star's glow)
+      Near( g.amounts[1]/g.amounts[0], 0.5, 0.25, "the other channel" );
+      assert.equal( g.own === true, d.move === 1 );
+      assert.ok( g.light[7] < 0.6*g.light[0], "the light falls: " + g.light.join( " " ) );
+      // where each place's donut lies and how strong it is there
+      const sum = PLACES.reduce( ( s, p, k ) => s + p[2]*d.at[k], 0 );
+      PLACES.forEach( ( p, k ) =>
+      {
+         const c = g.copies[k];
+         assert.ok( Math.hypot( c[0]*g.R - d.move*p[0], c[1]*g.R - d.move*p[1] ) < 2.5, "place " + k + ": " + JSON.stringify( g.copies ) );
+         Near( c[2], p[2]*d.at[k]/sum, 0.05, "strength at place " + k );
+      } );
+   }
+   const alone = Around( { copies: PLACES } );
+   const all = Rms( scene.around, Lit );
+   const left = [ all, (alone === null || alone.ghosts === null) ? all : Rest( alone )[0] ].concat( Rest( found ) );
+   console.log( "      left (RMS): " + left.map( v => (1e6*v).toFixed( 0 ) + "e-6" ).join( ", " ) + " (all of it, from the image alone, from the exposures, the other channel)" );
+   assert.ok( left[2] < 0.2*all && left[2] < 0.6*left[1] && left[3] < 0.25*all, left.join( ", " ) );
+}, { slow: true } );
+
+Test( "around the star (D443): none where there is none; none told where too little of the image is there", () =>
+{
+   const placed = StarScene( [], [] ).placed;
+   const options = Object.assign( { star: { x: N/2, y: N/2 }, edge: 0.05, holeEdge: 0.05, copies: PLACES }, PUPIL );
+   assert.equal( E.MLRFitPlacedGhosts( placed, options ).length, 0 );
+   assert.equal( E.MLRFitPlacedGhosts( Object.assign( placed, { usable: placed.usable.map( ( v, q ) => (q % W < W/2 - 60) ? 1 : 0 ) } ), options ), null );
+}, { slow: true } );
+
+Test( "around the star (D443): a donut's entry is one the adjust takes; its light at every place is in its shares, and its mean what was asked for", () =>
+{
+   const options = { star: { x: N/2, y: N/2 }, radius: R, copies: PLACES, angles: [ 45, 135 ], vanes: { width: 0.02, depth: 0.8 } };
+   const d = { x: -4, y: 3, R: 65.2, hole: 0.44, hx: 0.03, hy: -0.02, holeEdge: 0.04, outerEdge: 0.03, fringe: 0.06, move: 0.75, light: [ 0.005, 0.0005, 0, 0.001, 0, 0.0002 ],
+               strength: [ 1.2, 1, 0.7 ], radial: null, amount: 0.003, sigma: 0.0001, z: 30, own: false };
+   const e = E.MLRPlacedGhostEntry( d, [ 0.003 ], options );
+   const adjust = Q.MLRNewAdjust( { stacks: { S1: Entry( { "1,0": [ 2, -1, 0, 0 ].concat( LIGHT ) }, { ghosts: { G65: e }, around: [ 40, 120 ] } ) } } );
+   assert.equal( JSON.stringify( Q.MLRAdjustFromJSON( Q.MLRAdjustToJSON( adjust ) ).stacks.S1.edges.ghosts ), JSON.stringify( adjust.stacks.S1.edges.ghosts ) );
+   Near( e.copies.reduce( ( s, c ) => s + c[2], 0 ), 1, 1e-3, "shares" );
+   Near( e.copies[0][2]/e.copies[2][2], (0.4*1.2)/(0.25*0.7), 0.01, "strength" );
+   Near( e.copies[1][0]*e.R, 0.75*PLACES[1][0], 0.01, "moved" );
+   assert.ok( e.weak === undefined && e.own === undefined && e.vanes.angles.length === 2 );
+   assert.ok( E.MLRPlacedGhostEntry( Object.assign( {}, d, { z: 3, own: true } ), [ 0.003 ], options ).weak === true );
+} );
 
 // ----------------------------------------------------------------------------
 // The adjust and the drawing

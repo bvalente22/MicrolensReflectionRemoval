@@ -5534,6 +5534,7 @@ var MLRDialog = class extends Dialog
       this.preview.display.nebula = hide;
       if ( this.nebulaCheck.checked !== hide )
          this.nebulaCheck.checked = hide;
+      this.m_NebulaAsFitted();
       this.requestRender( "display" );
       return hide === (on === true);
    }
@@ -5551,6 +5552,21 @@ var MLRDialog = class extends Dialog
          this.preview.display.nebula = false;
          this.nebulaCheck.checked = false;
       }
+   }
+
+   /*
+    * D444: while No nebula is shown, the nebula is the one behind the
+    * reflections as they are fitted now (MLRSession.nebulaShown()): worked out
+    * again, in seconds, when a fit has changed them.
+    */
+   m_NebulaAsFitted()
+   {
+      const s = this.session;
+      if ( this.model === null || this.model.nebula === null || this.preview.display.nebula !== true || this.busy )
+         return;
+      const Take = () => s.nebulaShown( this.adjust );
+      this.model.setNebula( s.nebulaReady( this.adjust ) ? Take() :
+                            this.m_RunBusy( "Working out the nebula", "working", "Working out the nebula behind the reflections", Take, false, "Display only: your image is not changed." ) );
    }
 
    /*
@@ -5940,6 +5956,7 @@ var MLRDialog = class extends Dialog
          this.vaneLineStacks = stacks;
          this.m_UpdateVaneLine();
       }
+      this.m_NebulaAsFitted();
       this.requestRender( kind );
       this.reflections.enableControls( this.reflections.selected !== null );
       this.preview.update();

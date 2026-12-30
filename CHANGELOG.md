@@ -4,6 +4,17 @@ All notable changes to this project are documented here. The format follows [Kee
 
 Every copy that is handed out has the next number: 1.0.0, 1.0.1, 1.0.2. The number is in the title of the tool's window and beside the buttons at its bottom.
 
+## [1.0.33] - 2026-12-30
+
+### Changed
+
+- **MicroLensReflection Removal: the reflections around the star itself are measured in the exposures too** (D443), when **Find stacked reflections** can read them. Until now they were fitted from the finished image, where the star's glow and the nebula hide how their light falls off. With **Ghost correction** on, this could leave concentric light and dark rings beside the star. Their size, place, hole, light and strength now come from the differences between the exposures, which hold no nebula. On the most difficult master so far the rings are gone, and on exposures kept out of the fit less light is left than before.
+- To get this on an image you corrected before, read its WBPP log with the exposures still on your computer, press **Detect again** and then **Find stacked reflections**.
+
+### Fixed
+
+- **No nebula made a good correction look too dark around the star** (D444). A share of the light of the reflections around the star was taken for nebula, so this view took it off twice. The nebula is now worked out again without them, which takes some seconds when you tick the box and after each new fit. This is a view only: the corrected image was not affected.
+
 ## [1.0.32] - 2026-12-30
 
 ### Added
