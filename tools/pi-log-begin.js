@@ -4,7 +4,7 @@
 // pi-log-begin.js - Released 2026-12-30
 // ----------------------------------------------------------------------------
 //
-// This file is part of MicrolensReflectionRemoval script version 1.0.32
+// This file is part of MicrolensReflectionRemoval script version 1.0.33
 //
 // Copyright (c) 2026 Brian Valente
 //
