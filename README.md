@@ -13,7 +13,7 @@ All three are under **Script > MLR** in PixInsight, and each has a **Help** butt
 | Script | What it does | Run it on |
 |---|---|---|
 | [MicroLensReflection Removal](#microlensreflection-removal-1) | Removes the grid of faint reflections around a bright star | The linear image of each filter, or a one-shot-colour image, straight from integration |
-| [MLR FixStarGlow](#mlr-fixstarglow) | Evens out the colour of the glow around a corrected star | The linear colour image made from the corrected ones |
+| [MLR FixStarGlow](#mlr-fixstarglow) | Evens out the colour of the glow around a corrected star, and gives it the star's own colour by photometry | The linear colour image made from the corrected ones |
 | [MLR Compare](#mlr-compare) | Makes an animated picture of images before and after a correction | Any images that are open, linear or stretched |
 
 ### MicroLensReflection Removal
@@ -30,11 +30,11 @@ Documentation: [quick start](docs/quick-start.md) (one page, the steps in order)
 
 ### MLR FixStarGlow
 
-A little is left of the reflections in each filter's image, and it differs from filter to filter. In the combined colour image it shows as green, purple or orange patches in the star's glow. This script measures the star's own colour close to the star and brings the rest of the glow to it. The star itself, its spikes and the other stars stay as they are, and so does the colour of the nebula, as far as the script can tell it from the glow.
+A little is left of the reflections in each filter's image, and it differs from filter to filter. In the combined colour image it shows as green, purple or orange patches in the star's glow. This script makes the glow even, and then gives it the star's own colour by photometry, from PixInsight's Gaia databases. The star itself, its spikes and the other stars stay as they are, and so does the colour of the nebula, as far as the script can tell it from the glow.
 
 ![Three pictures of a star's glow: before, with green and orange parts; after, with one even colour; and the colour that the script changed.](docs/figures/fsg-views.jpg)
 
-![The window of MLR FixStarGlow: the image with a circle around the star's glow, and the controls for the amount, the green, the nebula and the reach.](docs/figures/fsg-window.jpg)
+![The window of MLR FixStarGlow: the image with a circle around the star's glow, and the controls, among them the photometric star colour from Gaia.](docs/figures/fsg-window.jpg)
 
 Documentation: [MLR FixStarGlow](docs/fixstarglow.md).
 

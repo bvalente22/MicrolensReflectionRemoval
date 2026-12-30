@@ -74,7 +74,7 @@ const TITLE = NAME + " script version ";
 const DESCRIPTION = "Removes the reflection pattern that a camera window or a filter adds around bright stars on " +
                     "linear images: the lattice of faint discs and the centre ghost disc, with a preview to check and " +
                     "adjust the correction before it is applied. A second script, MLR FixStarGlow, evens out the colour of a " +
-                    "corrected star's glow in the combined colour image; a third one, MLR Compare, makes an animated picture of " +
+                    "corrected star's glow in the combined colour image and gives it the star's own colour by photometry; a third one, MLR Compare, makes an animated picture of " +
                     "images before and after a correction. Copyright (c) 2026 Brian Valente. MIT License.";
 const REPOSITORY = NAME + ", MLR FixStarGlow and MLR Compare: three PixInsight scripts, with their documentation, for the microlens " +
                    "reflection pattern around bright stars.";

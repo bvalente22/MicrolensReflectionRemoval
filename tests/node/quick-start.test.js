@@ -54,7 +54,9 @@ const ANIM_WORDS = [
    "To show only a part of the images,", "Choose the format:", "Set the longest side", "Choose the folder"
 ];
 const GLOW_WORDS = [
-   "Script > MLR > MLR FixStarGlow", "It changes", "It leaves alone", "after MicroLensReflection Removal, and only when the glow around the star is uneven in the combined colour image",
+   "Script > MLR > MLR FixStarGlow", "It changes", "It leaves alone", "after MicroLensReflection Removal, when the glow around the star is uneven in the combined colour image or does not have the star's colour",
+   "It makes the glow even.", "It gives the glow the star's own colour, by photometry.", "For the star's colour by photometry you need two things:",
+   "Read the line in this section.", "Leave Star colour on Automatic.", "If the new colour is too strong for your taste,", "If you do not want it at all,", "From the glow",
    "linear", "Keep the three corrected images open, if you can.", "Do not crop, turn or mirror the images between the correction and this script.",
    "Select the colour image and start the script:", "Check that the right star is marked.", "If it is the wrong star,", "If several bright stars have an uneven glow,",
    "Disable", "Enable", "Compare Before and After.", "If it is even, leave the sliders as they are", "Otherwise change what you see:", "Look at Change.",
@@ -95,7 +97,7 @@ Test( "glowPage (D408): the page behind FixStarGlow's Help is made from docs/fix
    assert.ok( !/<(script|img|iframe|link|form|base|object|a)\b|javascript:|https?:|url\(|@import|\son\w+=/i.test( html ), "more than text" );
    for ( const tag of [ "ul", "ol", "li", "table", "tr", "td", "th", "b", "p", "h2", "h3" ] )
       assert.equal( html.split( "<" + tag + ">" ).length, html.split( "</" + tag + ">" ).length, "<" + tag + ">" );
-   assert.ok( html.includes( "<h2>When to run it</h2>" ) && html.includes( "<h3>4. Output</h3>" ) && !html.includes( "control by control</h2>" ), "the chapters" );
+   assert.ok( html.includes( "<h2>When to run it</h2>" ) && html.includes( "<h3>5. Output</h3>" ) && !html.includes( "control by control</h2>" ), "the chapters" );
    const plain = html.replace( /<style>.*<\/style>/, "" ).replace( /<[^>]+>/g, " " );
    assert.ok( !/\*\*|\]\(|\|/.test( plain ), "left over: " + (/.{20}(\*\*|\]\(|\|).{20}/.exec( plain ) || [])[0] );
 } );
@@ -106,9 +108,9 @@ Test( "glowPage (D408): the steps have the numbers and names of the window's sec
    const files = [ "MLRGlowDialog.js", "MLRStatusLine.js", "MLRQuickStart.js" ];
    const window = files.map( f => fs.readFileSync( path.join( ROOT, "src", "ui", f ), "utf8" ) ).join( "\n" );
    const steps = [ ...text.matchAll( /^### (\d)\. (.+)$/gm ) ].map( m => [ +m[1], m[2] ] );
-   assert.deepEqual( steps.map( s => s[0] ), [ 1, 2, 3, 4 ] );
+   assert.deepEqual( steps.map( s => s[0] ), [ 1, 2, 3, 4, 5 ] );
    for ( const [ n, name ] of steps )
-      assert.ok( window.includes( "\"" + n + "  " + name + ((n === 4) ? ":" : "") + "\"" ), n + " " + name );
+      assert.ok( window.includes( "\"" + n + "  " + name + ((n === 5) ? ":" : "") + "\"" ), n + " " + name );
    const labels = Labels( files );
    const words = new Set( GLOW_WORDS );
    const missing = [];
@@ -117,9 +119,10 @@ Test( "glowPage (D408): the steps have the numbers and names of the window's sec
          missing.push( m[1] );
    assert.deepEqual( missing, [] );
    // the messages: the words in quotes, without the star's name
-   const code = window + [ "src/pi/MLRGlowSession.js", "src/core/MLRGlow.js" ].map( f => fs.readFileSync( path.join( ROOT, f ), "utf8" ) ).join( "\n" );
+   const code = window + [ "src/pi/MLRGlowSession.js", "src/core/MLRGlow.js", "src/core/MLRStarColour.js", "src/pi/MLRGaia.js" ].map( f => fs.readFileSync( path.join( ROOT, f ), "utf8" ) ).join( "\n" );
    const messages = [ ...text.slice( text.indexOf( "## Messages" ) ).matchAll( /^\| "([^"]+)" \|/gm ) ].map( m => m[1].replace( /^S1: /, "" ) );
-   assert.ok( messages.length >= 10, messages.length + " messages" );
+   assert.ok( messages.length >= 19, messages.length + " messages" );
+   assert.ok( text.includes( "\n| \"it could only be worked out to\" a number of percent |" ) && code.includes( "\"it could only be worked out to \" + " ), "the message about the percent" );
    assert.deepEqual( messages.filter( m => !code.includes( m ) ), [] );
 } );
 

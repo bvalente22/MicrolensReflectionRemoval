@@ -93,6 +93,120 @@ function Synthetic()
    } );
    if ( dlg === null || dlg.model === null )
       return;
+   Check( "photometry (D440 to D442): no astrometric solution here, so the glow's own colour is taken, and the window says why", () =>
+   {
+      const row = dlg.row();
+      Assert( row.photo !== null && !row.photo.ok && row.photo.reason === "this image has no astrometric solution", JSON.stringify( row.photo ) );
+      Assert( dlg.colourLine.text.indexOf( "Photometric star colour not used: this image has no astrometric solution. Star colour from the glow" ) === 0, dlg.colourLine.text );
+      Assert( dlg.colourLine.styleSheet === MLR_GLOW_NOT_SO_STYLE && !dlg.controls.photometry.control.enabled && dlg.starColourCombo.enabled, "the controls" );
+      Assert( dlg.starTree.child( 0 ).text( 4 ) === "glow" && dlg.statusLabel.text.indexOf( "not by photometry: this image has no" ) > 0, dlg.statusLabel.text );
+      const has = [ "DataRelease_4_SP", "DataRelease_4", "DataRelease_3_SP", "DataRelease_3" ].map( n => (new MLRGaiaCatalogue).has( n ) );
+      Assert( has.every( v => typeof v === "boolean" ) && !(new MLRGaiaCatalogue).has( "DataRelease_99" ), has.join( " " ) );
+      return "databases set up here: " + has.join( " " );
+   } );
+   Check( "photometry: a star whose colour is known: the line, the list, the results and the white of the preview are the star's; From the glow and back; asked once", () =>
+   {
+      const row = dlg.row();
+      const photo = { ok: true, reason: "", colour: [ 0.52, 1, 1.4 ], error: 0.04, by: "index", G: 2.69, index: -0.39, release: 4, stars: 128 };
+      let asked = 0;
+      const own = dlg.session.scale;
+      dlg.session.scale = { colourOf: s => { ++asked; Assert( Math.hypot( s.x - GX, s.y - GY ) < 1.5 && s.radius > 8 && s.radius < 30, JSON.stringify( s ) ); return photo; } };
+      row.photo = null;
+      dlg.setValue( "star", "gaia" );
+      Assert( asked === 1 && row.photo === photo, "asked " + asked );
+      Assert( dlg.colourLine.text.indexOf( "Photometric star colour, by Gaia DR4 (G 2.7, BP-RP -0.39): red 0.52, green 1, blue 1.40" ) === 0, dlg.colourLine.text );
+      Assert( dlg.colourLine.styleSheet === MLR_GLOW_IN_USE_STYLE && dlg.controls.photometry.control.enabled, "the controls" );
+      Assert( dlg.starTree.child( 0 ).text( 4 ) === "Gaia" && dlg.statusLabel.text.indexOf( "Photometric star colour (Gaia DR4)." ) > 0, dlg.statusLabel.text );
+      Assert( dlg.model.white === photo.colour, "white " + dlg.model.white );
+      // the glow's light between two places, from its colour to the star's
+      const Colour = () =>
+      {
+         const [ a, b ] = [ 60, 100 ].map( r => dlg.model.planes( dlg.model.tile( GX - 4, GY - r - 4, 9, 9, 1 ), "After" ).map( p => MLRMedian( p ) ) );
+         return [ (a[0] - b[0])/(a[1] - b[1]), (a[2] - b[2])/(a[1] - b[1]) ];
+      };
+      const gaia = Colour();
+      Shot( dlg, "glow-photometry" );
+      dlg.setValue( "photometry", 0.5 );
+      const half = Colour();
+      dlg.setValue( "star", "glow" );
+      const glow = Colour();
+      Assert( !dlg.controls.photometry.control.enabled && dlg.colourLine.text.indexOf( "Star colour from the glow" ) === 0 && dlg.colourLine.styleSheet === "", dlg.colourLine.text );
+      const note = [ glow, half, gaia ].map( c => c.map( v => v.toFixed( 2 ) ).join( "/" ) ).join( ", " );
+      Assert( Math.abs( gaia[0] - 0.52 ) < 0.03 && Math.abs( gaia[1] - 1.4 ) < 0.05 && Math.abs( glow[0] - 0.7 ) < 0.03 && Math.abs( half[0] - 0.61 ) < 0.03, note );
+      dlg.setValue( "star", "auto" );
+      dlg.setValue( "photometry", 1 );
+      Assert( asked === 1, "asked again" );
+      // an icon keeps it, and does not ask again
+      const saved = MLRGlowRowsRead( MLRGlowRowsText( dlg.session.rows ) );
+      const other = new MLRGlowSession( view );
+      other.scale = { colourOf: () => { throw new Error( "asked for an icon's star" ); } };
+      other.find();
+      MLRGlowImportRows( other, saved );
+      const again = other.rows.find( r => r.used );
+      other.measure( again );
+      Assert( again.photo.ok && again.photo.colour[2] === 1.4 && MLRGlowReport( again ).starColour.from === "Gaia DR4", JSON.stringify( again.photo ) );
+      // the rest of the tests: as without photometry
+      dlg.session.scale = own;
+      row.photo = null;
+      dlg.setValue( "star", "auto" );
+      Assert( row.photo.ok === false, "still there" );
+      return note;
+   } );
+   Check( "photometry: the colour of a saturated star from the others of the image and a catalogue (a made-up one, by the calls the real one gets)", () =>
+   {
+      // black bodies through passbands of its own, 4000 to 8000 K; the star 16000 K
+      const N = 685;
+      const Body = T => Float32Array.from( { length: N }, ( _, i ) => 1e9/(Math.pow( (336 + i)/500, 4 )*(Math.exp( 14387769/((336 + i)*T) ) - 1)) );
+      const Through = flux => { const s = [ [ 596, 700 ], [ 500, 575 ], [ 388, 498 ] ].map( e => flux.reduce( ( v, f, i ) => v + ((336 + i >= e[0] && 336 + i < e[1]) ? f : 0), 0 ) ); return [ 0.7*s[0]/s[1], 1, 1.5*s[2]/s[1] ]; };
+      const bands = MLRStarBands( 336, 1, N );
+      const planes = [ 0, 1, 2 ].map( c => new Float32Array( GW*GH ).fill( 0.001*(c + 1) ) );
+      const stars = [];
+      const Put = ( x, y, light, c, s ) =>
+      {
+         for ( let v = Math.max( 0, Math.round( y ) - 40 ); v <= Math.min( GH - 1, Math.round( y ) + 40 ); ++v )
+            for ( let u = Math.max( 0, Math.round( x ) - 40 ); u <= Math.min( GW - 1, Math.round( x ) + 40 ); ++u )
+               for ( let k = 0; k < 3; ++k )
+                  planes[k][v*GW + u] = Math.min( 1, planes[k][v*GW + u] + light*c[k]*Math.exp( -((u - x)*(u - x) + (v - y)*(v - y))/(2*s*s) ) );
+      };
+      for ( let j = 0; j < 9; ++j )
+         for ( let i = 0; i < 11; ++i )
+            if ( Math.hypot( 80 + 100*i - 580, 80 + 100*j - 480 ) > 60 )
+            {
+               const flux = Body( 4000 + 40*stars.length );
+               const light = 0.05 + 0.2*((i*7 + j*3) % 5)/5;
+               stars.push( { ra: 80.3 + 100*i, dec: 80.6 + 100*j, G: 20 - 2.5*Math.log10( light*1e5 ), index: 1, colours: MLRStarSpectrumColours( flux, bands ) } );
+               Put( 80.3 + 100*i, 80.6 + 100*j, light, Through( flux ), 2.1 );
+            }
+      Put( 580, 480, 60, Through( Body( 16000 ) ), 3 );
+      // two solutions: the first is another field's, 300 px off
+      const Solution = d => ( { imageToCelestial: p => new Point( p.x + d, p.y ), celestialToImage: p => new Point( p.x - d, p.y ) } );
+      const scale = new MLRStarScale( view, planes, [ 0.98, 0.98, 0.98 ], [ Solution( 337 ), Solution( 0 ) ] );
+      const calls = [];
+      const star = { ra: 580, dec: 480, G: 5, index: -0.15, colours: MLRStarSpectrumColours( Body( 16000 ), bands ) };
+      scale.catalogue = { has: n => n.indexOf( "DataRelease_3" ) === 0, search: ( n, ra, dec, r, low, high ) =>
+      {
+         calls.push( n );
+         return stars.concat( [ star ] ).filter( s => s.G > low && s.G <= high && Math.hypot( s.ra - ra, s.dec - dec ) < 5000 );
+      } };
+      const p = scale.colourOf( { x: 580, y: 480, radius: 9 } );
+      Assert( scale.window === scale.windows[1], "the solution of another field was taken" );
+      const truth = Through( Body( 16000 ) );
+      Assert( p.ok && p.release === 3 && p.stars >= 90 && p.G === 5, JSON.stringify( p ) );
+      const note = p.colour.map( v => v.toFixed( 3 ) ).join( " " ) + " by the " + p.by + ", truly " + truth.map( v => v.toFixed( 3 ) ).join( " " ) + ", error " + p.error.toFixed( 3 );
+      Assert( Math.abs( p.colour[0]/truth[0] - 1 ) < 0.05 && Math.abs( p.colour[2]/truth[2] - 1 ) < 0.07, note );
+      const n = calls.length;
+      scale.colourOf( { x: 580, y: 480, radius: 9 } );
+      Assert( calls.length === n + 2, "the field measured twice: " + calls.join( " " ) );
+      // a star that is not in the catalogue; a catalogue that cannot be read; none
+      star.G = 14;
+      Assert( scale.colourOf( { x: 580, y: 480, radius: 9 } ).reason === "Gaia has no entry for this star", "missing" );
+      scale.catalogue.search = () => { throw new Error( "disk" ); };
+      Assert( scale.colourOf( { x: 580, y: 480, radius: 9 } ).reason === "PixInsight's Gaia database could not be read", "not read" );
+      const none = new MLRStarScale( view, planes, [ 1, 1, 1 ], [ Solution( 0 ) ] );
+      none.catalogue = { has: () => false };
+      Assert( none.colourOf( { x: 580, y: 480, radius: 9 } ).reason.indexOf( "PixInsight has no Gaia database with spectra" ) === 0, "none" );
+      return note + "; " + p.stars + " stars";
+   } );
    Check( "the three balances of the preview: only with the star white is the middle of the glow white", () =>
    {
       const near = dlg.model.tile( GX + 95, GY - 5, 10, 10, 1 );
@@ -162,7 +276,7 @@ function Synthetic()
       const title = dlg.help.windowTitle;
       dlg.help.cancel();
       const n = JSON.parse( text );
-      Assert( n[0] === 3 && n[1] === 6 && n[2] === 20 && n[3] > 5000, "the page: " + text );
+      Assert( n[0] === 3 && n[1] === 7 && n[2] === 22 && n[3] > 6000, "the page: " + text );
       return title + ": " + text + "; this PixInsight has " + (here ? "the page" : "no page");
    } );
    Check( "a value: amount and fade draw again without measuring, reach measures; Reset puts them back", () =>
@@ -298,7 +412,7 @@ function Own( file )
       dlg.show();
       CoreApplication.processEvents();
       dlg.showStar();
-      const shots = [];
+      const shots = [ Shot( dlg, "own-window" ) ];
       for ( const [ colours, tag ] of [ [ false, "" ], [ true, "-strong" ] ] )
       {
          dlg.coloursCheck.checked = colours;
@@ -315,7 +429,7 @@ function Own( file )
          Emit( "INFO " + r.id + " (" + r.x.toFixed( 1 ) + ", " + r.y.toFixed( 1 ) + ") " + (r.used ? "used" : "not used") + ", " + r.from );
       for ( const r of dlg.session.rows )
          if ( r.used && r.glow !== null )
-            for ( const l of MLRGlowDetails( r.id, r.glow ) )
+            for ( const l of MLRGlowDetails( r.id, r.glow, r.settings, r.photo ) )
                Emit( "INFO    " + l );
       dlg.m_Closing();
       w.forceClose();

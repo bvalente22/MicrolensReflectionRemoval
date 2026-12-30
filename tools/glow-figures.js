@@ -21,7 +21,8 @@
  *
  *    powershell -ExecutionPolicy Bypass -File tools/run-pi.ps1 -Script tools/glow-figures.js -Out dist/figures/glow.txt
  *
- * The window is built on the scene without execute(), measures it, and draws
+ * The star's colour by photometry (D440) is a made-up one too: no Gaia
+ * database is asked. The window is built on the scene without execute(), measures it, and draws
  * itself; the files go to docs/figures/ under the names the page gives them.
  * Settings go under the tests' prefix and are removed at the end.
  */
@@ -159,6 +160,7 @@ function Main()
    Check( "measured", () =>
    {
       dlg = new MLRGlowDialog( s.colour.mainView, { auto: false, show: false } );
+      dlg.session.scale = { colourOf: () => ( { ok: true, reason: "", colour: [ 0.52, 1, 1.52 ], error: 0.04, by: "spectrum", G: 5.12, index: -0.16, release: 4, stars: 212 } ) };
       if ( !dlg.start() )
          throw new Error( dlg.statusLabel.text );
       dlg.resize( 1240, 800 );
@@ -202,6 +204,17 @@ function Main()
             dlg.preview.regenerate();
             return Middle( dlg, 300 );
          } ), 6 ), "fsg-colours.jpg" );
+      } );
+      Check( "fsg-photometry.jpg", () =>
+      {
+         dlg.preview.display.balance = "linked";
+         Colours( true );
+         const row = Row( [ "glow", "auto" ].map( key =>
+         {
+            dlg.setValue( "star", key );
+            return Middle( dlg, 300 );
+         } ), 6 );
+         return Save( row, "fsg-photometry.jpg" );
       } );
       dlg.hide();
       dlg.m_Closing();

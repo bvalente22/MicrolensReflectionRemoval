@@ -4,6 +4,20 @@ All notable changes to this project are documented here. The format follows [Kee
 
 Every copy that is handed out has the next number: 1.0.0, 1.0.1, 1.0.2. The number is in the title of the tool's window and beside the buttons at its bottom.
 
+## [1.0.32] - 2026-12-30
+
+### Added
+
+- **MLR FixStarGlow: photometric star colour** (D440 to D442). Until now the glow was brought to the colour it has close to the star. That is often not the star's colour, because filters, optics and the sensor scatter each colour differently: the glow of a bright blue star was 39 % too strong in red and 27 % too weak in blue. The script now takes the star's own colour from PixInsight's Gaia databases and brings the evened glow to it. On scenes with a known answer about a quarter of the colour error is left that was there before.
+  - **A new step in the window, "3 Photometric Star Colour".** A line in green says that the photometric colour is used, from which Gaia release, and what it is. In orange it says why it is not used. The list of stars, the line under the picture and **Details** say it too.
+  - **Star colour:** **Automatic (photometry)**, **Photometry (Gaia)** or **From the glow**, which gives exactly the result of version 1.0.31. The slider **Photometry** goes from the colour of the glow to the star's.
+  - **You need** an astrometric solution (in the colour image, or in an open image that it was made from) and a Gaia database with spectra, DR4/SP or DR3/SP, set up in PixInsight's Gaia process, as for SpectrophotometricColorCalibration. You need not name your filters: the script works out what they do from the other stars of the image. Without the two, the script works as before and says so.
+  - The databases are on your computer and are only read. Nothing is sent or downloaded.
+
+### Changed
+
+- **MLR FixStarGlow uses the photometric colour by itself where it can,** so its result differs from that of version 1.0.31. Its steps are now 1 Stars, 2 Even Out the Colour, 3 Photometric Star Colour, 4 Fade the Glow and 5 Output.
+
 ## [1.0.31] - 2026-12-30
 
 ### Changed

@@ -16,7 +16,8 @@
  * MLR FixStarGlow, the method (D377, design section 14) and its preview
  * model, on made-up colour images whose right answer is known: a saturated
  * star of one colour with spikes and small stars over a sloping, patchy
- * nebula, and what the corrections of the ghosts left in one or two colours.
+ * nebula, and what the corrections of the ghosts left in one or two colours;
+ * and the star's colour by photometry put into its glow (D440 to D442).
  */
 
 "use strict";
@@ -265,6 +266,105 @@ Test( "glow: Fade makes the glow weaker in the star's colour and leaves the star
    for ( const c of [ 0, 2 ] )
       assert.ok( Math.abs( D[c][q]/D[1][q] - glow.colour[c] ) < 1e-6 );
    assert.ok( D.every( d => d[Math.round( Y )*W + Math.round( X )] === 0 ) );
+} );
+
+const Photo = o => Object.assign( { ok: true, reason: "", colour: [ 0.5, 1, 1.4 ], error: 0.04, by: "index", G: 2.7, index: -0.3, release: 4, stars: 90 }, o || {} );
+
+/*
+ * The colour (red and blue over green) of the light that an image, with D
+ * added, loses from the ring at r1 to the one at r2 px from the star.
+ */
+function GlowColour( s, D, r1, r2 )
+{
+   const Ring = r => [ 0, 1, 2 ].map( c =>
+   {
+      const v = [];
+      for ( let k = 0; k < 720; ++k )
+      {
+         const q = Math.round( Y + r*Math.sin( Math.PI*k/360 ) )*W + Math.round( X + r*Math.cos( Math.PI*k/360 ) );
+         v.push( s.image[c][q] + D[c][q] );
+      }
+      return v.sort( ( a, b ) => a - b )[360];
+   } );
+   const [ a, b ] = [ Ring( r1 ), Ring( r2 ) ];
+   return [ (a[0] - b[0])/(a[1] - b[1]), (a[2] - b[2])/(a[1] - b[1]) ];
+}
+
+Test( "glow: with the star's colour by photometry the glow takes it, softly from the star's middle on, green as before; nothing past the reach (D440)", () =>
+{
+   const s = Uneven();
+   const Change = ( o, photo ) => M.MLRGlowChange( [ { glow: s.glow, settings: Settings( o ), photo } ], Whole );
+   const before = Change( {}, null );
+   const D = Change( {}, Photo() );
+   for ( const [ r1, r2 ] of [ [ 45, 60 ], [ 60, 90 ], [ 90, 130 ], [ 130, 200 ] ] )
+   {
+      const [ was, is ] = [ before, D ].map( d => GlowColour( s, d, r1, r2 ) );
+      assert.ok( Math.abs( was[0] - 0.65 ) < 0.05 && Math.abs( was[1] - 1.1 ) < 0.06, r1 + " px, from the glow: " + was.join( " " ) );
+      assert.ok( Math.abs( is[0] - 0.5 ) < 0.05 && Math.abs( is[1] - 1.4 ) < 0.07, r1 + " px, by photometry: " + is.join( " " ) );
+   }
+   const half = GlowColour( s, Change( { photometry: 0.5 }, Photo() ), 60, 90 );
+   assert.ok( Math.abs( half[0] - 0.575 ) < 0.03 && Math.abs( half[1] - 1.25 ) < 0.04, half.join( " " ) );
+   assert.ok( D[1].every( ( v, q ) => v === before[1][q] ), "green moved" );
+   // along a line from the star: nothing in the middle, no step, nothing past the reach
+   const from = s.glow.light.from*s.glow.G.b;
+   assert.ok( from < s.glow.core && from > 14, "from " + from + ", core " + s.glow.core );
+   let last = 0;
+   for ( let x = 0; x < W - X; ++x )
+   {
+      const q = Math.round( Y )*W + Math.round( X ) + x;
+      const v = D[2][q] - before[2][q];
+      const light = M.MLRGlowProfileAt( s.glow.light.s, (x - from)/2 )*0.3;
+      if ( x < from - 1 || x > s.glow.reach + 1 )
+         assert.equal( v, 0, x + " px" );
+      else if ( x > from + 1 )
+         assert.ok( v >= 0 && Math.abs( v - last ) < 0.25*light + 1e-5, x + " px: from " + last + " to " + v );
+      last = v;
+   }
+} );
+
+Test( "glow: which colour is taken: what Go by names keeps its light; From the glow, and photometry that failed or is in doubt, change nothing and say why (D441)", () =>
+{
+   const { glow } = Uneven();
+   const Change = ( o, photo ) => M.MLRGlowChange( [ { glow, settings: Settings( o ), photo } ], Whole );
+   const Same = ( a, b ) => a.every( ( d, c ) => d.every( ( v, q ) => v === b[c][q] ) );
+   const plain = M.MLRGlowChange( Item( glow, {} ), Whole );
+   assert.ok( Same( Change( { star: "glow" }, Photo() ), plain ), "From the glow" );
+   assert.ok( Same( Change( { photometry: 0 }, Photo() ), plain ), "Photometry 0" );
+   const Why = ( photo, o ) => { const t = M.MLRGlowTarget( glow, Settings( o ), photo ); return t.photometric ? "photometric" : t.why; };
+   for ( const [ photo, text ] of [ [ null, /not looked for/ ], [ { ok: false, reason: "this image has no astrometric solution" }, /no astrometric solution/ ],
+                                    [ Photo( { index: 2.5 } ), /very red/ ], [ Photo( { error: 0.3 } ), /30 %/ ], [ Photo( { colour: [ 1.6, 1, 0.4 ] } ), /too far/ ] ] )
+   {
+      assert.match( Why( photo ), text );
+      assert.ok( Same( Change( {}, photo ), plain ), String( text ) );
+      assert.match( M.MLRGlowColourText( glow, Settings(), photo ), /^Photometric star colour not used: .*Star colour from the glow/ );
+   }
+   for ( const o of [ { index: 2.5 }, { error: 0.3 }, { colour: [ 1.6, 1, 0.4 ] } ] )
+      assert.equal( Why( Photo( o ), { star: "gaia" } ), "photometric", JSON.stringify( o ) );
+   assert.equal( Why( Photo(), { star: "glow" } ), "" );
+   assert.match( M.MLRGlowColourText( glow, Settings(), Photo() ), /^Photometric star colour, by Gaia DR4 \(G 2\.7, BP-RP -0\.30\): red 0\.50, green 1, blue 1\.40\. The glow had red 0\.6/ );
+   assert.match( M.MLRGlowColourShort( glow, Settings(), Photo( { release: 3 } ) ), /^Photometric star colour \(Gaia DR3\)\.$/ );
+   assert.match( M.MLRGlowDetails( "S1", glow, Settings(), Photo() ).join( "\n" ), /too strong in red and \d+ % too weak in blue[^]*Uncertainty about 4 %/ );
+   // the light of the colour that is gone by, or of all three, stays
+   const q = Math.round( Y )*W + Math.round( X ) + 70;
+   const Light = follow => { const [ a, b ] = [ Change( { follow }, Photo() ), Change( { follow }, null ) ]; return [ 0, 1, 2 ].map( c => a[c][q] - b[c][q] ); };
+   const [ red, green, blue, all ] = [ "red", "green", "blue", "all" ].map( Light );
+   assert.ok( Math.abs( red[0] ) < 1e-9 && red[1] > 1e-5 && Math.abs( green[1] ) < 1e-9 && green[0] < -1e-5 && green[2] > 1e-5, red + " / " + green );
+   assert.ok( Math.abs( blue[2] ) < 1e-9 && blue[1] < -1e-5 && Math.abs( all[0] + all[1] + all[2] ) < 1e-8, blue + " / " + all );
+   // faded away whole, nothing of the glow is left to be coloured
+   const [ gone, own ] = [ Change( { fade: 1 }, Photo() ), Change( { fade: 1 }, null ) ];
+   assert.ok( [ 0, 2 ].every( c => Math.abs( gone[c][q] - own[c][q] ) < 0.2*Math.abs( green[c] ) ), "faded" );
+} );
+
+Test( "glow: an icon keeps what photometry found, and nothing else of it (D442)", () =>
+{
+   const { glow } = Uneven();
+   const Row = photo => ( { x: 5, y: 6, used: true, glow, star: null, settings: Settings( { star: "gaia", photometry: 0.8 } ), photo } );
+   const [ a, b, c, d ] = Plain( M.MLRGlowRowsRead( M.MLRGlowRowsText( [ Row( Photo( { path: "D:/x.xisf" } ) ), Row( { ok: false, reason: "a file" } ), Row( null ), Row( Photo( { colour: [ 1, 1, "x" ] } ) ) ] ) ) );
+   assert.deepEqual( a.photo, Plain( Photo() ) );
+   assert.ok( Math.abs( a.own[0] - glow.colour[0] ) < 1e-6 && a.settings.star === "gaia" && a.settings.photometry === 0.8 );
+   assert.ok( b.photo.ok === false && !JSON.stringify( b ).includes( "a file" ) );
+   assert.ok( c.photo === null && d.photo === null );
+   assert.deepEqual( [ Settings( { star: "x", photometry: 3 } ).star, Settings( { photometry: 3 } ).photometry ], [ "auto", 1 ] );
 } );
 
 Test( "glow: the settings keep their limits; the stars of an icon come back with their ghosts; other text gives none", () =>

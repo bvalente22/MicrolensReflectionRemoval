@@ -129,15 +129,18 @@ var MLRGlowModel = class
 
    /*
     * Half the range of the view Removed: the 99.5th percentile of the change
-    * on the overview.
+    * on the overview; the 90th where the glow gets the star's colour by
+    * photometry, which changes most close to the star, so that what is
+    * evened out farther off still shows.
     */
    m_ChangeRange()
    {
       if ( this.m_RangeOf !== this.version )
       {
          let most = 0;
+         const part = this.items.some( i => MLRGlowTint( i.glow, i.settings, i.photo ) !== null ) ? 0.9 : 0.995;
          for ( const d of this.change( this.overview ) )
-            most = Math.max( most, MLRDisplayPositiveQuantile( Float32Array.from( d, Math.abs ), 0.995 ) );
+            most = Math.max( most, MLRDisplayPositiveQuantile( Float32Array.from( d, Math.abs ), part ) );
          this.changeScale = (most > 0) ? most : 1;
          this.m_RangeOf = this.version;
       }

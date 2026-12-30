@@ -21,12 +21,14 @@
  *    fault   = session.fault()             why the image cannot be used, or ""
  *    session.find()                        session.rows, session.how
  *    session.measure( row )                row.glow, or row.fault
+ *    session.photometry( row )             row.photo (D440), once
  *    session.items()                       MLRGlowChange()'s items
  *    r = session.write( { inPlace, solution, show } )
  *
  * A row: { id, x, y, rSaturated, used, from ("images", "logs", "itself",
  * "image" (a bright star), "click"), star (MLRGlowStarsOf()'s, or null),
- * settings (MLRGlowSettings()), glow, fault }.
+ * settings (MLRGlowSettings()), glow, fault, photo (MLRStarScale.colourOf()'s,
+ * null: not asked yet), saved (what an icon brought of it, or null) }.
  *
  * The run logs are only read (their folder: MLRRunLogFolder()); no name of a
  * file goes into the image, an icon or the console.
@@ -36,6 +38,7 @@
 #define __MLRGlowSession_js
 
 #include <pjsr/UndoFlag.jsh>
+#include "MLRGaia.js"
 #include "MLRImageAccess.js"
 #include "MLRRunLog.js"
 #include "../core/MLRDetect.js"
@@ -48,6 +51,7 @@
 #define MLR_GLOW_MAP_FACTOR         4           // the maps the bright stars are looked for on
 #define MLR_GLOW_LOG_MAX_BYTES      67108864    // a larger log is not read
 #define MLR_GLOW_STRETCHED_MEDIAN   0.1         // a median above it: not linear
+#define MLR_GLOW_SAME_COLOUR        0.03        // an icon's star colour holds while the glow's is within this share of what it was
 
 /*
  * The JSON value of a view's property, or null.
@@ -127,6 +131,7 @@ var MLRGlowSession = class
       this.how = "";
       this.combined = [];
       this.levels = null;
+      this.scale = null;      // MLRStarScale, made when photometry is first asked for
    }
 
    /*
@@ -232,13 +237,14 @@ var MLRGlowSession = class
       while ( this.rows.some( r => r.id === "S" + k ) )
          ++k;
       const row = { id: "S" + k, x: at.x, y: at.y, rSaturated: at.rSaturated || 0, used, from, star,
-                    settings: MLRGlowSettings( {} ), glow: null, fault: "" };
+                    settings: MLRGlowSettings( {} ), glow: null, fault: "", photo: null, saved: null };
       this.rows.push( row );
       return row;
    }
 
    /*
-    * Measures a row's glow with its settings.
+    * Measures a row's glow with its settings, and asks for the star's colour
+    * where they call for it.
     */
    measure( row )
    {
@@ -250,7 +256,48 @@ var MLRGlowSession = class
       row.glow = g.ok ? g : null;
       if ( !g.ok )
          row.fault = g.reason;
+      else
+         this.photometry( row );
       return row.glow;
+   }
+
+   /*
+    * The windows whose astrometric solution may hold for the image: its own;
+    * without one, the images it was made from, then other open images of its
+    * size (combining images can lose the solution they have).
+    */
+   solutions()
+   {
+      const own = this.view.window;
+      if ( own.hasAstrometricSolution )
+         return [ own ];
+      const image = this.view.image;
+      const from = w => (this.combined.indexOf( w.mainView.id ) >= 0) ? 0 : 1;
+      return ImageWindow.windows.filter( w => !w.isNull && w.mainView.id !== this.view.id && w.hasAstrometricSolution &&
+                                              w.mainView.image.width === image.width && w.mainView.image.height === image.height )
+                                .sort( ( a, b ) => from( a ) - from( b ) ).slice( 0, 4 );
+   }
+
+   /*
+    * The star's own colour by photometry (MLRStarScale.colourOf()), into
+    * row.photo, once; not asked for while the row's colour is From the glow.
+    * An icon's stands while the image's colours are what they were.
+    */
+   photometry( row )
+   {
+      if ( row.photo !== null || row.glow === null || row.settings.star === "glow" )
+         return row.photo;
+      const s = row.saved;
+      if ( s !== null && s.photo !== null && s.own !== null && s.own.every( ( v, c ) => Math.abs( row.glow.colour[c]/v - 1 ) < MLR_GLOW_SAME_COLOUR ) )
+         return row.photo = s.photo;
+      if ( this.scale === null )
+      {
+         const channels = this.read();
+         const top = MLRSaturationLevels( channels );
+         // (where nothing is saturated, the brightest pixel stands for the level)
+         this.scale = new MLRStarScale( this.view, channels, Array.from( top.levels, ( v, c ) => (v < Infinity) ? v : top.maxima[c] ), this.solutions() );
+      }
+      return row.photo = this.scale.colourOf( { x: row.x, y: row.y, radius: row.glow.G.rSat*row.glow.G.b } );
    }
 
    /*
@@ -258,7 +305,7 @@ var MLRGlowSession = class
     */
    items()
    {
-      return this.rows.filter( r => r.used && r.glow !== null ).map( r => ( { glow: r.glow, settings: r.settings } ) );
+      return this.rows.filter( r => r.used && r.glow !== null ).map( r => ( { glow: r.glow, settings: r.settings, photo: r.photo } ) );
    }
 
    /*
@@ -326,7 +373,10 @@ var MLRGlowSession = class
 function MLRGlowReport( row )
 {
    const g = row.glow;
-   return { id: row.id, x: row.x, y: row.y, colour: g.colour, reach: g.reach, settings: row.settings, before: g.report.worstBefore, after: g.report.worstAfter };
+   const t = MLRGlowTarget( g, row.settings, row.photo );
+   return { id: row.id, x: row.x, y: row.y, colour: g.colour, reach: g.reach, settings: row.settings, before: g.report.worstBefore, after: g.report.worstAfter,
+            starColour: t.photometric ? { from: MLRGlowRelease( row.photo ), by: row.photo.by, G: row.photo.G, index: row.photo.index, colour: row.photo.colour,
+                                          error: row.photo.error, stars: row.photo.stars } : { from: "the glow", why: t.why } };
 }
 
 #endif   // __MLRGlowSession_js

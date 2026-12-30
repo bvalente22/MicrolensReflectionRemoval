@@ -810,9 +810,9 @@ After the correction, a faint ring or patch can be left slightly darker than the
 
 ## MLR FixStarGlow: an even glow in the colour image
 
-The ghosts of a bright star are corrected in each filter on its own, and a little is left in each. Once red, green and blue are combined, those remains can give the star's glow patches of another colour, often green. **MLR FixStarGlow** is a second script that evens this out. It comes with this tool and is in the same menu, **Script > MLR**.
+The ghosts of a bright star are corrected in each filter on its own, and a little is left in each. Once red, green and blue are combined, those remains can give the star's glow patches of another colour, often green. **MLR FixStarGlow** is a second script that evens this out and gives the glow the star's own colour by photometry, from PixInsight's Gaia databases. It comes with this tool and is in the same menu, **Script > MLR**.
 
-**When to run it.** Correct the red, green and blue masters with this tool, combine them (ChannelCombination or PixelMath), and look at the glow around the bright star. If its colour is uneven, run the script on the colour image while it is still linear, and keep the three corrected images open: it reads from them where the star is and how large its ghosts are.
+**When to run it.** Correct the red, green and blue masters with this tool, combine them (ChannelCombination or PixelMath), and look at the glow around the bright star. If its colour is uneven or is not the star's, run the script on the colour image while it is still linear and plate solved, and keep the three corrected images open: it reads from them where the star is and how large its ghosts are.
 
 The steps in order, every control and the messages are on a page of its own: [MLR FixStarGlow](fixstarglow.md). **Help** in that script's window opens it.
 

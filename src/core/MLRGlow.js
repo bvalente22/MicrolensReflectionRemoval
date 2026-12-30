@@ -36,6 +36,12 @@
  *
  * The star, its spikes and the small stars count for nothing in the fits;
  * the star's middle is not changed.
+ *
+ * The colour the glow has is not the star's own: filters, optics and sensor
+ * scatter each colour differently (R85). Where the star's colour is known by
+ * photometry (MLRStarColour.js, D440), the evened glow is brought to it: the
+ * light it has at each radius is taken out in the one colour and put in in
+ * the other.
  */
 
 #ifndef __MLRGlow_js
@@ -43,6 +49,7 @@
 
 #include "MLRNumerics.js"
 #include "MLRMaps.js"
+#include "MLRStarColour.js"
 
 #define MLR_GLOW_REACH_MIN     50      // px, the slider's ends
 #define MLR_GLOW_REACH_MAX     2000
@@ -75,6 +82,12 @@
 #define MLR_GLOW_GUESS         8       // no ghost known: a disc of so many radii of the saturated patch,
 #define MLR_GLOW_GUESS_MIN     150     //    within these px
 #define MLR_GLOW_GUESS_MAX     600
+#define MLR_GLOW_PHOTOMETRY    1       // the slider Photometry at first
+#define MLR_GLOW_LIGHT_FROM    1.1     // the glow is given the star's colour from this many radii of the saturated patch on,
+#define MLR_GLOW_LIGHT_RING    2       //    by its light in rings of so many px,
+#define MLR_GLOW_LIGHT_ANGLES  2048    //    looked at in at most so many directions
+#define MLR_GLOW_LIGHT_LEAST   0.25    //    and without the spikes where this share of a ring is left
+#define MLR_GLOW_PHOTO_FACTOR  2       // a star's colour that is so many times off the glow's is only taken when asked for
 
 var MLR_GLOW_FOLLOW = [
    { key: "auto", text: "Automatic (the best measured)" },
@@ -84,13 +97,22 @@ var MLR_GLOW_FOLLOW = [
    { key: "blue", text: "Blue" }
 ];
 
+// D440: which colour the glow is brought to
+var MLR_GLOW_STAR = [
+   { key: "auto", text: "Automatic (photometry)" },
+   { key: "gaia", text: "Photometry (Gaia)" },
+   { key: "glow", text: "From the glow" }
+];
+
 /*
  * The settings of a star, whole and within their limits: amount (0 ... 1),
  * reach (image px, null: automatic), follow (a key of MLR_GLOW_FOLLOW), band,
  * green (0 ... 1: the part of the green beyond the star's own colour that is
  * taken out), nebula (0 ... 1: how strictly the colour of the nebula around
  * is kept), edge (0 ... 1: the share of the reach over which the correction
- * fades out), fade (0 ... 1).
+ * fades out), star (a key of MLR_GLOW_STAR), photometry (0 ... 1: how far from
+ * the colour of the glow to the star's own colour by photometry), fade
+ * (0 ... 1).
  */
 function MLRGlowSettings( o )
 {
@@ -104,19 +126,49 @@ function MLRGlowSettings( o )
       green: Unit( s.green, MLR_GLOW_GREEN ),
       nebula: Unit( s.nebula, MLR_GLOW_NEBULA ),
       edge: Unit( s.edge, MLR_GLOW_EDGE ),
+      star: MLR_GLOW_STAR.some( f => f.key === s.star ) ? s.star : "auto",
+      photometry: Unit( s.photometry, MLR_GLOW_PHOTOMETRY ),
       fade: Unit( s.fade, 0 )
    };
 }
 
 /*
- * The used stars of a list, their ghosts (numbers only) and their settings
- * as one line of plain text, and read back ([] for anything else): an icon
- * gives the same result where the notes of the ghosts are gone.
+ * The used stars of a list, their ghosts (numbers only), their settings and
+ * what photometry found, with the glow's own colour, as one line of plain
+ * text, and read back ([] for anything else): an icon gives the same result
+ * where the notes of the ghosts, or Gaia's database, are gone.
  */
 function MLRGlowRowsText( rows )
 {
    return JSON.stringify( rows.filter( r => r.used && r.glow !== null ).map( r => ( { x: +r.x.toFixed( 2 ), y: +r.y.toFixed( 2 ), settings: r.settings,
-                                                                                     star: MLRGlowStarNumbers( r.star ) } ) ) );
+                                                                                     star: MLRGlowStarNumbers( r.star ), photo: MLRGlowPhotoNumbers( r.photo ),
+                                                                                     own: MLRGlowColourNumbers( r.glow.colour ) } ) ) );
+}
+
+/*
+ * A colour [ red, 1, blue ] of three numbers above 0, or null.
+ */
+function MLRGlowColourNumbers( c )
+{
+   return (Array.isArray( c ) && c.length === 3 && c.every( v => typeof v === "number" && v > 0 && isFinite( v ) )) ? c.map( v => +v.toPrecision( 7 ) ) : null;
+}
+
+/*
+ * What photometry found of a star (MLRGlowSession.photometry()) with nothing
+ * but values of the right kind in it; null where it was not asked.
+ */
+function MLRGlowPhotoNumbers( p )
+{
+   if ( p === null || typeof p !== "object" )
+      return null;
+   if ( p.ok !== true )
+      return { ok: false, reason: "it was not found when this icon was made" };
+   const colour = MLRGlowColourNumbers( p.colour );
+   if ( colour === null || !(p.error > 0) )
+      return null;
+   const Num = v => (typeof v === "number" && isFinite( v )) ? +v.toPrecision( 6 ) : null;
+   return { ok: true, reason: "", colour, error: Num( p.error ), by: (p.by === "spectrum") ? "spectrum" : "index", G: Num( p.G ), index: Num( p.index ),
+            release: (p.release === 3) ? 3 : 4, stars: Num( p.stars ) };
 }
 
 /*
@@ -152,7 +204,8 @@ function MLRGlowRowsRead( text )
    if ( !Array.isArray( list ) )
       return [];
    return list.filter( r => r !== null && typeof r === "object" && isFinite( r.x ) && isFinite( r.y ) )
-              .map( r => ( { x: +r.x, y: +r.y, settings: MLRGlowSettings( r.settings ), star: MLRGlowStarNumbers( r.star ) } ) );
+              .map( r => ( { x: +r.x, y: +r.y, settings: MLRGlowSettings( r.settings ), star: MLRGlowStarNumbers( r.star ),
+                             photo: MLRGlowPhotoNumbers( r.photo ), own: MLRGlowColourNumbers( r.own ) } ) );
 }
 
 // ----------------------------------------------------------------------------
@@ -1062,6 +1115,111 @@ function MLRGlowFitBand( res, weights, G )
 }
 
 // ----------------------------------------------------------------------------
+// The glow's light, for the star's colour by photometry
+// ----------------------------------------------------------------------------
+
+/*
+ * The light of the evened glow in green by the distance from the star, over
+ * what is there at the reach: { from, step (cells), s }, the medians of rings
+ * of MLR_GLOW_LIGHT_RING px of the full image, never rising outward. The
+ * rings begin inside the core that is otherwise left alone, so that the
+ * star's colour can begin softly. R: the largest ghost's radius, px.
+ */
+function MLRGlowLight( green, W, H, glow, R )
+{
+   const G = glow.G;
+   const b = G.b;
+   const D = MLRGlowChange( [ { glow, settings: MLRGlowSettings( {} ) } ], { x0: G.x0/b, y0: G.y0/b, width: G.w, height: G.h, scale: b } )[1];
+   const from = MLR_GLOW_LIGHT_FROM*G.rSat*b;
+   const n = Math.max( 2, Math.ceil( (G.reachCells*b - from)/MLR_GLOW_LIGHT_RING ) );
+   const spikes = glow.spikes.map( a => [ Math.cos( a*Math.PI/180 ), Math.sin( a*Math.PI/180 ) ] );
+   const s = new Float64Array( n );
+   for ( let k = 0; k < n; ++k )
+   {
+      MLRHeartbeat( "glow" );
+      const all = [];
+      const free = [];
+      for ( const at of [ 0.25, 0.75 ] )
+      {
+         const r = from + (k + at)*MLR_GLOW_LIGHT_RING;
+         const nt = Math.min( MLR_GLOW_LIGHT_ANGLES, Math.ceil( 2*Math.PI*r ) );
+         const hidden = MLR_GLOW_SPIKE_HALF*R + MLR_GLOW_SPIKE_GROW*r;
+         for ( let j = 0; j < nt; ++j )
+         {
+            const t = 2*Math.PI*j/nt;
+            const dx = r*Math.cos( t );
+            const dy = r*Math.sin( t );
+            const x = Math.round( glow.x + dx );
+            const y = Math.round( glow.y + dy );
+            const u = Math.floor( (x - G.x0)/b );
+            const v = Math.floor( (y - G.y0)/b );
+            if ( x < 0 || y < 0 || x >= W || y >= H || u < 0 || v < 0 || u >= G.w || v >= G.h )
+               continue;
+            const value = green[y*W + x] + D[v*G.w + u];
+            all.push( value );
+            if ( spikes.every( ( [ c, q ] ) => dx*c + dy*q <= 0 || Math.abs( dx*q - dy*c ) >= hidden ) )
+               free.push( value );
+         }
+      }
+      const use = (free.length >= MLR_GLOW_LIGHT_LEAST*all.length) ? free : all;
+      s[k] = (use.length >= 8) ? MLRGlowMedianOf( use ) : ((k > 0) ? s[k - 1] : 0);
+      if ( k > 0 )
+         s[k] = Math.min( s[k], s[k - 1] );
+   }
+   for ( let k = 0; k < n; ++k )
+      s[k] -= s[n - 1];
+   return { from: from/b, step: MLR_GLOW_LIGHT_RING/b, s };
+}
+
+/*
+ * The colour a star's glow is brought to: { photometric, colour, why }. By
+ * photometry (photo: MLRGlowSession.photometry()'s, or null) it is the star's
+ * own; where that is not asked for, not known or in doubt (why) it is the
+ * colour the glow has close to the star.
+ */
+function MLRGlowTarget( glow, settings, photo )
+{
+   const Own = why => ( { photometric: false, colour: glow.colour, why } );
+   if ( settings.star === "glow" )
+      return Own( "" );
+   if ( photo === null || photo === undefined )
+      return Own( "it was not looked for" );
+   if ( !photo.ok )
+      return Own( photo.reason );
+   if ( settings.star === "auto" )
+   {
+      const doubt = MLRStarDoubt( photo );
+      if ( doubt.length > 0 )
+         return Own( doubt );
+      if ( [ 0, 2 ].some( c => Math.abs( Math.log( photo.colour[c]/glow.colour[c] ) ) > Math.log( MLR_GLOW_PHOTO_FACTOR ) ) )
+         return Own( "it is too far from the colour of the glow to be this star's" );
+   }
+   return { photometric: true, colour: photo.colour, why: "" };
+}
+
+/*
+ * What a unit of the glow's light in green becomes on its way to the target:
+ * the change of the three colours, or null for none. Green keeps its
+ * brightness, or what Go by names: a colour, or the light of all three.
+ */
+function MLRGlowTint( glow, settings, photo )
+{
+   const target = MLRGlowTarget( glow, settings, photo );
+   if ( !target.photometric || settings.photometry === 0 )
+      return null;
+   const a = glow.colour;
+   const T = a.map( ( v, c ) => v + settings.photometry*(target.colour[c] - v) );
+   let k = 1;
+   if ( settings.follow === "red" )
+      k = a[0]/T[0];
+   else if ( settings.follow === "blue" )
+      k = a[2]/T[2];
+   else if ( settings.follow === "all" )
+      k = (a[0] + a[1] + a[2])/(T[0] + T[1] + T[2]);
+   return T.map( ( v, c ) => k*v - a[c] );
+}
+
+// ----------------------------------------------------------------------------
 // The measurement
 // ----------------------------------------------------------------------------
 
@@ -1286,11 +1444,15 @@ function MLRGlowMeasure( channels, W, H, star, settings )
 
    // how surely each colour's ghosts were removed, in the star's colour
    const sigma = [ 0, 1, 2 ].map( c => Math.max( ...ghosts.filter( g => g.channel === c ).map( g => g.sigma/a[c] ) ) );
-   return {
+   const glow = {
       ok: true, reason: "", x: star.x, y: star.y, reach, known, colour: a, sigma: sigma.every( v => v > 0 ) ? sigma : null, spikes: G.spikes,
-      core: G.rCore*b, report, G: { b, x0, y0, w, h, sx: G.sx, sy: G.sy, rCore: G.rCore, nrStar: G.nrStar, reachCells: G.reachCells, halfCells: G.halfCells, s: G.s },
-      planes: planes.map( p => ( { discs: Float32Array.from( p.discs ), rays: p.rays, band: Float32Array.from( p.band ), over: p.over } ) ), greener, nebula
+      core: G.rCore*b, report,
+      G: { b, x0, y0, w, h, sx: G.sx, sy: G.sy, rSat: G.rSat, rCore: G.rCore, nrStar: G.nrStar, reachCells: G.reachCells, halfCells: G.halfCells, s: G.s },
+      planes: planes.map( p => ( { discs: Float32Array.from( p.discs ), rays: p.rays, band: Float32Array.from( p.band ), over: p.over } ) ), greener, nebula,
+      light: null
    };
+   glow.light = MLRGlowLight( channels[1], W, H, glow, Rmax );
+   return glow;
 }
 
 // ----------------------------------------------------------------------------
@@ -1331,12 +1493,13 @@ function MLRGlowUpTo( e, x )
 /*
  * What is added to each colour on a tile { x0, y0, width, height, scale }
  * (samples of scale image px): three Float32Arrays, exactly 0 where nothing
- * is changed. items: [ { glow, settings } ].
+ * is changed. items: [ { glow, settings, photo } ] (photo: what photometry
+ * found of the star, MLRGlowTarget(), or none).
  */
 function MLRGlowChange( items, tile )
 {
    const out = [ 0, 1, 2 ].map( () => new Float32Array( tile.width*tile.height ) );
-   for ( const { glow, settings } of items )
+   for ( const { glow, settings, photo } of items )
    {
       const G = glow.G;
       const share = MLRGlowShares( glow, settings.follow );
@@ -1345,8 +1508,10 @@ function MLRGlowChange( items, tile )
       const [ P0, P1 ] = glow.planes;
       const amount = settings.amount;
       const fade = settings.fade;
-      if ( amount === 0 && fade === 0 && settings.green === 0 )
+      const tint = MLRGlowTint( glow, settings, photo );
+      if ( amount === 0 && fade === 0 && settings.green === 0 && tint === null )
          continue;
+      const Faded = r => fade*MLRGlowProfileAt( G.s, r )*MLRGlowStep( (r - G.rCore)/G.rCore )*MLRGlowStep( (G.halfCells - r)/(0.25*G.halfCells) );
       const Cell = ( i, from, zero ) => ((from + i)*tile.scale + 0.5*(tile.scale - 1) - zero - 0.5*(G.b - 1))/G.b;
       for ( let j = 0; j < tile.height; ++j )
       {
@@ -1362,6 +1527,16 @@ function MLRGlowChange( items, tile )
                continue;
             const dx = u - G.sx;
             const r = Math.hypot( dx, dy );
+            if ( tint !== null && r > glow.light.from && r < G.reachCells )
+            {
+               // the glow's light, less what is faded, from its colour to the
+               // star's; softly from the star's middle on and towards the reach
+               const p = MLRGlowProfileAt( glow.light.s, (r - glow.light.from)/glow.light.step - 0.5 ) - ((fade > 0 && r > G.rCore) ? Faded( r ) : 0);
+               const t = p*MLRGlowStep( (r - glow.light.from)/(G.rCore - glow.light.from) )*
+                         MLRGlowStep( (G.reachCells - r)/(Math.max( settings.edge, MLR_GLOW_EDGE_LEAST )*G.reachCells) );
+               for ( let c = 0; c < 3; ++c )
+                  out[c][j*tile.width + i] += tint[c]*t;
+            }
             if ( r <= G.rCore )
                continue;
             if ( r >= G.reachCells && fade === 0 )
@@ -1412,7 +1587,7 @@ function MLRGlowChange( items, tile )
                if ( x > 0 )
                   out[1][j*tile.width + i] -= settings.green*x*edge*MLRGlowStep( (r - G.rCore)/(0.25*G.rCore) );
             }
-            const f = (fade > 0) ? fade*MLRGlowProfileAt( G.s, r )*MLRGlowStep( (r - G.rCore)/G.rCore )*MLRGlowStep( (G.halfCells - r)/(0.25*G.halfCells) ) : 0;
+            const f = (fade > 0) ? Faded( r ) : 0;
             const q = j*tile.width + i;
             out[0][q] -= glow.colour[0]*(e0 + g + f);
             out[1][q] -= g + f;
@@ -1437,16 +1612,54 @@ function MLRGlowResultText( id, glow )
    return id + ": the glow's colour was off by " + MLRGlowPercent( glow.report.worstBefore ) + " of its light; now " + MLRGlowPercent( glow.report.worstAfter ) + ".";
 }
 
-function MLRGlowColourText( glow )
+function MLRGlowRelease( photo )
 {
-   return "The star's own colour, measured close to it: red " + glow.colour[0].toFixed( 2 ) + ", green 1, blue " + glow.colour[2].toFixed( 2 ) + ".";
+   return "Gaia DR" + photo.release;
 }
 
-function MLRGlowDetails( id, glow )
+/*
+ * Which colour the glow is brought to, as the window says it: by photometry,
+ * or from the glow and why.
+ */
+function MLRGlowColourText( glow, settings, photo )
+{
+   const Two = c => "red " + c[0].toFixed( 2 ) + ", green 1, blue " + c[2].toFixed( 2 );
+   const t = MLRGlowTarget( glow, settings, photo );
+   if ( t.photometric )
+      return "Photometric star colour, by " + MLRGlowRelease( photo ) + " (G " + photo.G.toFixed( 1 ) +
+             ((photo.index !== null) ? ", BP-RP " + photo.index.toFixed( 2 ) : "") + "): " + Two( t.colour ) + ". The glow had " + Two( glow.colour ) + ".";
+   return ((t.why.length > 0) ? "Photometric star colour not used: " + t.why + ". " : "") + "Star colour from the glow, close to the star: " + Two( glow.colour ) + ".";
+}
+
+/*
+ * The same in a few words, for the line of the results.
+ */
+function MLRGlowColourShort( glow, settings, photo )
+{
+   const t = MLRGlowTarget( glow, settings, photo );
+   return t.photometric ? "Photometric star colour (" + MLRGlowRelease( photo ) + ")." :
+          ((t.why.length > 0) ? "Star colour from the glow, not by photometry: " + t.why + "." : "Star colour from the glow.");
+}
+
+function MLRGlowDetails( id, glow, settings, photo )
 {
    const names = [ "red", "green", "blue" ];
-   const lines = [ MLRGlowResultText( id, glow ), MLRGlowColourText( glow ),
-                   "The correction reaches " + Math.round( glow.reach ) + " px from the star; within " + Math.round( glow.core ) + " px of its middle nothing is changed." ];
+   const t = MLRGlowTarget( glow, settings, photo );
+   const lines = [ MLRGlowResultText( id, glow ), MLRGlowColourText( glow, settings, photo ) ];
+   if ( t.photometric )
+   {
+      const Off = c =>
+      {
+         const v = Math.round( 100*(glow.colour[c]/t.colour[c] - 1) );
+         return (v === 0) ? "right in " + names[c] : Math.abs( v ) + " % too " + ((v > 0) ? "strong" : "weak") + " in " + names[c];
+      };
+      lines.push( "Against the star's colour, the glow was " + Off( 0 ) + " and " + Off( 2 ) + ". The glow is brought to the star's colour" +
+                  ((settings.photometry < 1) ? " by " + Math.round( 100*settings.photometry ) + " %." : ".") );
+      lines.push( "Photometry: Gaia's " + ((photo.by === "index") ? "colour index" : "spectrum") + " of the star, and " + photo.stars +
+                  " other stars of this image for the colours of its filters. Uncertainty about " + Math.max( 1, Math.round( 100*photo.error ) ) + " %." );
+   }
+   lines.push( "The correction reaches " + Math.round( glow.reach ) + " px from the star; within " +
+               Math.round( t.photometric ? glow.light.from*glow.G.b : glow.core ) + " px of its middle nothing is changed." );
    if ( !glow.known )
       lines.push( "The size of its ghosts is not known, so the correction looks for a round glow about the star." );
    if ( glow.sigma !== null )

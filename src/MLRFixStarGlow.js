@@ -24,8 +24,9 @@
    linear colour image. MicroLensReflection Removal corrects the ghosts of each \
    filter on its own, and what is left differs from filter to filter, so the \
    combined image can have a glow with green or purple parts. The script finds \
-   the corrected stars, measures the star's own colour close to it, and brings \
-   the glow to that colour.<br/>
+   the corrected stars, evens out the glow of each, and brings it to the star's \
+   own colour: by photometry with PixInsight's Gaia databases, or as measured \
+   close to the star.<br/>
 
 #define VERSION "1.0.31"
 #define TITLE   "MLR FixStarGlow"
@@ -35,6 +36,7 @@ CoreApplication.ensureMinimumVersion( 1, 9, 6 );
 
 #include "core/MLRGlow.js"
 #include "core/MLRGlowStars.js"
+#include "core/MLRStarColour.js"
 
 #ifndef MLR_CORE_ONLY
 
@@ -61,7 +63,8 @@ function MLRGlowRunHeadless( view, inPlace )
       if ( row.used )
       {
          session.measure( row );
-         console.writeln( "<end><cbr>" + TITLE + ": " + ((row.glow !== null) ? MLRGlowResultText( row.id, row.glow ) : row.id + ": " + row.fault) );
+         console.writeln( "<end><cbr>" + TITLE + ": " + ((row.glow !== null) ? MLRGlowResultText( row.id, row.glow ) + " " +
+                          MLRGlowColourText( row.glow, row.settings, row.photo ) : row.id + ": " + row.fault) );
       }
    if ( session.items().length === 0 )
    {

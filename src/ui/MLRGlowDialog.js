@@ -14,9 +14,10 @@
 
 /*
  * The window of MLR FixStarGlow (design section 14, D377): the preview of
- * the other window (MLRPreviewControl) beside three steps: the stars, the
- * colour, the fading of the glow. The stars are looked for and measured by
- * themselves when it opens.
+ * the other window (MLRPreviewControl) beside four steps: the stars, the
+ * evening of the colour, the star's own colour by photometry (D440), the
+ * fading of the glow. The stars are looked for and measured by themselves
+ * when it opens.
  *
  * A test drives it without executing it: new MLRGlowDialog( view, { auto:
  * false } ), start(), setValue(), apply().
@@ -47,6 +48,8 @@
 #define MLR_GLOW_REACH_COLOUR     0xff40d0ff
 #define MLR_GLOW_USED_COLOUR      0xff30e050
 #define MLR_GLOW_NOT_USED_COLOUR  0xffff4040
+#define MLR_GLOW_IN_USE_STYLE     "QLabel { color: #208040; }"   // the line of the star's colour: by photometry,
+#define MLR_GLOW_NOT_SO_STYLE     "QLabel { color: #c06000; }"   //    and where that was asked for but is not used
 
 #define MLR_GLOW_PAGE_ID          "MLRFixStarGlow"   // the script's feature id, by which PixInsight names its page
 
@@ -61,6 +64,11 @@ var MLR_GLOW_VIEW_TIPS = {
    Removed: "What is changed, alone: brighter than grey is added, darker is taken away. You can also hold Ctrl and press on the image."
 };
 var MLR_GLOW_FROM_TEXTS = { images: "its images", logs: "run logs", itself: "this image", image: "bright star", click: "your click" };
+var MLR_GLOW_COLOUR_TEXTS = { photometry: "Gaia", glow: "glow" };
+var MLR_GLOW_COLOUR_TIPS = {
+   photometry: "its glow is brought to the star's own colour, by photometry (Gaia).",
+   glow: "its glow is brought to the colour it has close to the star, not to the star's colour by photometry."
+};
 var MLR_GLOW_FROM_TIPS = {
    images: "found in the notes that MicroLensReflection Removal left in the images this one was made from.",
    logs: "found in MicroLensReflection Removal's run logs of the images this one was made from.",
@@ -317,13 +325,13 @@ var MLRGlowDialog = class extends Dialog
 
       const stars = Section( "1  Stars" );
       this.starTree = new TreeBox( stars );
-      this.starTree.numberOfColumns = 5;
+      this.starTree.numberOfColumns = 6;
       this.starTree.headerVisible = true;
       this.starTree.rootDecoration = false;
       this.starTree.alternateRowColor = true;
-      for ( const [ k, t ] of [ "Star", "Used", "x", "y", "Found by" ].entries() )
+      for ( const [ k, t ] of [ "Star", "Used", "x", "y", "Colour by", "Found by" ].entries() )
          this.starTree.setHeaderText( k, t );
-      this.starTree.setScaledFixedHeight( 120 );
+      this.starTree.setScaledFixedHeight( 100 );
       this.starTree.toolTip = "The stars whose glow can be evened out. A green check: it is evened out; a red X: it is left alone. Click a star to " +
                               "see its values below and its mark in the image.";
       this.starTree.onCurrentNodeUpdated = node =>
@@ -386,14 +394,37 @@ var MLRGlowDialog = class extends Dialog
       bandRow.add( this.bandCheck );
       bandRow.addStretch();
       colour.sizer.add( bandRow );
-      this.colourLine = new Label( colour );
-      this.colourLine.wordWrapping = true;
-      this.colourLine.setMinHeight( 4*this.font.lineSpacing );
-      this.colourLine.textAlignment = TextAlign_Left|TextAlign_Top;
-      this.colourLine.toolTip = "The colour the glow is brought to is the star's own: it is measured close to the star, where no ghost ever was.";
-      colour.sizer.add( this.colourLine );
 
-      const fade = Section( "3  Fade the Glow" );
+      // D440: the star's own colour
+      const star = Section( "3  Photometric Star Colour" );
+      const starColourRow = new HorizontalSizer;
+      starColourRow.spacing = 6;
+      starColourRow.add( this.m_Label( star, "Star colour:", labelWidth ) );
+      this.starColourCombo = new ComboBox( star );
+      for ( const f of MLR_GLOW_STAR )
+         this.starColourCombo.addItem( f.text );
+      this.starColourCombo.toolTip = "Which colour the glow is brought to.\n\n" +
+         "Automatic: the star's own colour by photometry, from PixInsight's Gaia databases; the colour of the glow where that is not known or not sure.\n" +
+         "Photometry (Gaia): the same, also where it is less sure, for example for a very red star.\n" +
+         "From the glow: the colour the glow has close to the star. Filters and optics scatter each colour differently, so it is often not the star's.\n\n" +
+         "Photometry needs an image with an astrometric solution, and a Gaia database with spectra set up in PixInsight's Gaia process, as " +
+         "SpectrophotometricColorCalibration does.";
+      this.starColourCombo.onItemSelected = index => this.setValue( "star", MLR_GLOW_STAR[index].key );
+      starColourRow.add( this.starColourCombo, 100 );
+      star.sizer.add( starColourRow );
+      star.sizer.add( this.m_Slider( star, "photometry", "Photometry:", 0, 100, 100, 0, labelWidth,
+         "How far the glow is brought to the star's own colour by photometry, in percent. 100: all the way; 0: it keeps the colour it has close to the star. " +
+         "Double-click to return to 100." ) );
+      this.colourLine = new Label( star );
+      this.colourLine.wordWrapping = true;
+      this.colourLine.setMinHeight( 3*this.font.lineSpacing );
+      this.colourLine.textAlignment = TextAlign_Left|TextAlign_Top;
+      this.colourLine.toolTip = "The colour the glow is brought to, and where it comes from. By photometry: from Gaia's measurement of the star, seen through this " +
+                                "image's filters, which are worked out from the other stars of the image. G is the star's brightness, BP-RP its colour index: " +
+                                "below 0 a blue star, 0.8 one like the sun, above 1.5 a red one.";
+      star.sizer.add( this.colourLine );
+
+      const fade = Section( "4  Fade the Glow" );
       fade.sizer.add( this.m_Slider( fade, "fade", "Fade:", 0, 100, 100, 0, labelWidth,
          "Makes the glow itself weaker, in all colours alike. 0: the glow keeps its brightness. The star and the nebula stay. Double-click to return to 0." ) );
       this.panel.sizer.addStretch();
@@ -408,7 +439,7 @@ var MLRGlowDialog = class extends Dialog
       this.statusLabel.text = "";
       const outRow = new HorizontalSizer;
       outRow.spacing = 6;
-      outRow.add( this.m_Label( this, "4  Output:" ) );
+      outRow.add( this.m_Label( this, "5  Output:" ) );
       this.outBox = new Control( this );
       this.outBox.sizer = new HorizontalSizer;
       this.outBox.sizer.spacing = 6;
@@ -508,8 +539,9 @@ var MLRGlowDialog = class extends Dialog
       const on = ready && row !== null && row.used && row.glow !== null;
       for ( const key in this.controls )
          this.controls[key].control.enabled = on;
-      for ( const c of [ this.followCombo, this.bandCheck, this.reachAuto ] )
+      for ( const c of [ this.followCombo, this.bandCheck, this.reachAuto, this.starColourCombo ] )
          c.enabled = on;
+      this.controls.photometry.control.enabled = on && MLRGlowTarget( row.glow, row.settings, row.photo ).photometric;
       this.useButton.enabled = ready && row !== null;
       this.addButton.enabled = ready;
       this.resetButton.enabled = ready;
@@ -621,10 +653,11 @@ var MLRGlowDialog = class extends Dialog
       {
          const node = new TreeBoxNode( this.starTree );
          node.starId = r.id;
-         [ r.id, "", r.x.toFixed( 1 ), r.y.toFixed( 1 ), MLR_GLOW_FROM_TEXTS[r.from] ].forEach( ( t, k ) =>
+         const by = (r.glow === null) ? "" : (MLRGlowTarget( r.glow, r.settings, r.photo ).photometric ? "photometry" : "glow");
+         [ r.id, "", r.x.toFixed( 1 ), r.y.toFixed( 1 ), MLR_GLOW_COLOUR_TEXTS[by] || "", MLR_GLOW_FROM_TEXTS[r.from] ].forEach( ( t, k ) =>
          {
             node.setText( k, t );
-            node.setToolTip( k, r.id + ": " + MLR_GLOW_FROM_TIPS[r.from] );
+            node.setToolTip( k, r.id + ": " + ((k === 4 && by.length > 0) ? MLR_GLOW_COLOUR_TIPS[by] : MLR_GLOW_FROM_TIPS[r.from]) );
             if ( !r.used )
                node.setTextColor( k, 0xff808080 );
          } );
@@ -632,19 +665,19 @@ var MLRGlowDialog = class extends Dialog
          if ( r.id === this.shown )
             this.starTree.currentNode = node;
       }
-      for ( let k = 0; k < 5; ++k )
+      for ( let k = 0; k < this.starTree.numberOfColumns; ++k )
          this.starTree.adjustColumnWidthToContents( k );
       this.m_Filling = false;
    }
 
    /*
-    * The selected star's own colour is the preview's white.
+    * The selected star's own colour (MLRGlowTarget()) is the preview's white.
     */
    m_SetWhite()
    {
       const row = this.row();
       if ( this.model !== null && row !== null && row.glow !== null )
-         this.model.white = row.glow.colour;
+         this.model.white = MLRGlowTarget( row.glow, row.settings, row.photo ).colour;
    }
 
    selectStar( id )
@@ -683,20 +716,25 @@ var MLRGlowDialog = class extends Dialog
       this.controls.green.control.setValue( 100*s.green );
       this.controls.nebula.control.setValue( 100*s.nebula );
       this.controls.edge.control.setValue( 100*s.edge );
+      this.controls.photometry.control.setValue( 100*s.photometry );
       this.controls.fade.control.setValue( 100*s.fade );
       this.controls.reach.control.setValue( (s.reach !== null) ? s.reach : ((row !== null && row.glow !== null) ? row.glow.reach : 0) );
       this.reachAuto.checked = s.reach === null;
       this.bandCheck.checked = s.band;
       this.followCombo.currentItem = Math.max( 0, MLR_GLOW_FOLLOW.findIndex( f => f.key === s.follow ) );
+      this.starColourCombo.currentItem = Math.max( 0, MLR_GLOW_STAR.findIndex( f => f.key === s.star ) );
       this.m_Showing = false;
       if ( row !== null )
          this.useButton.text = (row.used ? "Disable " : "Enable ") + row.id;
-      this.colourLine.text = (row === null) ? "" : ((row.glow !== null) ? MLRGlowColourText( row.glow ) : row.fault);
+      this.colourLine.text = (row === null) ? "" : ((row.glow !== null) ? MLRGlowColourText( row.glow, row.settings, row.photo ) : row.fault);
+      const target = (row !== null && row.glow !== null) ? MLRGlowTarget( row.glow, row.settings, row.photo ) : null;
+      this.colourLine.styleSheet = (target === null) ? "" : (target.photometric ? MLR_GLOW_IN_USE_STYLE : ((target.why.length > 0) ? MLR_GLOW_NOT_SO_STYLE : ""));
    }
 
    /*
     * One value of the shown star. The reach needs a new measurement and gets
-    * it after a pause; the others show at once.
+    * it after a pause; the star's colour is asked for when it is first needed;
+    * the others show at once.
     */
    setValue( key, value )
    {
@@ -704,6 +742,14 @@ var MLRGlowDialog = class extends Dialog
       if ( this.m_Showing || row === null )
          return;
       row.settings = MLRGlowSettings( Object.assign( {}, row.settings, { [key]: value } ) );
+      if ( key === "star" )
+      {
+         if ( row.photo === null && row.glow !== null && row.settings.star !== "glow" && !this.busy )
+            this.m_Run( "Asking for the star's colour", "", () => this.session.photometry( row ) );
+         if ( !this.closed && this.model !== null )
+            this.refresh();
+         return;
+      }
       if ( key !== "reach" )
       {
          if ( this.model !== null )
@@ -881,6 +927,9 @@ var MLRGlowDialog = class extends Dialog
       else
       {
          short = used.map( r => MLRGlowResultText( r.id, r.glow ) ).join( " " );
+         // which colour it is, said once where it is the same for all
+         const by = used.map( r => MLRGlowColourShort( r.glow, r.settings, r.photo ) );
+         short += by.every( t => t === by[0] ) ? " " + by[0] : by.map( ( t, k ) => " " + used[k].id + ": " + t ).join( "" );
          if ( s.how === "" && used.every( r => r.from === "image" ) )
             short += " No record of a ghost correction was found, so the brightest star was taken.";
       }
@@ -889,7 +938,7 @@ var MLRGlowDialog = class extends Dialog
          lines.push( "Made from: " + [ "red", "green", "blue" ].map( ( c, k ) => c + " " + ((s.combined[k].length > 0) ? s.combined[k] : "unknown") ).join( ", " ) +
                      ((s.how === "filters") ? " (by the object, the size and the filters; the image's history does not name them)." : ".") );
       for ( const r of used )
-         lines.push( "", ...MLRGlowDetails( r.id, r.glow ) );
+         lines.push( "", ...MLRGlowDetails( r.id, r.glow, r.settings, r.photo ) );
       this.statusLabel.setResult( short, lines.join( "\n" ) );
    }
 
@@ -1014,6 +1063,8 @@ var MLR_GLOW_STEP_TEXTS = {
    maps: "looking for bright stars",
    stars: "looking for bright stars",
    glow: "measuring the colour of the glow",
+   gaia: "asking Gaia for the colours of the stars",
+   field: "measuring the other stars of the image",
    write: "writing the image"
 };
 
@@ -1055,6 +1106,7 @@ function MLRGlowImportRows( session, saved )
       row.settings = s.settings;
       if ( s.star !== null )
          row.star = s.star;
+      row.saved = { photo: s.photo, own: s.own };
    }
 }
 
