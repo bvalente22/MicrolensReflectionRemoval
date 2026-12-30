@@ -4,7 +4,7 @@
 // guide-figures.js - Released 2026-12-29
 // ----------------------------------------------------------------------------
 //
-// This file is part of MicrolensReflectionRemoval script version 1.0.28
+// This file is part of MicrolensReflectionRemoval script version 1.0.29
 //
 // Copyright (c) 2026 Brian Valente
 //
