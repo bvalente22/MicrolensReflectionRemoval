@@ -104,9 +104,17 @@ The list shows the images that are open in PixInsight, with their size and kind.
 - **Longest side:** from 100 to 4000 pixels. Images are made smaller for it, but never larger.
 - **Images of different sizes:** the picture is as wide as the widest image and as high as the highest one. Smaller images lie in its middle, not enlarged, and the space around them is black.
 - **The file:** an animated WebP or GIF repeats without end. A file that is there already is never replaced: the new one gets a number.
-- **Open the folder when done** shows the folder in your system's file browser.
+- **Open the folder when done** shows the folder in your system's file browser: File Explorer on Windows, Finder on macOS, the desktop's own on Linux.
 
 What you set is kept for the next time, also the folder. The frames and **Preview stretch** are not.
+
+## What is kept, and what else it starts
+
+- **In PixInsight's own settings:** what you set in the window, with the folder you chose. Nothing about your images.
+- **In the folder you choose:** the file you create.
+- **In your system's folder for temporary files:** while it writes a WebP or WebM file, one small file per frame, `mlr_compare_...webp`. Each is deleted as soon as it has been read.
+- **Another program:** only your system's file browser, after **Create**, while **Open the folder when done** is ticked. (**Starless** runs the star removal tool that you installed in PixInsight; what that tool does is up to its maker.)
+- **The network:** it uses none.
 
 ## Messages
 

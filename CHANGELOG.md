@@ -4,6 +4,16 @@ All notable changes to this project are documented here. The format follows [Kee
 
 Every copy that is handed out has the next number: 1.0.0, 1.0.1, 1.0.2. The number is in the title of the tool's window and beside the buttons at its bottom.
 
+## [1.0.29] - 2026-12-29
+
+### Added
+
+- MLR Compare's page has a section on what the script keeps, where it puts temporary files while it writes, and which other program it starts (your system's file browser, only while **Open the folder when done** is ticked).
+
+### Fixed
+
+- **MicrolensReflectionRemoval: the search for the telescope's vanes could find the same vane twice and miss the other one** (D430). It happened with strong reflections when neither a telescope profile nor you gave the angles, and left faint dark dashes where the missed vane crosses the reflections.
+
 ## [1.0.28] - 2026-12-29
 
 ### Fixed

@@ -37,7 +37,8 @@
  *
  * An arm is a local maximum of z( a ) at 3.5 or more seen in three discs; a
  * line two opposite arms (within 4 degrees) together at 7; at most two
- * lines, the strongest first. Pure core code; nothing is drawn.
+ * lines, the strongest first, no two within 4 degrees of each other (D430).
+ * Pure core code; nothing is drawn.
  *
  * M11j (design 7.30, D155): the option few, for a marked pattern with few
  * reflections in view. Two discs are searched where three are needed today;
@@ -465,6 +466,11 @@ function MLRFindVanes( discs, cellRadii, options )
       if ( a0 - b0 > 180 )
          b0 += 360;
       const line = { deg: MLRVaneFold( 0.5*(a0 + b0) ) % 180, z: zl, depth: dl };
+      // the same line again (D430): where the shadow lies at another angle in
+      // some of the discs, an arm's plateau has two maxima farther apart than
+      // the window, and both stand in the list, at the same centroid
+      if ( out.lines.some( l => MLRVaneLineApart( l.deg, line.deg ) <= MLR_VANE_OPPOSITE ) )
+         continue;
       out.lines.push( line );
       if ( lineSeen !== null )
          lineSeen.set( line, Math.min( a.seen, b.seen ) );

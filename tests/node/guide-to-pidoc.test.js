@@ -158,7 +158,11 @@ Test( "guideConverts (D415): MLR Compare's page: its own script, steps, figures 
    assert.match( r.pidoc, /\\relatedscript MicrolensReflectionRemoval\n/ );
    for ( const n of [ 1, 2, 3, 4 ] )
       assert.ok( r.pidoc.includes( "Step " + n + ": " ), "step " + n );
-   assert.deepEqual( r.chapters, [ "What the script is for", "Step by step", "The window, control by control", "Messages", "Limits" ] );
+   assert.deepEqual( r.chapters, [ "What the script is for", "Step by step", "The window, control by control", "What is kept, and what else it starts", "Messages", "Limits" ] );
+   // PixInsight's rules for certified developers: a script's page names the
+   // files it writes and the programs it starts
+   assert.match( r.pidoc, /mlr_compare_/ );
+   assert.match( r.pidoc, /File Explorer/ );
    assert.ok( r.figures.length > 0, "no figure" );
    assert.deepEqual( r.figures.filter( f => !fs.existsSync( path.join( ROOT, "docs", f ) ) ), [], "figures missing from docs/figures/" );
    assert.match( G.PagePidoc().pidoc, /\\sref MLRCompare \{[^}]+\}[\s\S]*\\relatedscript MLRCompare\n/ );

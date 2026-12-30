@@ -125,6 +125,21 @@ Test( "MLRFindVanes: three arms 120 degrees apart are a three-vane spider, not a
    assert.ok( r.triple !== null, JSON.stringify( r.arms.slice( 0, 4 ) ) );
 }, { slow: true } );
 
+Test( "MLRFindVanes (D430): shadows turned a little from disc to disc: no line is found twice", () =>
+{
+   for ( const seed of [ 7, 11 ] )
+      for ( const few of [ 4, 8, 12 ] )
+      {
+         // the arm at 220 degrees in the first discs only: the weaker line
+         const armsOf = d => [ 40, 129.5, 309.5 ].concat( (d < few) ? [ 220 ] : [] ).map( a => a + ((d % 2 === 1) ? 5 : -5) );
+         const r = P.MLRFindVanes( Discs( { armsOf, count: 12, noise: 0.05, h: 0.02, seed } ), 0.02, {} );
+         const note = "seed " + seed + ", " + few + " discs: lines " + JSON.stringify( r.lines ) + ", arms " + r.arms.map( q => q.deg.toFixed( 1 ) ).join( " " );
+         assert.ok( r.lines.length < 2 || Apart( r.lines[0].deg, r.lines[1].deg, 180 ) > 80, note );
+         assert.ok( r.lines.some( l => Apart( l.deg, 129.5, 180 ) <= 1 ), note );
+         assert.ok( few < 8 || r.lines.some( l => Apart( l.deg, 40, 180 ) <= 1 ), note );
+      }
+} );
+
 // ----------------------------------------------------------------------------
 // M11j (design 7.30, D155): the search with few discs (option few)
 // ----------------------------------------------------------------------------
