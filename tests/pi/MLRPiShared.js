@@ -111,12 +111,13 @@ function MLRTestPlanOptions( entry, scene )
 /*
  * D313 (design 7.47): a scene behind a bright nebula of three lines, and the
  * same field through three other filters, which see the lines in other
- * mixes, with the same stars and none of the pattern: { image, starless
+ * mixes, with the same stars, noise of their own (entry's scene again with
+ * another noiseSeed) and none of the pattern: { image, starless
  * (whole channels), others: [ { image, starless } ], nebula: [ per channel,
  * what was added to the scene ] }. strength: the nebula's structure in
  * units of the pattern's brightness (light).
  */
-function MLRTestNebulaScene( scene, light, strength )
+function MLRTestNebulaScene( entry, scene, light, strength )
 {
    const W = scene.width;
    const H = scene.height;
@@ -157,11 +158,17 @@ function MLRTestNebulaScene( scene, light, strength )
    const nebula = scene.composite.map( ( X, c ) => Mix( [ 0.5, 0.7 - 0.2*c, 0.4 + 0.2*c ], 0.3 ) );
    const stars = scene.clean.map( ( X, c ) => X.map( v => v - scene.truth.skyLevel[c] ) );
    const image = scene.composite.map( ( X, c ) => X.map( ( v, q ) => v + nebula[c][q] ) );
+   const Stars = seed =>
+   {
+      const copy = MLRSyntheticScene( Object.assign( MLRSyntheticSceneSpec( entry.name, entry.options || {} ), { noiseSeed: seed } ) );
+      return copy.clean[0].map( v => v - copy.truth.skyLevel[0] );
+   };
    return { image, nebula, starless: image.map( ( X, c ) => X.map( ( v, q ) => v - stars[c][q] ) ),
-            others: [ [ 1.0, 0.2, 0.1 ], [ 0.2, 0.9, 0.3 ], [ 0.4, 0.3, 1.0 ] ].map( m =>
+            others: [ [ 1.0, 0.2, 0.1 ], [ 0.2, 0.9, 0.3 ], [ 0.4, 0.3, 1.0 ] ].map( ( m, i ) =>
             {
+               const own = Stars( 9001 + i );
                const starless = Mix( m, 0 ).map( v => v + 2e-3 );
-               return { image: [ starless.map( ( v, q ) => v + 0.5*stars[0][q] ) ], starless: [ starless ] };
+               return { image: [ starless.map( ( v, q ) => v + 0.5*own[q] ) ], starless: [ starless ] };
             } ) };
 }
 

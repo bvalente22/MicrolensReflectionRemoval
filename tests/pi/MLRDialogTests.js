@@ -33,7 +33,8 @@
  * "stackedOnly": the stacked reflections and the history of an opened
  * master alone (D297, D298); "gridOnly": reflections found by their edges and
  * added by hand alone (D341, D342); "colourOnly": the second colour of a filter
- * alone (D356); "sourcesOnly": the list of sources, Enable and Disable alone
+ * alone (D356); "exposuresOnly": Find stacked reflections with the log's
+ * exposures alone (D431); "sourcesOnly": the list of sources, Enable and Disable alone
  * (D357); "aidsOnly": Starless and Contrast alone (D303
  * to D305); "othersOnly": Other filters and No nebula alone (D313 to D315);
  * "surveysOnly": the survey pictures' download alone (D334); "offOnly": a
@@ -6460,6 +6461,240 @@ function MLRTestOpenedHistory()
 }
 
 /*
+ * D431 (design 7.92; -ScriptArgs exposuresOnly): Find stacked reflections with
+ * the exposures of the log. The mono scene with its pattern at two places, half
+ * of the exposures with the camera turned over: 24 small files, written here;
+ * the search reads them, finds the places and fits the edges with them; a second
+ * one takes the differences from the cells folder; Cancel changes nothing; the
+ * run log and the settings name no file; without the files the image is searched.
+ */
+function MLRTestExposures( entry, logFolder )
+{
+   const scene = MLRTestScene( entry );
+   const W = scene.width;
+   const H = scene.height;
+   const folder = logFolder + "-exposures";
+   const files = [];
+   let w = null;
+   let a = null;
+   try
+   {
+      MLRTestCheck( "exposures (D431): 24 exposures with the pattern at two places, half of them turned over, are read: the places and the shares come right, the edges are fitted, less is left than from the image alone", () =>
+      {
+         const first = MLRTestWindow( scene.composite, W, H, "MLRDlg_exposures0", MLRTestKeywords( entry ) );
+         const PLACES = [];
+         try
+         {
+            // the pattern as detected, and at two places instead
+            const d = MLRTestDetectedDialog( first.mainView, MLRTestPlanOptions( entry, scene ) );
+            MLRTestAssert( d.ok, "the detection failed: " + d.dlg.statusLabel.text );
+            const r = d.dlg.session.result;
+            const L = r.lattices[0];
+            const RR = L.discRadius;
+            const Pattern = c =>
+            {
+               const plain = MLRNewAdjust( {} );
+               const key = MLRStackPatterns( r, plain )[0].key;
+               const orders = d.dlg.reflections.rows.filter( q => q.kind === "disc" ).map( q => q.m + "," + q.n );
+               const at = (c === null) ? plain : MLRAdjustSetStack( plain, key, { copies: [ [ c[0], c[1], 0.5 ], [ c[0], c[1], 0.5 ] ],
+                              hole: [ L.epsilon, 0.08, 0, 0 ], outer: [ 1, 0.08 ], orders } );
+               const plan = MLRPipelineRemovalPlan( r.sources, r.lattices, W, H, 1, { adjust: at } );
+               return MLRRenderLatticeLayer( plan, MLRNewTile( 0, 0, W, H, 1 ) )[0];
+            };
+            PLACES.push( [ -0.15*RR, 0.05*RR ], [ 0.15*RR, -0.05*RR ] );
+            const none = Pattern( null );
+            const at = PLACES.map( Pattern );
+            const master = Float32Array.from( scene.composite[0], ( v, q ) => v - none[q] + 0.5*(at[0][q] + at[1][q]) );
+            d.dlg.session.release();
+            w = MLRTestWindow( [ master ], W, H, "MLRDlg_exposures", MLRTestKeywords( entry ) );
+            if ( !File.directoryExists( folder ) )
+               File.createDirectory( folder, true );
+            let s = 5;
+            const U = () =>
+            {
+               s = (s*1103515245 + 12345) % 2147483648;
+               return (s + 0.5)/2147483648;
+            };
+            const levels = Float64Array.from( master ).sort();
+            const noise = 0.3*Math.max( ...at[0].subarray( 0, W ), levels[Math.floor( 0.84*levels.length )] - levels[Math.floor( 0.5*levels.length )] );
+            const list = [];
+            for ( let k = 0; k < 24; ++k )
+            {
+               const turned = k % 2 === 1;
+               // from the image's coordinates to the exposure's
+               const dx = (turned ? W - 1 : 0) + k % 5 - 2;
+               const dy = (turned ? H - 1 : 0) + k % 3 - 1;
+               const M = turned ? [ -1, 0, dx, 0, -1, dy, 0, 0, 1 ] : [ 1, 0, dx, 0, 1, dy, 0, 0, 1 ];
+               const image = new Float32Array( W*H );
+               for ( let y = 0; y < H; ++y )
+                  for ( let x = 0; x < W; ++x )
+                  {
+                     const X = turned ? dx - x : x - dx;
+                     const Y = turned ? dy - y : y - dy;
+                     const q = Math.min( H - 1, Math.max( 0, Y ) )*W + Math.min( W - 1, Math.max( 0, X ) );
+                     image[y*W + x] = (0.8 + 0.02*k)*(master[q] - 0.5*(at[0][q] + at[1][q]) + at[turned ? 1 : 0][q]) +
+                                      noise*Math.sqrt( -2*Math.log( U() ) )*Math.cos( 2*Math.PI*U() ) + 0.01;
+                  }
+               const e = MLRTestWindow( [ image ], W, H, "MLRDlg_exposure", [ { name: "DATE-OBS", value: "'2026-01-0" + (1 + k % 4) + "T0" + (k % 8) + ":10:00.123'" } ] );
+               const file = folder + "/QXTARGETQX_" + k + "_c.xisf";
+               e.saveAs( file, false, false, false, false );
+               e.forceClose();
+               files.push( file );
+               list.push( { calibrated: file, registered: folder + "/nowhere/registered/QXTARGETQX_" + k + "_c_r.xisf", matrix: M, weight: 1, turn: turned ? 180 : 0, rotation: 0 } );
+            }
+            a = MLRTestDetectedDialog( w.mainView, MLRTestPlanOptions( entry, scene ) );
+            MLRTestAssert( a.ok, "the detection failed: " + a.dlg.statusLabel.text );
+            a.list = list;
+            a.at = at.map( p => Float32Array.from( p ) );
+         }
+         finally
+         {
+            first.forceClose();
+         }
+         const dlg = a.dlg;
+         const R = dlg.reflections;
+         const Left = () =>
+         {
+            const plan = MLRPipelineRemovalPlan( dlg.session.result.sources, dlg.session.result.lattices, W, H, 1, { adjust: dlg.adjust } );
+            const layer = MLRRenderLatticeLayer( plan, MLRNewTile( 0, 0, W, H, 1 ) )[0];
+            let s = 0;
+            for ( let q = 0; q < layer.length; ++q )
+               s += Math.pow( 0.5*(a.at[0][q] + a.at[1][q]) - layer[q], 2 );
+            return Math.sqrt( s/layer.length );
+         };
+         MLR_CELLS_FOLDER = logFolder + "-exposurecells";
+         dlg.starlessPlanes = () => null;
+         const plan = dlg.session.options.plan;
+         plan.stacking = { mixed: true, subs: 24, groups: [ { turn: 0, count: 12, share: 0.5 }, { turn: 180, count: 12, share: 0.5 } ] };
+         MLRTestAssert( !dlg.exposuresThere(), "none known yet" );
+         dlg.session.options.exposures = MLRExposuresKnown( { ok: true, exposures: a.list }, folder + "/nowhere/logs/x.log", w.mainView );
+         MLRTestAssert( dlg.exposuresThere(), "they are there" );
+         dlg.m_UpdateStatus();
+         MLRTestAssert( dlg.statusLabel.text.indexOf( "measures them in the exposures themselves" ) > 0, "the hint: " + dlg.statusLabel.text );
+         const before = Left();
+         const T = new ElapsedTime;
+         const found = R.findStacked();
+         const seconds = T.value;
+         MLRTestAssert( found && found.found && found.exposures && found.fit && found.fit.found, "found: " + R.summary.toolTip );
+         const x = found.exposures;
+         MLRTestAssert( x.used === 24 && x.refused === 0 && x.groups.length === 2 && x.groups.every( g => g.count === 12 ), JSON.stringify( x.groups ) );
+         const stack = dlg.adjust.stacks[R.stackPattern() || Object.keys( dlg.adjust.stacks )[0]];
+         for ( const p of PLACES )
+         {
+            const near = Math.min( ...stack.copies.map( c => Math.hypot( c[0] - p[0], c[1] - p[1] ) ) );
+            MLRTestAssert( near < 0.05*dlg.session.result.lattices[0].discRadius + 1, "the place " + p + " in " + JSON.stringify( stack.copies ) );
+         }
+         MLRTestAssert( stack.edges !== undefined && stack.edges.centres.length === 2 && stack.edges.parts.length === 2, "their light and parts" );
+         MLRTestAssert( R.summary.toolTip.indexOf( "The 24 exposures were read: the pattern lies at 2 places in them" ) === 0, R.summary.toolTip );
+         const after = Left();
+         MLRTestAssert( after < 0.6*before, "left: " + before + " -> " + after );
+         a.left = after;
+         return seconds.toFixed( 1 ) + " s; left " + before.toExponential( 2 ) + " -> " + after.toExponential( 2 );
+      } );
+      if ( a === null || a.list === undefined )
+         return;
+      const dlg = a.dlg;
+      const R = dlg.reflections;
+
+      MLRTestCheck( "exposures: again from the cells folder, without reading a file, the same stack; no file's name in the stored cells' notes, the settings or the run log's record", () =>
+      {
+         const first = MLRAdjustToJSON( dlg.adjust );
+         R.resetAll();
+         let reads = 0;
+         const Read = MLRReadExposure;
+         MLRReadExposure = ( ...args ) => { ++reads; return Read( ...args ); };
+         try
+         {
+            const found = R.findStacked();
+            MLRTestAssert( found && found.fit && found.fit.found && found.exposures.stored === true && reads === 0, reads + " files read" );
+            MLRTestAssert( MLRAdjustToJSON( dlg.adjust ) === first, "another stack" );
+            const text = JSON.stringify( MLRReflectionsStackLogInfo( found ) ) + first + MLRAdjustStackLines( dlg.adjust ).join( "\n" ) + R.summary.toolTip + dlg.statusLabel.text;
+            MLRTestAssert( text.indexOf( "QXTARGETQX" ) < 0 && text.indexOf( "nowhere" ) < 0, "a file is named" );
+            for ( const f of MLRCellsFiles().map( q => MLR_CELLS_FOLDER + "/" + q.name ) )
+               MLRTestAssert( String( File.readFile( f ).toString() ).indexOf( "QXTARGETQX" ) < 0 && f.indexOf( "QXTARGETQX" ) < 0, "in the cells" );
+         }
+         finally
+         {
+            MLRReadExposure = Read;
+         }
+         return "0 files read";
+      } );
+
+      MLRTestCheck( "exposures: Undo fit, then Fit edges fits with them again; a new detection does too, and leaves the stack alone when they are gone", () =>
+      {
+         const first = MLRAdjustToJSON( dlg.adjust );
+         const key = R.stackPattern() || Object.keys( dlg.adjust.stacks )[0];
+         MLRTestAssert( R.fitEdges().undone === true && dlg.adjust.stacks === undefined, "undone: " + MLRAdjustToJSON( dlg.adjust ) );
+         const again = R.fitEdges();
+         MLRTestAssert( again && again.found && MLRAdjustToJSON( dlg.adjust ) === first, "fitted again: " + R.summary.toolTip );
+         // after a detection (MLRReflectionsPanel.fitAfterDetection())
+         const Fit = R.m_FitEdges;
+         const asked = [];
+         R.m_FitEdges = ( k, adjust, note, exposures ) =>
+         {
+            asked.push( [ k, (adjust.stacks || {})[k] === undefined, exposures ] );
+            dlg.adjust = MLRNewAdjust( {} );
+            return { found: false, rows: [], reason: "" };
+         };
+         try
+         {
+            R.fitPattern( key );
+            MLRTestAssert( JSON.stringify( asked ) === JSON.stringify( [ [ key, true, true ] ] ), "asked for: " + JSON.stringify( asked ) );
+            MLRTestAssert( MLRAdjustToJSON( dlg.adjust ) === first, "the stack stays when the fit gives nothing" );
+            const x = dlg.session.options.exposures;
+            dlg.session.options.exposures = null;
+            MLRTestAssert( R.fitPattern( key ) === null && asked.length === 1 && MLRAdjustToJSON( dlg.adjust ) === first, "without them it stays" );
+            dlg.session.options.exposures = x;
+         }
+         finally
+         {
+            R.m_FitEdges = Fit;
+         }
+         return "";
+      } );
+
+      MLRTestCheck( "exposures: Cancel while they are read changes nothing; without the files the image itself is searched; Forget forgets them", () =>
+      {
+         for ( const f of MLRCellsFiles().map( q => MLR_CELLS_FOLDER + "/" + q.name ) )
+            File.remove( f );
+         R.resetAll();
+         const before = MLRAdjustToJSON( dlg.adjust );
+         dlg.m_ShowBusy = function( b )
+         {
+            dlg.cancelRequested = true;
+            return MLRDialog.prototype.m_ShowBusy.call( dlg, b );
+         };
+         try
+         {
+            MLRTestAssert( R.findStacked() === undefined && MLRAdjustToJSON( dlg.adjust ) === before && !dlg.busy, "cancelled" );
+         }
+         finally
+         {
+            delete dlg.m_ShowBusy;
+         }
+         for ( const f of files.slice( 0, 6 ) )
+            File.remove( f );
+         const x = MLRExposuresOfView( dlg.session, dlg.adjust, R.stackKey( R.rows.find( r => r.kind === "disc" ) ), 0 );
+         MLRTestAssert( x === null, "with a quarter of the files gone" );
+         dlg.forgetWBPPLog();
+         MLRTestAssert( !dlg.exposuresThere() && dlg.session.options.exposures === null, "forgotten" );
+         return "";
+      } );
+   }
+   finally
+   {
+      MLR_CELLS_FOLDER = null;
+      if ( a !== null )
+         a.dlg.session.release();
+      if ( w !== null )
+         w.forceClose();
+      for ( const f of files )
+         if ( File.exists( f ) )
+            File.remove( f );
+   }
+}
+
+/*
  * D297 (design 7.41; -ScriptArgs stackedOnly): the stacked reflections in
  * the dialog, on the detected mono scene (exposures at one place): the
  * search itself, its Cancel, then a found stack put in as the search returns
@@ -8807,7 +9042,7 @@ function MLRTestOthers( entry, logFolder )
    const scene = MLRTestScene( entry );
    const W = scene.width;
    const H = scene.height;
-   const neb = MLRTestNebulaScene( scene, 2e-6, 4 );
+   const neb = MLRTestNebulaScene( entry, scene, 2e-6, 4 );
    const truth = scene.truth.components[0];
    const keywords = MLRTestKeywords( entry );
    const With = filter => keywords.map( k => (k.name === "FILTER") ? { name: "FILTER", value: "'" + filter + "'" } : k );
@@ -10377,6 +10612,8 @@ function MLRTestMain()
          MLRTestOpenedHistory();
          MLRTestStacked( monoEntry, logFolder );
       }
+      else if ( args.indexOf( "exposuresOnly" ) >= 0 )
+         MLRTestExposures( monoEntry, logFolder );
       else if ( args.indexOf( "gridOnly" ) >= 0 )
          MLRTestGrid( monoEntry, logFolder );
       else if ( args.indexOf( "colourOnly" ) >= 0 )
@@ -10429,6 +10666,7 @@ function MLRTestMain()
          MLRTestFitScreen( monoEntry );
          MLRTestOpenedHistory();
          MLRTestStacked( monoEntry, logFolder );
+         MLRTestExposures( monoEntry, logFolder );
          MLRTestGrid( monoEntry, logFolder );
          MLRTestColour( monoEntry );
          MLRTestAutoEdges( monoEntry );

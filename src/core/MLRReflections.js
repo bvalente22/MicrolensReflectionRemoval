@@ -132,7 +132,8 @@ function MLRAnalysisMarkStale( analysis, a, b )
       return (e !== undefined && e.orders.indexOf( second ? row.key.slice( 2 ) : row.key ) >= 0) ?
              JSON.stringify( [ e.copies, e.hole, e.outer, e.vanes || null,
                                // D306: its own light and place, where the edges were fitted
-                               (e.edges !== undefined) ? [ e.edges.centre, e.edges.orders[second ? row.key.slice( 2 ) : row.key] || null ] : null ] ) : "";
+                               (e.edges !== undefined) ? [ e.edges.centres || e.edges.centre, e.edges.parts || null, e.edges.holes || null, e.edges.orders[second ? row.key.slice( 2 ) : row.key] || null,
+                                                          (e.edges.maps !== undefined) ? e.edges.maps.orders[second ? row.key.slice( 2 ) : row.key] || null : null ] : null ] ) : "";
    };
    let marked = 0;
    const everything = JSON.stringify( fa ) !== JSON.stringify( fb );
@@ -500,12 +501,13 @@ function MLRReflModel( tile, rr, extra, scale, plain )
          ranges.push( range );
       return { values: out, ranges };
    }
-   const geometry = (scale === 1) ? rr.geometry :
-                    Object.assign( {}, rr.geometry, { NA: rr.geometry.NA*scale,
-                                                      latticeNA: (rr.geometry.latticeNA > 0) ? rr.geometry.latticeNA*scale : rr.geometry.latticeNA,
-                                                      interior: null, align: null } );
+   const Scaled = g => (scale === 1) ? g :
+                       Object.assign( {}, g, { NA: g.NA*scale, latticeNA: (g.latticeNA > 0) ? g.latticeNA*scale : g.latticeNA,
+                                               interior: null, align: null } );
    for ( const cp of rr.copies )
    {
+      // (D431: the light may differ from place to place)
+      const geometry = Scaled( (cp.geometry !== undefined) ? cp.geometry : rr.geometry );
       const star = Object.assign( {}, cp.star, { x: cp.star.x + rr.dx + extra[0], y: cp.star.y + rr.dy + extra[1] } );
       const o = Object.assign( { out, edgeWidth: geometry.edgeWidth, ranges, weight: rr.weight*cp.weight, own: plain ? null : rr.own },
                                // M11j (D161): its own vane value
@@ -4332,12 +4334,13 @@ function MLRReflItems( plan, result, adjust, ref )
             const LD = (stack !== null) ? stack.lattice : L;
             const list = (stack !== null) ? stack.copies : item.copies;
             const copies = (list !== null && list !== undefined) ?
-                           list.map( c => ( { star: c.star, weight: c.weight } ) ) : [ { star: item.star, weight: 1 } ];
+                           list.map( c => Object.assign( { star: c.star, weight: c.weight }, (c.geometry !== undefined) ? { geometry: c.geometry } : {} ) ) :
+                           [ { star: item.star, weight: 1 } ];
             const u = MLROrderDirection( m, n, 1, 0, 0, item.geometry.phi );
             const len = Math.hypot( u.a, u.b );
             const centres = copies.map( c =>
             {
-               const o = MLROrderDirection( m, n, item.geometry.s, c.star.a0 || 0, c.star.b0 || 0, item.geometry.phi );
+               const o = MLROrderDirection( m, n, item.geometry.s, c.star.a0 || 0, c.star.b0 || 0, (c.geometry !== undefined) ? c.geometry.phi : item.geometry.phi );
                const z = Math.sqrt( Math.max( 1e-9, 1 - o.a*o.a - o.b*o.b ) );
                return { x: c.star.x + item.geometry.K*o.a/z + ((t !== undefined) ? t.dx : 0),
                         y: c.star.y + item.geometry.K*o.b/z + ((t !== undefined) ? t.dy : 0) };

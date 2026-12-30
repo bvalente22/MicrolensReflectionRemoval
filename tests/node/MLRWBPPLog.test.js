@@ -261,6 +261,24 @@ Test( "wbppPrivacy: no planted folder or target word in the stacking, its JSON, 
    NoPlanted( Q.MLRStackingFromLog( LOG, Object.assign( Master(), { weights: HA_WEIGHTS.map( w => w/2 ) } ) ).reason, "a refusal" );
 } );
 
+Test( "exposures (D431): the files of the weighted subs with their matrices, weights, sides and turns; beside the stacking, never in it", () =>
+{
+   const r = Q.MLRStackingFromLog( LOG, Master() );
+   assert.ok( r.ok, r.reason );
+   const list = Array.from( r.exposures );
+   assert.equal( list.length, HA_FILES.length );
+   assert.deepEqual( list.map( e => e.registered ), HA_FILES );
+   assert.deepEqual( list.map( e => e.calibrated ), HA_FILES.map( f => f.replace( "/registered/", "/calibrated/" ).replace( "_c_r.", "_c." ) ) );
+   assert.deepEqual( list.map( e => e.weight ), HA_WEIGHTS );
+   Near( list[0].matrix[2], 12.5, 1e-9 );
+   Near( list[0].rotation, 0.1, 0.001 );
+   r.stacking.perSub.forEach( ( s, k ) => assert.equal( s.turn, list[k].turn, "side of " + k ) );
+   assert.ok( list.every( e => Math.abs( e.rotation ) < 5 ) && list.some( e => e.turn === 180 ) );
+   const text = JSON.stringify( r.stacking );
+   assert.ok( !/calibrated|registered\//.test( text ), "no path in the stacking" );
+   NoPlanted( text, "the stacking" );
+} );
+
 Test( "stackingJSON: a round trip keeps every field but perSub; what is not a stacking is null; the report reads it", () =>
 {
    const s = Stacking();

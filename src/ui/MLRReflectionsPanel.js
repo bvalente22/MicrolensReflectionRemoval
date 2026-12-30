@@ -190,8 +190,10 @@ var MLR_REFLECTIONS_STACKED_TIP =
 var MLR_REFLECTIONS_FIND_STACKED_TIP =
    "Looks for several donuts lying on each other in the reflections of this pattern, and ticks Stacked on every " +
    "reflection that is removed better that way. Nothing changes when one donut fits as well. If a stacking log was " +
-   "read (step 1), the amounts found are compared with it. With several patterns, select a reflection of " +
-   "the pattern first. Can take a minute; Cancel stops it. A pattern that was found at two places close together is " +
+   "read (step 1), the amounts found are compared with it; and when the exposures it names are still on this computer, " +
+   "they are read (never changed), which shows where the reflections were in each one, without the nebula: by far the " +
+   "best way for a master of many nights. With several patterns, select a reflection of " +
+   "the pattern first. Can take a minute, a few for many exposures; Cancel stops it. A pattern that was found at two places close together is " +
    "measured again as one first, which takes as long as Detect again.";
 
 /*
@@ -260,6 +262,8 @@ var MLRReflectionsPanel = class
       // D297: what the last search for stacked reflections of each pattern
       // returned (MLRFitStack()), by the pattern's key
       this.stackFound = {};
+      // D431: the patterns whose edges were fitted with the exposures: true
+      this.withExposures = {};
       // D306: the last fit of the edges of each pattern, and what the pattern
       // was drawn as before it ({ fitted: the edges as text, entry,
       // reflections })
@@ -1545,6 +1549,7 @@ var MLRReflectionsPanel = class
    forgetFound()
    {
       this.stackFound = {};
+      this.withExposures = {};
       this.edgesFound = {};
       this.edgesBefore = {};
    }
@@ -1573,9 +1578,10 @@ var MLRReflectionsPanel = class
     * adjust, on a copy without its stars when there is a tool for it; what is
     * found is set on the dialog's adjust. Returns MLRFitEdges()'s result with
     * starless (true: without the stars); undefined when cancelled, null when
-    * there was nothing to do.
+    * there was nothing to do. exposures (D431): MLRFindExposures()'s result, or
+    * true: MLRSession.fitEdges() reads them; null then when they do not tell.
     */
-   m_FitEdges( key, adjust, note )
+   m_FitEdges( key, adjust, note, exposures )
    {
       const d = this.dialog;
       let found = null;
@@ -1583,7 +1589,8 @@ var MLRReflectionsPanel = class
       {
          const planes = d.starlessPlanes();
          found = d.m_RunBusy( "Fitting the edges of the reflections", "fitting", "Finding where the edges are and how the light changes round them",
-                              () => d.session.fitEdges( adjust, { key, planes } ), true, note || "Usually well under a minute." );
+                              () => d.session.fitEdges( adjust, Object.assign( { key, planes }, (exposures !== undefined) ? { exposures } : {} ) ),
+                              true, note || "Usually well under a minute." );
          if ( found !== null )
             found.starless = planes !== null;
       }
@@ -1766,10 +1773,25 @@ var MLRReflectionsPanel = class
    {
       const d = this.dialog;
       const was = (d.adjust.stacks || {})[key];
-      const base = MLRAdjustWithoutFittedEdges( d.adjust, key );
-      const found = this.m_FitEdges( key, base, "About a minute on a full-size master. Cancel detection keeps the reflections as they were detected." );
+      // D431: what the exposures gave is fitted with them again, or stays: the
+      // image alone does not give it
+      const placed = was !== undefined && MLRStackLightDiffers( was );
+      if ( placed && !d.exposuresThere() )
+         return null;
+      const kept = d.adjust;
+      const base = placed ? MLRAdjustSetStack( d.adjust, key, null ) : MLRAdjustWithoutFittedEdges( d.adjust, key );
+      const found = this.m_FitEdges( key, base, "About a minute on a full-size master" + (placed ? ", a few with the exposures" : "") +
+                                     ". Cancel detection keeps the reflections as they were detected.", placed ? true : undefined );
       if ( found === undefined || found === null )
          return found;
+      if ( placed )
+      {
+         if ( found.found )
+            this.withExposures[key] = true;
+         else
+            d.adjust = kept;
+         return found;
+      }
       if ( !found.found )
       {
          // (D356: a second colour lies where the fitted edges say)
@@ -2017,7 +2039,10 @@ var MLRReflectionsPanel = class
       }
       else
       {
-         found = this.m_FitEdges( key, d.adjust );
+         // D431: as they were fitted before Undo fit: with the exposures
+         found = (this.withExposures[key] === true) ? this.m_FitEdges( key, d.adjust, "A minute or two: all places are fitted together.", true ) : null;
+         if ( found === null )
+            found = this.m_FitEdges( key, d.adjust );
          if ( found === undefined )
          {
             this.m_Tell( "The fit of the edges was cancelled: nothing was changed." );
@@ -2062,7 +2087,9 @@ var MLRReflectionsPanel = class
     * reflection (or the only one), its result set and told; D306: the edges
     * of the donuts found are fitted right after it (found.fit, m_FitEdges()'s
     * result). Returns MLRFitStack()'s result; undefined when cancelled, null
-    * when there was nothing to do.
+    * when there was nothing to do. D431: found.exposures: the places come from
+    * the exposures themselves, and the edges are fitted with their differences;
+    * when that is cancelled or gives nothing, nothing is changed.
     */
    findStacked()
    {
@@ -2081,7 +2108,8 @@ var MLRReflectionsPanel = class
       try
       {
          found = d.m_RunBusy( "Looking for stacked reflections", "searching", "Comparing one donut with several in every reflection",
-                              () => d.session.fitStack( adjust, { key } ), true, "Up to a minute or two on a full-size master." );
+                              () => d.session.fitStack( adjust, { key } ), true,
+                              d.exposuresThere() ? "The exposures are read: a minute or more, the first time." : "Up to a minute or two on a full-size master." );
       }
       catch ( x )
       {
@@ -2102,9 +2130,31 @@ var MLRReflectionsPanel = class
          return found;
       }
       this.stackFound[key] = found;
-      d.adjust = MLRApplyStack( adjust, found, d.session.result );
-      let text = MLRStackText( found );
-      if ( found.found )
+      const x = (found.exposures !== undefined && found.found) ? found.exposures : null;
+      if ( x === null )
+         d.adjust = MLRApplyStack( adjust, found, d.session.result );
+      let text = (x === null) ? MLRStackText( found ) : "";
+      if ( x !== null )
+      {
+         // D431
+         found.fit = this.m_FitEdges( key, MLRAdjustSetStack( adjust, key, null ), "A minute or two: all places are fitted together.", x );
+         text = MLRExposuresText( x );
+         if ( found.fit !== undefined && found.fit !== null && found.fit.found )
+         {
+            found.stack = found.fit.stack;
+            this.withExposures[key] = true;
+            delete this.undone[key];
+            text += " " + this.m_EdgesText( found.fit );
+         }
+         else
+         {
+            // to be asked for again
+            delete this.stackFound[key];
+            text += (found.fit === undefined) ? " The fit of their edges was cancelled: nothing was changed." :
+                                                " Nothing was changed: " + ((found.fit === null) ? "there was nothing to fit." : this.m_EdgesText( found.fit ));
+         }
+      }
+      else if ( found.found )
       {
          this.m_ForgetRecommended( key, found.stack.orders );
          // D306: then their edges
@@ -2776,7 +2826,10 @@ function MLRReflectionsStackLogInfo( found )
             rows: found.rows.map( q => ( { order: q.order, gain: Math.round( q.gain ), ticked: q.ticked } ) ),
             // D306: the fit of the edges
             around: found.centre, colour: MLRReflectionsColourLogInfo( found.colour ),
-            starless: found.starless, fit: (found.edges !== true && found.found) ? MLRReflectionsStackLogInfo( found.fit ) : undefined };
+            starless: found.starless, fit: (found.edges !== true && found.found) ? MLRReflectionsStackLogInfo( found.fit ) : undefined,
+            // D431: numbers only
+            exposures: (found.exposures !== undefined) ? { groups: found.exposures.groups, used: found.exposures.used, refused: found.exposures.refused,
+                                                           error: found.exposures.error, together: found.exposures.together } : undefined };
 }
 
 /*

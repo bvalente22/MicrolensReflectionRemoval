@@ -384,3 +384,33 @@ Test( "D393: registered images show the same stars, whatever their colours and t
    const other = Same( Stars( OTHERS[0], 8, 2, 0 ) );
    assert.ok( right > 0.6 && moved < 0.3 && other < 0.3, [ right, moved, other ].map( v => v.toFixed( 2 ) ).join( ", " ) );
 } );
+
+Test( "D432: an image made from another has its grain (its continuum subtracted, a copy corrected before); two masters of the field have not, whatever the nebula and the stars; nor have two whose noise was taken out", () =>
+{
+   const w = 640;
+   const h = 480;
+   const next = Uniform( 3 );
+   const Gauss = () => Math.sqrt( -2*Math.log( next() + 1e-12 ) )*Math.cos( 2*Math.PI*next() );
+   const sky = new Float32Array( w*h );
+   for ( let q = 0; q < sky.length; ++q )
+      sky[q] = 0.01 + 0.004*Math.sin( (q % w)/37 )*Math.cos( Math.floor( q/w )/29 );
+   for ( let k = 0; k < 400; ++k )
+   {
+      const x = 5 + Math.floor( (w - 10)*next() );
+      const y = 5 + Math.floor( (h - 10)*next() );
+      for ( let j = -4; j <= 4; ++j )
+         for ( let i = -4; i <= 4; ++i )
+            sky[(y + j)*w + x + i] += 0.05*Math.exp( -(i*i + j*j)/2 );
+   }
+   const Master = colour => sky.map( v => colour*v + 0.0005*Gauss() );
+   const ha = Master( 1 );
+   const red = Master( 2 );
+   const Same = ( a, b ) => S.MLRSkySameGrain( a, b, w, h );
+   assert.ok( Math.abs( Same( ha, red ) ) < 0.05, "two masters: " + Same( ha, red ) );
+   assert.ok( Same( ha, ha.map( ( v, q ) => v - 0.3*red[q] ) ) > 0.8, "the continuum subtracted" );
+   assert.ok( Same( ha, ha.map( ( v, q ) => v - 0.001*Math.sin( q/9000 ) ) ) > 0.99, "corrected before" );
+   assert.equal( Same( ha, ha.map( () => 0.2 ) ), 0, "nothing in it" );
+   assert.equal( Same( sky, sky.map( v => 2*v ) ), 0, "no noise: the same stars and nebula" );
+   assert.ok( Math.abs( Same( sky.map( ( v, q ) => 0.97*v + 0.03*ha[q] ), sky.map( ( v, q ) => 0.97*2*v + 0.03*red[q] ) ) ) < 0.1, "a little noise left" );
+   assert.equal( S.MLRSkySameGrain( ha.slice( 0, 10000 ), red.slice( 0, 10000 ), 100, 100 ), 0, "too small to tell" );
+} );

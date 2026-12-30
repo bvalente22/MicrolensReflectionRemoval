@@ -206,13 +206,16 @@ function MLRPupilEdgeCoverage( rho, g, epsilon, W, reach )
  * point rho and psi are measured from in place of the disc's middle (pupil
  * radii, x along the order's outward direction); and D311 (design 7.46)
  * radial, a profile about the disc's middle that multiplies it
- * (MLRRadialValue()).
+ * (MLRRadialValue()); and D433 (design 7.94) map (MLRNewMap()).
  */
 function MLRInteriorValue( tpl, rho, ct, st )
 {
    // D311: the pattern's own profile from the hole's edge to the outer edge
    // (radial is taken: MLRInterior.js marks its rings-only template with it)
-   const along = (tpl.profile !== undefined) ? MLRRadialValue( tpl.profile, rho ) : 1;
+   let along = (tpl.profile !== undefined) ? MLRRadialValue( tpl.profile, rho ) : 1;
+   // D433: what the reflection has of its own
+   if ( tpl.map !== undefined )
+      along *= MLRMapFactor( tpl.map, rho, ct, st );
    if ( tpl.centre !== undefined )
    {
       const x = rho*ct - tpl.centre[0];
@@ -266,6 +269,154 @@ function MLRRadialValue( radial, rho )
       return v[v.length - 1];
    const k = Math.floor( t );
    return v[k] + (t - k)*(v[k + 1] - v[k]);
+}
+
+/*
+ * D433 (design 7.94): the map of one reflection: how much brighter than its
+ * light, its edges, the profile and the vanes' shadows make it a reflection is
+ * at each point, as a share ( 0: as they do ). Two parts, added: on rings about its
+ * middle, a mean and MLR_MAP_HARMONICS harmonics of the direction, linear between
+ * the rings, which lie close at the hole's edge and the outer one; and across each
+ * arm of the vanes, from -MLR_MAP_ARM to MLR_MAP_ARM radii of its line, linear along the
+ * arm. The values are in the order of the rings ( per ring the mean, then cos and sin
+ * of each harmonic, about the order's outward direction ), then of the arms ( per
+ * line the one along ( c, s ), then the other; per arm across it; per point there
+ * at the hole's edge, then at the outer one ).
+ */
+#define MLR_MAP_HARMONICS        5
+#define MLR_MAP_FINE             0.02    // radii: between the rings within
+#define MLR_MAP_EDGE             0.08    // so far of the hole's edge
+#define MLR_MAP_FROM             0.78    // and from here
+#define MLR_MAP_TO               1.1     // to here
+#define MLR_MAP_COARSE           0.06    // and elsewhere
+#define MLR_MAP_ARM              0.075   // radii, to each side of an arm's line
+#define MLR_MAP_ACROSS           11      // points there
+#define MLR_MAP_ARM_MARGIN       0.035   // radii: an arm's part goes on so far past the two edges
+#define MLR_MAP_TERMS            64      // the most values that share in a point
+
+/*
+ * The rings of a map for a hole of eps radii ( 0: none ): { zones: [ { from, step,
+ * first (its first ring's number), n (steps) } ], count, from }.
+ */
+function MLRMapRings( eps )
+{
+   const zones = [];
+   let count = 0;
+   const Zone = ( from, to, step ) =>
+   {
+      const n = Math.max( 1, Math.round( (to - from)/step ) );
+      zones.push( { from, step: (to - from)/n, first: count, n } );
+      count += n;
+   };
+   let at = 0;
+   if ( eps > 0 )
+   {
+      at = Math.min( MLR_MAP_FROM, eps + MLR_MAP_EDGE );
+      Zone( Math.max( 0, eps - MLR_MAP_EDGE ), at, MLR_MAP_FINE );
+   }
+   if ( MLR_MAP_FROM - at > 1e-6 )
+      Zone( at, MLR_MAP_FROM, MLR_MAP_COARSE );
+   Zone( MLR_MAP_FROM, MLR_MAP_TO, MLR_MAP_FINE );
+   return { zones, count: count + 1, from: zones[0].from };
+}
+
+/*
+ * How many values a map has for a hole of eps radii and so many lines of vanes.
+ */
+function MLRMapCount( eps, lines )
+{
+   return MLRMapRings( eps ).count*(2*MLR_MAP_HARMONICS + 1) + lines*4*MLR_MAP_ACROSS;
+}
+
+/*
+ * A map: values (shares), eps (the hole's edge, radii), lines: [ { c, s (the
+ * direction of a line of vanes from the order's outward direction), p (its
+ * distance from the middle) } ].
+ */
+function MLRNewMap( eps, lines, values )
+{
+   return { eps, rings: MLRMapRings( eps ), lines, values };
+}
+
+/*
+ * The values of a map that share in the point at rho radii in the direction (
+ * ct, st ) from the order's outward one: their numbers in col, how much of each in
+ * val; returns how many ( at most MLR_MAP_TERMS ).
+ */
+function MLRMapTerms( map, rho, ct, st, col, val )
+{
+   const zones = map.rings.zones;
+   if ( !(rho >= map.rings.from) || rho >= MLR_MAP_TO )
+      return 0;
+   let z = 0;
+   while ( z + 1 < zones.length && rho >= zones[z + 1].from )
+      ++z;
+   const t = (rho - zones[z].from)/zones[z].step;
+   const k = Math.min( zones[z].n - 1, Math.floor( t ) );
+   const w = t - k;
+   const S = 2*MLR_MAP_HARMONICS + 1;
+   const at = (zones[z].first + k)*S;
+   let n = 0;
+   let x = 1;
+   let y = 0;
+   for ( let q = 0; q < S; ++q )
+   {
+      let v = x;
+      if ( q > 0 )
+      {
+         if ( q % 2 === 1 )
+         {
+            const c = x*ct - y*st;
+            y = y*ct + x*st;
+            x = c;
+            v = x;
+         }
+         else
+            v = y;
+      }
+      col[n] = at + q;
+      val[n++] = (1 - w)*v;
+      col[n] = at + S + q;
+      val[n++] = w*v;
+   }
+   if ( map.lines.length > 0 && rho > map.eps - MLR_MAP_ARM_MARGIN && rho < 1 + MLR_MAP_ARM_MARGIN )
+   {
+      const along = Math.min( 1, Math.max( 0, (rho - map.eps)/(1 - map.eps) ) );
+      const first = map.rings.count*S;
+      for ( let l = 0; l < map.lines.length; ++l )
+      {
+         const line = map.lines[l];
+         const u = (rho*(st*line.c - ct*line.s) - line.p + MLR_MAP_ARM)*(MLR_MAP_ACROSS - 1)/(2*MLR_MAP_ARM);
+         if ( !(u >= 0) || u >= MLR_MAP_ACROSS - 1 )
+            continue;
+         const i = Math.floor( u );
+         const a = first + ((2*l + ((ct*line.c + st*line.s >= 0) ? 0 : 1))*MLR_MAP_ACROSS + i)*2;
+         for ( let q = 0; q < 2; ++q )
+         {
+            const g = (q === 0) ? 1 - u + i : u - i;
+            col[n] = a + 2*q;
+            val[n++] = g*(1 - along);
+            col[n] = a + 2*q + 1;
+            val[n++] = g*along;
+         }
+      }
+   }
+   return n;
+}
+
+/*
+ * What a map multiplies the light by at a point ( MLRMapTerms() ), never below 0.
+ */
+var s_MLRMapCol = new Int32Array( MLR_MAP_TERMS );
+var s_MLRMapVal = new Float64Array( MLR_MAP_TERMS );
+
+function MLRMapFactor( map, rho, ct, st )
+{
+   const n = MLRMapTerms( map, rho, ct, st, s_MLRMapCol, s_MLRMapVal );
+   let f = 1;
+   for ( let k = 0; k < n; ++k )
+      f += s_MLRMapVal[k]*map.values[s_MLRMapCol[k]];
+   return (f > 0) ? f : 0;
 }
 
 /*

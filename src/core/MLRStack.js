@@ -1573,9 +1573,10 @@ function MLRStackVaneLine( lattice, adjust )
  * D297: the status line's hint that the reflections may be stacked ones: the
  * stacking log holds two camera orientations, and a removed pattern is
  * drawn at one place and was not searched yet (searched: the keys of those
- * that were). "" when there is nothing to say.
+ * that were). "" when there is nothing to say. exposures (D431): the log's
+ * exposures are on this computer.
  */
-function MLRStackHint( stacking, result, adjust, searched )
+function MLRStackHint( stacking, result, adjust, searched, exposures )
 {
    if ( stacking === null || stacking === undefined || stacking.mixed !== true || !Array.isArray( stacking.groups ) )
       return "";
@@ -1588,7 +1589,8 @@ function MLRStackHint( stacking, result, adjust, searched )
    if ( !MLRStackPatterns( result, adjust ).some( p => !p.copies && One( p.key ) && (searched || []).indexOf( p.key ) < 0 ) )
       return "";
    return "The stacking log holds two camera orientations (" + shares.map( v => (100*v).toFixed( 0 ) + " %" ).join( ", " ) + " of the light): " +
-          "a reflection can be several donuts lying on each other. Under Adjust Individual Reflections, Find stacked reflections looks for them.";
+          "a reflection can be several donuts lying on each other. Under Adjust Individual Reflections, Find stacked reflections " +
+          ((exposures === true) ? "measures them in the exposures themselves, which are on this computer." : "looks for them.");
 }
 
 #endif   // __MLRStack_js

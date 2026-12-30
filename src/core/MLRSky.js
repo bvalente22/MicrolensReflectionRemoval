@@ -795,6 +795,74 @@ function MLRSkySameStars( a, b, width, height )
    return (all > 0) ? both/all : 0;
 }
 
+#define MLR_SKY_GRAIN_TILE       96      // D432: pixels
+#define MLR_SKY_GRAIN_TILES      7       // along each axis
+#define MLR_SKY_GRAIN_SAME       0.2     // two images whose grain goes together by more than this are not two
+#define MLR_SKY_GRAIN_NOISE      0.6     // what the grain filter keeps of noise, against a wider one: 1.4 or more; of stars and nebula: 0.1
+
+/*
+ * D432 (design 7.93): how much of its grain a whole channel a (W x H) has in
+ * common with another, b: the correlation of what changes from pixel to pixel
+ * along both axes at once, stars left out, the middle one of tiles all over the
+ * image. The noise of two masters is their own: 0.02 or less. An image made
+ * from the other (its continuum subtracted, a copy corrected before) has it
+ * too: 0.9. Between -1 and 1; 0 where it cannot be told: where the noise was
+ * taken out of one of them, what is left are the stars and the nebula, which
+ * every filter has in common.
+ */
+function MLRSkySameGrain( a, b, W, H )
+{
+   const S = MLR_SKY_GRAIN_TILE;
+   const T = MLR_SKY_GRAIN_TILES;
+   if ( W < 3*S || H < 3*S || a.length !== b.length )
+      return 0;
+   // { d, sigma (0: not noise) }
+   const Grain = ( X, x0, y0 ) =>
+   {
+      const d = new Float64Array( S*S );
+      const wide = new Float64Array( S*S );
+      for ( let j = 0, k = 0; j < S; ++j )
+         for ( let i = 0, q = (y0 + j)*W + x0; i < S; ++i, ++q, ++k )
+         {
+            const beside = 0.25*(X[q - 1] + X[q + 1] + X[q - W] + X[q + W]);
+            const v = X[q] - 2*beside + 0.25*(X[q - W - 1] + X[q - W + 1] + X[q + W - 1] + X[q + W + 1]);
+            d[k] = (v === v) ? v : 0;
+            wide[k] = (v === v) ? X[q] - beside : 0;
+         }
+      const sigma = MLRMADSigma( d );
+      const w = MLRMADSigma( wide );
+      return { d, sigma: (sigma*sigma >= MLR_SKY_GRAIN_NOISE*w*w) ? sigma : 0 };
+   };
+   const list = [];
+   for ( let v = 0; v < T; ++v )
+      for ( let u = 0; u < T; ++u )
+      {
+         const x0 = 1 + Math.floor( (u + 0.5)/T*(W - S - 2) );
+         const y0 = 1 + Math.floor( (v + 0.5)/T*(H - S - 2) );
+         const A = Grain( a, x0, y0 );
+         const B = Grain( b, x0, y0 );
+         const p = A.d;
+         const r = B.d;
+         const sp = 3*A.sigma;
+         const sr = 3*B.sigma;
+         if ( !(sp > 0) || !(sr > 0) )
+            continue;
+         let pp = 0;
+         let rr = 0;
+         let pr = 0;
+         for ( let k = 0; k < p.length; ++k )
+            if ( Math.abs( p[k] ) < sp && Math.abs( r[k] ) < sr )
+            {
+               pp += p[k]*p[k];
+               rr += r[k]*r[k];
+               pr += p[k]*r[k];
+            }
+         if ( pp > 0 && rr > 0 )
+            list.push( pr/Math.sqrt( pp*rr ) );
+      }
+   return (list.length >= 5) ? MLRMedian( list ) : 0;
+}
+
 /*
  * A copy of a whole channel (W x H) less the sky (cells of factor pixels),
  * bilinear between the cells' centres. The brightest samples (a saturated

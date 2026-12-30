@@ -61,7 +61,7 @@ Only if After still shows a dark cross in the reflections. That needs a telescop
 
 The buttons above the list work on all reflections; what is under the list belongs to the selected one.
 
-1. **Find stacked reflections: only if you need it.** Press it when the master covers several nights or both pier sides, or when you see double edges. You do not need a WBPP log for it. When it finds them, it fits the edges again by itself. If the pattern was found at two positions, the tool measures the image again first; that takes a few minutes. Skip it for all other masters. (**Fit edges** is only needed when you cancelled the fit or undid it.)
+1. **Find stacked reflections: only if you need it.** Press it when the master covers several nights or both pier sides, or when you see double edges. It works best with the WBPP log read in step 1 while the exposures are still on your computer: it then reads them and sees where the reflections were in each one, which matters most over a bright nebula. Without them it measures the image alone. When it finds them, it fits the edges again by itself. If the pattern was found at two positions, the tool measures the image again first; that takes a few minutes. Skip it for all other masters. (**Fit edges** is only needed when you cancelled the fit or undid it.)
 
 2. **Press Analyse.** It suggests values for single reflections that still need them. Do this after Find stacked reflections, because fitting the edges replaces what Analyse had set.
 

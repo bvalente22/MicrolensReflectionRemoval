@@ -318,6 +318,8 @@ The second form also times the controls on a full-size 9544 × 6361 × 3 synthet
 - [ ] On the IC2220 Hα master, **Find stacked reflections** goes on to take the stars out of a copy and to fit the edges by itself (about 40 s in all). The summary then also says "Edges fitted in all 3 donuts", the outer edge at about 107 % and the hole's at about 51 %. With Contrast on, the dark ring round S1 (2,0) and the arcs of S1 (1,0) are much weaker than after **Undo fit**.
 - [ ] The Set column shows **S fit**; the selected reflection's marks lie on its edges. **Undo fit** brings back the picture from before.
 - [ ] On an OIII master of a reflector whose reflections are single donuts: **Find stacked reflections** says there are none; **Fit edges** makes the large donut to the right of the star almost disappear. The box now reads **Fitted edges**.
+- [ ] On the IC2220 Hα master, on the computer that has its calibrated exposures, with the log read: the status line ends "... measures them in the exposures themselves, which are on this computer". **Find stacked reflections** reads them (the count is in the progress line), names 3 places up to 100 px apart (69, 51 and 56 exposures) and fits the edges. With a hard stretch the arcs at S1 (1,0), the ring at S1 (0,-1) and the edges at (2,0) and (-1,0) are gone or hardly to be seen; **Undo fit** brings them back. A second time the exposures are not read again (D431).
+- [ ] On the same master, with its continuum-subtracted version ticked under Other filters: **Detect again** leaves it out and says that it was made from this image (D432).
 - [ ] Edges: **Hole size** makes only the selected reflection's hole larger or smaller; double-click returns it to 0.
 
 **Seeing small changes (D303 to D305)**

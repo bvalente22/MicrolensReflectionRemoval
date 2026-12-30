@@ -693,6 +693,7 @@ Test( "the hint and the report lines (D297): only with a log of two orientations
    const result = { sources: [], lattices: [ L ] };
    const plain = Q.MLRNewAdjust( {} );
    assert.match( Q.MLRStackHint( LOG, result, plain, [] ), /two camera orientations \(40 %, 60 % of the light\).*Find stacked reflections/ );
+   assert.match( Q.MLRStackHint( LOG, result, plain, [], true ), /Find stacked reflections measures them in the exposures themselves, which are on this computer\.$/, "D431" );
    assert.equal( Q.MLRStackHint( LOG, result, plain, [ "S1" ] ), "", "searched" );
    assert.equal( Q.MLRStackHint( LOG, result, Adjust(), [] ), "", "found" );
    assert.equal( Q.MLRStackHint( undefined, result, plain, [] ), "", "no log" );

@@ -251,7 +251,9 @@ function MLRRemovalPlan( lattices, width, height, channelCount, options )
  * (the whole pattern moved to each place), orders: { "m,n": true }, own (D300:
  * { "m,n": { lattice, geometry } } of the reflections with a Blur of their
  * own, from reflections, the item's terms; D306, design 7.45: or with fitted
- * edges, with copies too) }; null without a stack or with no
+ * edges, with copies too, D431: each with a geometry when its light differs
+ * from place to place; when the places have parts, copies are all of these and places
+ * the places alone, for the outline) }; null without a stack or with no
  * reflection ticked. The weights sum to 1, so a reflection keeps the light of
  * one donut. Not for a pattern already drawn as lattice copies (design 7.17).
  */
@@ -269,6 +271,8 @@ function MLRRemovalStack( lattice, adjust, sourceId, star, reflections )
       const s = MLRStarMoved( star, L.K, c[0], c[1] );
       return { star: Object.assign( s, { x: s.x + dx, y: s.y + dy } ), weight: c[2]/sum };
    } );
+   const parts = (e.edges !== undefined && e.edges.parts !== undefined) ? e.edges.parts : null;
+   const places = (MLRStackLightDiffers( e ) || parts !== null) ? e.copies.map( ( c, k ) => MLRStackAt( e, k ) ) : null;
    for ( const o of e.orders )
    {
       orders[o] = true;
@@ -279,13 +283,54 @@ function MLRRemovalStack( lattice, adjust, sourceId, star, reflections )
       const blur = (t !== undefined) ? t.blur : 0;
       if ( E !== e || blur !== 0 )
       {
-         const B = MLRStackBlurred( (E !== e) ? MLRAdjustLattice( lattice, adjust, sourceId, E ) : L, blur );
+         const Blurred = E => MLRStackBlurred( (E !== e) ? MLRAdjustLattice( lattice, adjust, sourceId, E ) : L, blur );
+         const B = Blurred( E );
          own[o] = { lattice: B, geometry: MLRLatticeGeometry( B ) };
          if ( E !== e )
+         {
             own[o].copies = Copies( E.own.at[0], E.own.at[1] );
+            if ( places !== null )
+               own[o].copies.forEach( ( c, k ) => { c.geometry = MLRLatticeGeometry( Blurred( MLRStackOrder( places[k], o ) ) ); } );
+            if ( parts !== null )
+            {
+               own[o].places = own[o].copies;
+               own[o].copies = own[o].places.flatMap( ( c, k ) => parts[k].map( q =>
+               {
+                  const s = MLRStarMoved( MLRTurnedStar( star, q[2] ), L.K, e.copies[k][0] + q[0], e.copies[k][1] + q[1] );
+                  return { star: Object.assign( s, { x: s.x + E.own.at[0], y: s.y + E.own.at[1] } ), weight: c.weight*q[3], geometry: MLRTurnedGeometry( c.geometry, q[2] ) };
+               } ) );
+            }
+         }
       }
    }
    return { lattice: L, geometry: MLRLatticeGeometry( L ), orders, own, copies: Copies( 0, 0 ) };
+}
+
+/*
+ * D431: a lattice's geometry with the whole pattern turned about its star by so
+ * many degrees (x towards y), the vanes with it.
+ */
+function MLRTurnedGeometry( geometry, degrees )
+{
+   return (degrees === 0) ? geometry :
+          Object.assign( {}, geometry, { phi: geometry.phi + degrees*Math.PI/180,
+                                         vanes: (geometry.vanes === null) ? null :
+                                                Object.assign( {}, geometry.vanes, { anglesDeg: geometry.vanes.anglesDeg.map( a => a + degrees ) } ) } );
+}
+
+/*
+ * D434 (design 7.95): the star of a pattern turned like that: the pattern's
+ * middle lies beside the star, and turns about it too.
+ */
+function MLRTurnedStar( star, degrees )
+{
+   if ( degrees === 0 )
+      return star;
+   const c = Math.cos( degrees*Math.PI/180 );
+   const s = Math.sin( degrees*Math.PI/180 );
+   const a = star.a0 || 0;
+   const b = star.b0 || 0;
+   return Object.assign( {}, star, { a0: c*a - s*b, b0: s*a + c*b } );
 }
 
 /*
@@ -414,9 +459,9 @@ function MLRRenderLatticeLayer( plan, tile, options )
                const stack = MLRItemStackOf( item, m, k );
                if ( stack !== null )
                {
-                  const g = Drawn( stack.geometry );
                   for ( const cp of stack.copies )
                   {
+                     const g = Drawn( (cp.geometry !== undefined) ? cp.geometry : stack.geometry );
                      const s = Own( m, k, cp.star, geometryMode ? 1 : cp.weight, g );
                      if ( s.o.weight !== 0 )
                         MLRRenderOrder( tile, s.star, g, m, k, s.o );
@@ -795,7 +840,7 @@ function MLROutlineMap( plan, tile, options )
                let x = 0;
                let y = 0;
                let all = true;
-               for ( const cp of stack.copies )
+               for ( const cp of ((stack.places !== undefined) ? stack.places : stack.copies) )
                {
                   const c = Order( m, n, cp.star, MLR_OUTLINE_LATTICE, stacked );
                   if ( c === null )

@@ -88,6 +88,7 @@
 #include "MLRImageAccess.js"
 #include "MLROutputs.js"
 #include "MLROtherFilters.js"
+#include "MLRExposureFiles.js"
 #include "MLRAutoSurveys.js"
 #include "MLRProfileStore.js"
 #include "MLRPersistence.js"
@@ -894,15 +895,28 @@ MLRSession.prototype.analyseReflections = function( adjust, options )
  * (MLRFitStack()'s result), compared with the stacking log's numbers when
  * the detection had them; null without a detection. options: key, the
  * pattern's.
+ *
+ * D431 (design 7.92): with the log's exposures on this computer they are read
+ * instead, and say where the pattern was in each: exposures is then
+ * MLRFindExposures()'s result, for fitEdges(), and stack its places alone. Only
+ * when they cannot tell is the image itself searched.
  */
 MLRSession.prototype.fitStack = function( adjust, options )
 {
    if ( this.result === null || this.result.located === null || this.result.located === undefined )
       return null;
    const pipeline = (this.plan !== null && this.plan !== undefined && this.plan.pipeline !== undefined) ? this.plan.pipeline : {};
+   const ref = MLRPipelineReferenceChannel( this.result.sources );
+   const key = MLROption( options, "key", null );
+   const x = (key !== null) ? MLRExposuresOfView( this, MLRNewAdjust( adjust || {} ), key, ref ) : null;
+   if ( x !== null )
+   {
+      this.m_Log( "MLR: " + MLRExposuresText( x ) );
+      if ( x.found || x.single === true )
+         return { key, found: x.found, reason: x.reason, stack: null, rows: [], tests: {}, vanes: null, log: null, exposures: x };
+   }
    return MLRFitStack( this.result.located.maps, this.result, MLRNewAdjust( adjust || {} ),
-                       Object.assign( { stacking: pipeline.stacking }, options || {},
-                                      { ref: MLRPipelineReferenceChannel( this.result.sources ) } ) );
+                       Object.assign( { stacking: pipeline.stacking }, options || {}, { ref } ) );
 };
 
 /*
@@ -922,7 +936,9 @@ MLRSession.prototype.addReflection = function( adjust, options )
  * D306 (design 7.45): the edges of a pattern's reflections fitted under
  * adjust (MLRFitEdges()'s result); null without a detection. options: key,
  * the pattern's; planes, the image's channels with its stars taken out
- * (MLRRemoveStars(): the fit is better without them), or null.
+ * (MLRRemoveStars(): the fit is better without them), or null; exposures
+ * (D431), fitStack()'s, or null; true: read them (or what is kept of them), and
+ * null when they do not tell.
  */
 MLRSession.prototype.fitEdges = function( adjust, options )
 {
@@ -942,7 +958,14 @@ MLRSession.prototype.fitEdges = function( adjust, options )
    let a = MLRNewAdjust( adjust || {} );
    if ( key !== null && MLRAdjustColour( a, key ) !== null )
       a = MLRAdjustSetColour( a, key, null );
-   const found = MLRFitEdges( maps, this.result, a, { key, ref, starless,
+   let exposures = MLROption( options, "exposures", null );
+   if ( exposures === true )
+   {
+      exposures = (key !== null) ? MLRExposuresOfView( this, a, key, ref ) : null;
+      if ( exposures === null || !exposures.found )
+         return null;
+   }
+   const found = MLRFitEdges( maps, this.result, a, { key, ref, starless, exposures,
                          telescope: (other !== null) ? other.telescope : null,
                          // D316, D317: the telescope says no vanes; nothing says whether there is a hole
                          findVanes: pipeline.findVanes !== false, findHole: pipeline.obstructionUnknown === true,

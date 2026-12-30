@@ -204,7 +204,7 @@ Test( "notTurned (D372): behind a bright nebula the pattern is found by its refl
    const scene = T.MLRTestScene( entry );
    const plan = T.MLRPlanRun( { width: scene.width, height: scene.height, channelCount: 1, keywords: T.MLRTestKeywords( entry ), properties: [], history: [] },
                               T.MLRTestPlanOptions( entry, scene ) );
-   const r = P.MLRRunPipeline( T.MLRTestNebulaScene( scene, 2e-6, 4 ).image, scene.width, scene.height,
+   const r = P.MLRRunPipeline( T.MLRTestNebulaScene( entry, scene, 2e-6, 4 ).image, scene.width, scene.height,
                                Object.assign( {}, plan.pipeline, { outputs: { corrected: false, mask: null, grid: false } } ) );
    const q = r.lattices.filter( l => l.accepted );
    assert.ok( q.length === 1 && q[0].acceptedBy === "edges" && q[0].turn === null && q[0].phi === 0, JSON.stringify( r.located.edgeSearch ) );

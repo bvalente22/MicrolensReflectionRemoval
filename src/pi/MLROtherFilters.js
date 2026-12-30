@@ -376,7 +376,8 @@ function MLROtherFilterPicture( view, picture, factor )
  * looked for } ] (D321: whether an image's own reflections were taken out of
  * it first; [] without optics),
  * notes: [ what was left out, and why ] }. Images that are no longer open,
- * or of another size, are left out. Everything runs with the stars out or
+ * or of another size, are left out, and so are those made from the view's own
+ * image (D432: they hold its reflections, which would pass for nebula). Everything runs with the stars out or
  * nothing does: where the tool fails on one image, all are taken as they
  * are.
  */
@@ -406,6 +407,8 @@ function MLROtherFilterSky( view, channels, others, options )
          out.notes.push( id + " is not open: left out" );
       else if ( !q.usable )
          out.notes.push( id + ((q.reason.indexOf( "it shows" ) === 0) ? " " + q.reason.replace( /^it /, "" ) : " has another size") + ": left out" );
+      else if ( !q.solved && Math.abs( MLRSkySameGrain( channels[0], MLRReadChannels( View.viewById( id ).image )[0], W, H ) ) > MLR_SKY_GRAIN_SAME )
+         out.notes.push( id + " was made from this image (it has the same noise), so the reflections are in it too: left out" );
       else
          views.push( q );
    }

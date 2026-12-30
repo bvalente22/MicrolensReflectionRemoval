@@ -691,7 +691,11 @@ function MLRAdjustSetPlace( adjust, key, order, place )
       {
          stack.orders = stack.orders.filter( o => o !== order );
          if ( stack.edges !== undefined )
+         {
             delete stack.edges.orders[order];
+            if ( stack.edges.maps !== undefined )
+               delete stack.edges.maps.orders[order];
+         }
       }
    }
    return MLRNewAdjust( f );
@@ -964,10 +968,16 @@ var MLR_STACK_LIGHT_KNOTS = [ 0.5, 1.06 ];
 #define MLR_STACK_LIGHT_HARMONICS 3
 #define MLR_STACK_LIGHT_MOST      50     // of a number of the light
 var MLR_STACK_EDGES_NUMBERS = [ 18, 26 ];    // of a reflection: move, hole place, light (three or five harmonics)
+#define MLR_STACK_PLACE_LIGHT    22      // D431: with a light of its own at every place, this many numbers for each
+#define MLR_STACK_MAX_PARTS      6       // and a place in so many parts, each turned by its own angle
+#define MLR_STACK_PART_TURN      15      // degrees, at most
+#define MLR_STACK_ASIDE_MOST     0.05    // radii: how far a place's hole may lie from where it is on the whole (D435)
 #define MLR_STACK_FRINGE_MOST     0.2    // D310: the fringes' scale (radii)
 #define MLR_STACK_ARM_MOST        0.05   // D404: how far one arm's shadow may lie from its line (radii)
 #define MLR_STACK_ARM_ANGLE       2      // degrees: drawn so at angles this near the ones they were measured at
 #define MLR_STACK_RADIAL_MOST     64     // D311: the knots of the radial profile (2 to this many)
+#define MLR_STACK_MAP_UNIT        0.01   // D433: a map's numbers are kept as whole ones of so much
+#define MLR_STACK_MAP_MOST        200    // up to so many
 
 /*
  * The stacked reflections of each pattern, validated (D296): { key (as the
@@ -990,10 +1000,19 @@ var MLR_STACK_EDGES_NUMBERS = [ 18, 26 ];    // of a reflection: move, hole plac
  * class's amount in it when they were fitted } (optional: the light stays what
  * it was when the amounts are measured again), orders: { "m,n": 18 or 26 numbers: the
  * reflection's move (px), its hole's place (radii), its light
- * (MLR_STACK_LIGHT_KNOTS) }, and optional (design 7.46) fringe (D310: the scale
+ * (MLR_STACK_LIGHT_KNOTS); D431, design 7.92: or 4 and MLR_STACK_PLACE_LIGHT
+ * for each of the copies: its light there) }, and optional centres (D431: the
+ * point the light is measured from in each of the copies: [ [ x, y ] ], in place
+ * of centre), holes (D435, design 7.96: how far the hole and its vanes lie from
+ * where orders has them in each of the copies: [ [ x, y (radii) ] ]), parts (D431: the exposures of each of the copies did not have the
+ * camera at quite the same angle: [ [ dx, dy (px, from the copy's place), turn
+ * (degrees, of the whole pattern about the star, x towards y), share (their sum
+ * 1) ] ] for each of them) and (design 7.46) fringe (D310: the scale
  * of the edges' diffraction fringes, radii; MLRFringeEdge()) and radial (D311:
  * the pattern's profile, numbers at even steps from the hole's edge to the outer
- * edge, 1: as the light alone) and ghosts (D312: MLRNewGhostDonut(), by the
+ * edge, 1: as the light alone) and maps (D433, design 7.94: { angles: [ degrees:
+ * the vanes' lines ], orders: { "m,n": the values of the reflection's own map,
+ * MLRNewMap(), in units of MLR_STACK_MAP_UNIT } }) and ghosts (D312: MLRNewGhostDonut(), by the
  * ghost's key "G<R>"), with around (D319: MLRAdjustGhosts()) } } }. A bad value
  * is an error.
  */
@@ -1097,15 +1116,60 @@ function MLRNewStacks( fields )
          if ( !(Number.isInteger( channel ) && channel >= 0 && channel < 16) )
             throw new Error( where + ".edges.channel must be a channel's number" );
          const own = {};
+         const lengths = (c.length > 1) ? MLR_STACK_EDGES_NUMBERS.concat( [ 4 + c.length*MLR_STACK_PLACE_LIGHT ] ) : MLR_STACK_EDGES_NUMBERS;
          for ( const o of Object.keys( e.edges.orders ).sort() )
          {
             const v = e.edges.orders[o];
-            if ( !/^-?[0-9]+,-?[0-9]+$/.test( o ) || !MLRReflectionKeyValid( o ) || !MLR_STACK_EDGES_NUMBERS.some( n => Numbers( v, n ) ) ||
+            if ( !/^-?[0-9]+,-?[0-9]+$/.test( o ) || !MLRReflectionKeyValid( o ) || !lengths.some( n => Numbers( v, n ) ) ||
                  v.some( ( x, j ) => !(Math.abs( x ) <= ((j < 2) ? MLR_STACK_MAX_PX : ((j < 4) ? 0.4 : MLR_STACK_LIGHT_MOST))) ) )
-               throw new Error( where + ".edges.orders[ \"" + o + "\" ] must be " + MLR_STACK_EDGES_NUMBERS.join( " or " ) + " numbers in their ranges" );
+               throw new Error( where + ".edges.orders[ \"" + o + "\" ] must be " + lengths.join( " or " ) + " numbers in their ranges" );
             own[o] = v.map( Number );
          }
          const more = {};
+         const centres = e.edges.centres;
+         if ( centres !== undefined && centres !== null )
+         {
+            if ( !Array.isArray( centres ) || centres.length !== c.length || centres.some( q => !Numbers( q, 2 ) || q.some( x => !(Math.abs( x ) <= 2) ) ) )
+               throw new Error( where + ".edges.centres must be one [ x, y ] for each of the copies" );
+            more.centres = centres.map( q => q.map( Number ) );
+         }
+         // D435: the hole's place at each of them, from where it is on the whole
+         const holes = e.edges.holes;
+         if ( holes !== undefined && holes !== null )
+         {
+            if ( !Array.isArray( holes ) || holes.length !== c.length || holes.some( q => !Numbers( q, 2 ) || q.some( x => !(Math.abs( x ) <= MLR_STACK_ASIDE_MOST) ) ) )
+               throw new Error( where + ".edges.holes must be one [ x, y ], up to " + MLR_STACK_ASIDE_MOST + ", for each of the copies" );
+            more.holes = holes.map( q => q.map( Number ) );
+         }
+         const parts = e.edges.parts;
+         if ( parts !== undefined && parts !== null )
+         {
+            if ( !Array.isArray( parts ) || parts.length !== c.length || parts.some( list => !Array.isArray( list ) || list.length < 1 || list.length > MLR_STACK_MAX_PARTS ||
+                    list.some( q => !Numbers( q, 4 ) || !(Math.abs( q[0] ) <= MLR_STACK_MAX_PX) || !(Math.abs( q[1] ) <= MLR_STACK_MAX_PX) ||
+                                    !(Math.abs( q[2] ) <= MLR_STACK_PART_TURN) || !(q[3] > 0) ) ||
+                    !(Math.abs( list.reduce( ( s, q ) => s + q[3], 0 ) - 1 ) < 0.01) ) )
+               throw new Error( where + ".edges.parts must be, for each of the copies, 1 to " + MLR_STACK_MAX_PARTS + " of [ dx, dy, turn, share ], the shares summing to 1" );
+            more.parts = parts.map( list => list.map( q => q.map( Number ) ) );
+         }
+         // D433: the reflections' own maps
+         const maps = e.edges.maps;
+         if ( maps !== undefined && maps !== null )
+         {
+            const angles = maps.angles || [];
+            const count = MLRMapCount( MLRStackMapHole( out[key] ), angles.length );
+            if ( !Array.isArray( angles ) || angles.length > 2 || !Numbers( angles, angles.length ) || maps.orders === null || typeof maps.orders !== "object" )
+               throw new Error( where + ".edges.maps must be { angles, orders }" );
+            const list = {};
+            for ( const o of Object.keys( maps.orders ).sort() )
+            {
+               const v = maps.orders[o];
+               if ( own[o] === undefined || !Numbers( v, count ) || v.some( x => !(Math.abs( x ) <= MLR_STACK_MAP_MOST) ) )
+                  throw new Error( where + ".edges.maps.orders[ \"" + o + "\" ] must be " + count + " numbers up to " + MLR_STACK_MAP_MOST + ", of a reflection with fitted edges" );
+               list[o] = v.map( Number );
+            }
+            if ( Object.keys( list ).length > 0 )
+               more.maps = { angles: angles.map( Number ), orders: list };
+         }
          const w = e.edges.fringe;
          if ( w !== undefined && w !== null )
          {
@@ -1350,7 +1414,7 @@ function MLRAdjustStack( adjust, lattice, sourceId )
  * crossing in its middle, its light and its move ( own: { order, at: [ dx, dy ]
  * px, light: Float64Array, centre, channel, amount (its class's in it when the
  * edges were fitted, or 0), fringe (0: none) and radial (null: none) of design
- * 7.46 } ); the entry itself without them.
+ * 7.46, map (D433: { angles, values }, or null) } ); the entry itself without them.
  */
 function MLRStackOrder( stack, order )
 {
@@ -1359,13 +1423,98 @@ function MLRStackOrder( stack, order )
       return stack;
    const at = order.split( "," ).map( q => Math.abs( Number( q ) ) );
    const amount = (stack.edges.amounts || {})[Math.max( at[0], at[1] ) + "," + Math.min( at[0], at[1] )];
+   const each = MLRStackLightEach( stack, v );
    const e = Object.assign( {}, stack, {
       hole: [ stack.hole[0], stack.hole[1], v[2], v[3] ],
-      own: { order, at: [ v[0], v[1] ], light: Float64Array.from( v.slice( 4 ) ), centre: stack.edges.centre,
-             channel: stack.edges.channel || 0, amount: amount || 0, fringe: stack.edges.fringe || 0, radial: stack.edges.radial || null } } );
+      own: { order, at: [ v[0], v[1] ], light: Float64Array.from( each ? v.slice( 4, 4 + MLR_STACK_PLACE_LIGHT ) : v.slice( 4 ) ), centre: stack.edges.centre,
+             channel: stack.edges.channel || 0, amount: amount || 0, fringe: stack.edges.fringe || 0, radial: stack.edges.radial || null,
+             map: (stack.edges.maps !== undefined && stack.edges.maps.orders[order] !== undefined) ? { angles: stack.edges.maps.angles, values: stack.edges.maps.orders[order] } : null } } );
    if ( stack.vanes !== undefined )
       e.vanes = Object.assign( {}, stack.vanes, { x: v[2], y: v[3] } );
    return e;
+}
+
+/*
+ * D431 (design 7.92): whether the numbers v of a reflection hold a light of
+ * its own for each place of the stack.
+ */
+function MLRStackLightEach( stack, v )
+{
+   return stack.copies.length > 1 && v.length === 4 + stack.copies.length*MLR_STACK_PLACE_LIGHT;
+}
+
+/*
+ * D431: a stack's entry with nothing but its place k, all the light there: what
+ * the exposures of that place alone would show.
+ */
+function MLRStackAt( stack, k )
+{
+   const c = stack.copies[k];
+   const out = Object.assign( {}, stack, { copies: [ [ c[0], c[1], 1 ] ] } );
+   if ( stack.edges === undefined )
+      return out;
+   out.edges = Object.assign( {}, stack.edges, { orders: {} } );
+   if ( stack.edges.centres !== undefined )
+   {
+      out.edges.centre = stack.edges.centres[k];
+      delete out.edges.centres;
+   }
+   if ( stack.edges.parts !== undefined )
+      out.edges.parts = [ stack.edges.parts[k] ];
+   const aside = (stack.edges.holes !== undefined) ? stack.edges.holes[k] : [ 0, 0 ];
+   delete out.edges.holes;
+   for ( const o of Object.keys( stack.edges.orders ) )
+   {
+      const was = stack.edges.orders[o];
+      const v = [ was[0], was[1], Math.min( 0.4, Math.max( -0.4, was[2] + aside[0] ) ), Math.min( 0.4, Math.max( -0.4, was[3] + aside[1] ) ) ].concat( was.slice( 4 ) );
+      const from = 4 + k*MLR_STACK_PLACE_LIGHT;
+      out.edges.orders[o] = MLRStackLightEach( stack, v ) ? v.slice( 0, 4 ).concat( v.slice( from, from + MLR_STACK_PLACE_LIGHT ) ) : v;
+   }
+   return out;
+}
+
+/*
+ * D431: whether a stack's light, or its hole (D435), differs from place to place.
+ */
+function MLRStackLightDiffers( stack )
+{
+   return stack.edges !== undefined && stack.copies.length > 1 &&
+          (stack.edges.centres !== undefined || stack.edges.holes !== undefined || Object.keys( stack.edges.orders ).some( o => MLRStackLightEach( stack, stack.edges.orders[o] ) ));
+}
+
+/*
+ * D433: the hole's edge (radii of the donut) that the maps of a stack's
+ * reflections are measured from; 0: a filled disc.
+ */
+function MLRStackMapHole( stack )
+{
+   return (stack.hole[0] > 0) ? Math.min( 0.95, stack.hole[0]/stack.outer[0] ) : 0;
+}
+
+/*
+ * D433: the map of the reflection a stack's entry is for (MLRStackOrder()), or
+ * null. The arms' part follows the vanes as they are drawn (vanes, or null), while
+ * these are the ones it was measured on.
+ */
+function MLRStackMap( lattice, stack, vanes )
+{
+   const own = stack.own;
+   if ( own.map === null )
+      return null;
+   const eps = MLRStackMapHole( stack );
+   const rings = MLRMapCount( eps, 0 );
+   const at = own.order.split( "," );
+   const u = MLROrderDirection( Number( at[0] ), Number( at[1] ), 1, 0, 0, lattice.phi || 0 );
+   const angles = own.map.angles;
+   const same = angles.length > 0 && vanes !== null && vanes !== undefined && vanes.mode !== "mask" && vanes.anglesDeg.length === angles.length &&
+                angles.every( ( a, k ) => Math.abs( a - vanes.anglesDeg[k] ) < MLR_STACK_ARM_ANGLE );
+   const offsets = same ? MLRVaneOffsets( vanes ) : null;
+   const lines = same ? angles.map( ( a, k ) =>
+   {
+      const t = vanes.anglesDeg[k]*Math.PI/180 - Math.atan2( u.b, u.a );
+      return { c: Math.cos( t ), s: Math.sin( t ), p: offsets[k] };
+   } ) : [];
+   return MLRNewMap( eps, lines, Float64Array.from( same ? own.map.values : own.map.values.slice( 0, rings ), v => v*MLR_STACK_MAP_UNIT ) );
 }
 
 /*
@@ -1441,10 +1590,17 @@ function MLRStackLattice( lattice, stack )
       L.interior.orders[own.order].profile = { from, step: (1 - from)/(own.radial.length - 1), v: Float64Array.from( own.radial ) };
    }
    // (D317: only Fit edges finds a hole that the lattice fit did not)
+   const Mapped = () =>
+   {
+      const map = (own !== null) ? MLRStackMap( lattice, stack, L.vanes ) : null;
+      if ( map !== null )
+         L.interior.orders[own.order].map = map;
+      return L;
+   };
    if ( !(lattice.epsilon > 0) && !(stack.hole[0] > 0 && stack.edges !== undefined) )
    {
       L.holeEdgeWidth = -1;
-      return L;
+      return Mapped();
    }
    L.vanes = MLRStackVanes( lattice.vanes, stack );
    if ( L.vanes !== null && L.vanes !== undefined && L.vanes.mode !== "mask" )
@@ -1460,7 +1616,7 @@ function MLRStackLattice( lattice, stack )
          for ( const [ m, n ] of c.orders )
             L.align[m + "," + n] = { tx: 0, ty: 0, outer: [ 0, 0, 0, 0, 0 ], hole: [ 0, stack.hole[2]/scale, stack.hole[3]/scale, 0, 0 ] };
    }
-   return L;
+   return Mapped();
 }
 
 /*

@@ -274,6 +274,7 @@ The tool does not look for copies in a single exposure, which has only one patte
 ### Getting the cleanest result
 
 - **Integrate each pier side separately** (with a rotator that was turned between nights: each camera angle on the sky). Run the tool on each of the two masters, then combine the corrected masters. Each one then holds a single, sharp pattern, which the tool removes most completely.
+- **Or keep the exposures.** With WBPP's log read and the calibrated or registered exposures still on your computer, **Find stacked reflections** sees in the exposures themselves where the reflections were, and removes all of them from the one master (see "Stacked reflections").
 - **Keep the processing history.** It is how the tool learns which pier side each frame came from.
 - **Avoid non-rigid registration** (such as DynamicAlignment) before running the tool. It bends the pattern so that it no longer matches the model.
 
@@ -297,6 +298,7 @@ What the full log changes:
 - **The shares** of the two pier sides are by integration weight, not by the count of frames. A side whose frames were weighted down counts for less.
 - **Registration with distortion correction** is noticed, and the master is then treated as warped.
 - **Stacked reflections:** when the log shows two camera orientations, the status line points to **Find stacked reflections**, and what that finds is compared with the log.
+- **The exposures:** the log also says where the exposures are and how each was laid on the master. While they are still on your computer, **Find stacked reflections** reads them (see "With the exposures" there). The tool finds them where WBPP left them, or in the same folders beside the log or the image when the whole session was moved.
 - **The report** gains a few lines: the frames and their weights, the registration, the two orientations, how far the frames were turned about the star (which smears the reflections along their rings), the local normalization and the rejection.
 
 On a master of one pier side, the log changes nothing that is removed: only what is reported.
@@ -314,7 +316,7 @@ On a bright nebula the reflections are hard to measure, because the nebula is mu
 
 **The next time, the tool opens them by itself.** The images you used are remembered, and at the next start they are opened from their files, not shown, and closed again at the end. (Those that you have open already are used as they are and stay open.) Before they are used, each one is looked at again for the image you are working on now. It is left out when:
 
-- it is this image itself;
+- it is this image itself, or was made from it, such as a continuum-subtracted Hα made from this Hα master: the reflections are in it too, and the tool would take them for nebula. It recognizes such an image by its noise, which is this image's own;
 - its colour is too near this image's own (within 10 %), because its reflections would then lie on the ones to be removed. SII and Hα are that near to each other;
 - it shows another field, or is not registered to this image;
 - its file is not there any more.
@@ -657,7 +659,7 @@ In a master made from many nights, a reflection can look like several donuts lyi
 2. When it finds them, it ticks **Stacked** on every reflection that is removed better that way. The summary says how many donuts there are, how far apart they lie and how much of the light each one holds. When one donut fits as well, nothing changes and the summary says why.
 3. Look at the result at a hard stretch. **Stacked** switches the selected reflection between one donut and the stacked ones, whatever the search chose for it.
 
-- **The stacking log:** when you have read it (see "The stacking log"), the tool compares the strengths it measured with the shares of the two camera orientations and says whether they agree. The log shows that orientations were mixed, but not where the reflections fell, so the places are always measured from the image.
+- **The stacking log:** when you have read it (see "The stacking log") but the exposures are no longer on your computer, the tool compares the strengths it measured with the shares of the two camera orientations and says whether they agree. The log shows that orientations were mixed, but not where the reflections fell, so the places are measured from the image.
 - **Vane shadows:** when the telescope has vanes at known angles (from its profile, found in the image, or drawn by hand), every donut gets their shadows, crossing in its own hole. The tool measures where they cross and how dark they are; where the image cannot tell, it draws the usual shadow there. **Vane shadows**, **Vane width** and **Vane angle** under Vanes change them.
 - **Blur** (the slider under Stacked) is for a reflection whose correction looks too sharp or too soft. 0 is the sharpness measured from all reflections together. To the right the edges get softer, at the end by a quarter of the reflection's radius; to the left sharper, down to hard edges. Judge it at a hard stretch in the **After** view: thin bright and dark lines along the edges mean that the correction is too sharp or too soft there. Reflections far from the star can need a little more blur than the near ones.
 - **The edges** of the donuts are fitted right after they are found: see "Fitted edges" below.
@@ -666,7 +668,22 @@ In a master made from many nights, a reflection can look like several donuts lyi
 - **A pattern found at two positions** (see "Pier sides and meridian flips") that lie on each other, less than half a reflection's radius apart, is first measured again as one pattern, which takes as long as **Detect again**. If no stacked donuts are found then, the tool goes back to the two positions. When the positions are farther apart, the button is grey: the tool already draws them side by side.
 - The reflection's own Amount, Slope, Moved, Floor and edges still work, on all its donuts together. Edge values that Analyse had set for the single donut are removed when a reflection becomes stacked; the ones you set stay.
 - After **Detect again** the stacked donuts are kept when the pattern is found in the same place; otherwise the status line says that they were dropped.
-- The cleanest result still comes from integrating each camera orientation and period separately.
+- Without the exposures, the cleanest result comes from integrating each camera orientation and period separately.
+
+#### With the exposures
+
+For a master of many nights, above all over a bright nebula, this is by far the best way. In the master the nebula and all the donuts lie on each other, and no search of the image alone can tell them apart completely. In the exposures they are apart: the sky is the same in all of them, and the reflections lie at one place in each. So the difference between two groups of exposures shows the reflections alone, without any nebula.
+
+1. Read the log of the run that made this master (**Read WBPP log...**, step 1). When its exposures are found on your computer, the status line and the hint of the log's row say so.
+2. Press **Detect again** if you have not detected since, then **Find stacked reflections**. The tool reads each calibrated exposure (or the registered one where the calibrated one is gone), finds where the reflections are in it, and sorts the exposures by that. The edges are then fitted to the image and to the differences together, and the light of the reflections is measured for each place on its own, because a turned camera sees them lit from another side. Last, each reflection's own small details are measured in the differences: its rings, its two edges and the shadow of each vane.
+3. The summary says how many exposures were read, how many places there are, and how many exposures lie at each.
+
+- **It follows the drift, too.** Within a night the reflections can move by some pixels, and from night to night the camera can be turned a little. Each place is drawn in up to three parts that follow this.
+- **How long it takes:** reading 180 exposures of 100 megapixels takes one to three minutes, the first time. After that only the result is kept (see "What is kept on your computer"), and the next time it takes some seconds. With the fit that follows, such a master took five and a half minutes in all.
+- **What it needs:** at least eight exposures, and at least four fifths of those that the log names. They are only read, never changed or copied.
+- **When the reflections lie at one place in all exposures,** the summary says so, and nothing is changed: the master needs no stacked donuts.
+- **Detect again** and **Fit edges** (after **Undo fit**) use the exposures again. When they are no longer on your computer, Detect again keeps the stacked donuts as they are, as long as the pattern is found in the same place.
+- **When the exposures do not fit the image** (they are of another image, or were changed since), the Process Console says so, and the image alone is searched.
 
 ### Fitted edges
 
@@ -891,11 +908,11 @@ The tool keeps four kinds of things, all on this computer only:
 - **In PixInsight's own settings,** under the tool's name: how the window looked, the last session's settings, where the last image, the WBPP log and the images of the other filters are on your disk, the telescope profiles you saved, the focal ratio and the telescope profile remembered for each telescope, what Fit edges measured of its hole and vanes, where MLStarExtraction's model file is (if you chose one), the address the survey pictures come from (if you changed it), whether they are used automatically, and whether the run log is kept (see "What the tool remembers"). Apart from those places on your disk they hold numbers and the names you typed: no image and no position in the sky. The places stay in PixInsight's settings: they are not in a process icon, an image's history, a run log or an exported profile. **Reset to defaults** removes them.
 - **In the folder `MicrolensReflectionRemoval/logs`** in your home folder: the run logs, one file per session, only once you have turned them on (see "The run log", which says what a log holds, how long logs are kept and how to turn them on and off).
 - **In the folder `MicrolensReflectionRemoval/surveys`** in your home folder: the sky survey pictures that were downloaded. When they pass 500 MB together, the oldest are deleted. **Clear** in step 1 deletes them, and you can delete the folder at any time; the pictures are then downloaded again when they are needed.
-- **In the folder `MicrolensReflectionRemoval/cells`** in your home folder: small copies, without stars, of the images used with **Other filters**, and which reflections were found in them, so that the next session need not work them out again. The files hold no name of an image, an object or a folder. They are deleted after 30 days, and the oldest earlier when they pass 300 MB together. You can delete the folder at any time. When you change an image or the settings of the star removal tool, or install another AI model for it, new copies are made by themselves. If you only choose another of the models you have, delete the folder.
+- **In the folder `MicrolensReflectionRemoval/cells`** in your home folder: small copies, without stars, of the images used with **Other filters**, and which reflections were found in them, so that the next session need not work them out again; and what **Find stacked reflections** measured in the exposures: the places, and the small differences of their stacks. The files hold no name of an image, an object or a folder. They are deleted after 30 days, and the oldest earlier when they pass 300 MB together. You can delete the folder at any time. When you change an image or the settings of the star removal tool, or install another AI model for it, new copies are made by themselves. If you only choose another of the models you have, delete the folder.
 
 It writes a file anywhere else only when you ask: an image you save, or the file of **Export...** in the Profiles window, in the folder you choose.
 
-**What it reads.** The image, its header, its properties and its processing history; when the history lists the exposures that went into a master and they are still on disk, the headers of those files (never their pixels); the WBPP log you choose with **Read WBPP log...**, and the same log and the images of the other filters again at the next start.
+**What it reads.** The image, its header, its properties and its processing history; when the history lists the exposures that went into a master and they are still on disk, the headers of those files (never their pixels); the WBPP log you choose with **Read WBPP log...**, and the same log and the images of the other filters again at the next start; and the exposures that this log names, their pixels too, only when you press **Find stacked reflections**.
 
 **When it uses the network.** Only for the sky survey pictures: at a detection of a plate solved image while **Use survey pictures automatically** is ticked, and when you press **Get pictures** in the window **Survey pictures**. The tool then asks a public service (hips2fits of the CDS in Strasbourg, or the address you set under **Source...**) for pictures of your field. The request holds the position and the size of the field and the survey's name, nothing about you, your image or your equipment. Pictures it has already are not asked for again. Untick the box, and it never connects by itself. Nothing else in the tool uses the network, and it starts no other program. (**Starless** runs the star removal tool that you installed in PixInsight, on your computer; what that tool does is up to its maker.) The run logs stay in their folder until you delete them; if you want to share one, for example to report a problem, you choose the file and send it yourself.
 
@@ -922,9 +939,11 @@ The status line under the preview says what was found and what to do next; warni
 | "Bright nebula covers 12 % of the image and may hide the reflections." | See "Bright nebula": Use suggested area, then Detect again. |
 | "From your last session: the WBPP log and 3 images of other filters. Reset to defaults starts afresh." | What came back when the tool was started. See "What the tool remembers". |
 | "Other filters, left out: ...: its colour is too near this image's own." | An image of the last session that does not serve for this one. There is nothing to do. |
+| "... was made from this image (it has the same noise), so the reflections are in it too: left out" | You chose, for example, the continuum-subtracted version of this image. Choose the masters of the other filters themselves. |
 | "Other filters: they match this image (the same stars at the same places), but there is little nebula in it that stands out of the noise, so they change little." | The other images are right. There is nothing to do. |
 | "Other filters: ... does not have the stars of this image at the same places: check that it shows the same target and is registered to it." | The image named is of another field, or was not registered to this one. Register it (WBPP does that), or choose the images again without it. |
-| "The stacking log holds two camera orientations (32 %, 68 % of the light): a reflection can be several donuts lying on each other." | See "Stacked reflections": press Find stacked reflections. |
+| "The stacking log holds two camera orientations (32 %, 68 % of the light): a reflection can be several donuts lying on each other." | See "Stacked reflections": press Find stacked reflections. When the message ends "... measures them in the exposures themselves, which are on this computer", it does so in the best way it can. |
+| "The 176 exposures were read: the pattern lies at 3 places in them, up to 100 px apart (69, 51 and 56 exposures)." | See "With the exposures" under "Stacked reflections". Exposures in which the reflections lie somewhere else, or that do not fit the image, are left out and counted there. |
 | "10 reflections drawn as stacked donuts" | A reminder that Stacked is ticked on that many reflections. |
 | "S1: the edges of its reflections are fitted: 17 of 21 measured reflections come off better this way." | The fit that follows a detection. Undo fit takes it away. |
 | "The telescope's focal ratio is not known: type it in the f/ field ..." | The size of the reflections is only estimated without it, and the correction is less exact. |

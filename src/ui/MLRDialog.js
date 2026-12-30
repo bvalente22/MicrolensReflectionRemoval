@@ -3375,12 +3375,23 @@ var MLRDialog = class extends Dialog
             this.session.options.plan.stacking = r.stacking;
          else
             delete this.session.options.plan.stacking;
+         // D431: the files of its exposures, for this session alone
+         this.session.options.exposures = MLRExposuresKnown( r, path, this.session.view );
          this.processLog = (r.stacking === null) ? r.processLog : null;
          this.lastSetUp.log = path;
       }
       this.logRefused = r.ok ? "" : r.reason;
       this.m_ShowStacking();
       this.m_UpdateVaneLine();
+   }
+
+   /*
+    * D431: the exposures of the log in use are on this computer.
+    */
+   exposuresThere()
+   {
+      const x = this.session.options.exposures;
+      return x !== undefined && x !== null && x.there;
    }
 
    /*
@@ -3406,6 +3417,7 @@ var MLRDialog = class extends Dialog
    forgetWBPPLog()
    {
       delete this.session.options.plan.stacking;
+      this.session.options.exposures = null;
       this.processLog = null;
       this.logRefused = "";
       this.lastSetUp.log = null;
@@ -3426,7 +3438,8 @@ var MLRDialog = class extends Dialog
       const refused = !has && this.processLog === null && this.logRefused !== "";
       this.logLine.text = has ? MLRDialogStackingLine( s ) : ((this.processLog !== null) ? MLRDialogProcessLogLine( this.processLog ) :
                                                               (refused ? "not this image" : ""));
-      this.logLine.toolTip = has ? "What the log says about this image. Shares are by integration weight." :
+      this.logLine.toolTip = has ? "What the log says about this image. Shares are by integration weight." +
+                                   (this.exposuresThere() ? " Its exposures are on this computer: Find stacked reflections reads them to see where the reflections were in each." : "") :
                              ((this.processLog !== null) ? MLRProcessLogText( this.processLog ) + " " + MLR_DIALOG_PROCESS_LOG :
                               (refused ? "The log is not used: " + this.logRefused + "." : "No stacking log is in use."));
       this.logLine.styleSheet = (refused || (has && s.mixed)) ? "QLabel { color: #c06000; }" : "";
@@ -4362,7 +4375,7 @@ var MLRDialog = class extends Dialog
       // D297: a log that says the reflections may be stacked ones
       if ( this.reflections !== undefined )
       {
-         const hint = MLRStackHint( this.session.options.plan.stacking, r, this.adjust, Object.keys( this.reflections.stackFound ) );
+         const hint = MLRStackHint( this.session.options.plan.stacking, r, this.adjust, Object.keys( this.reflections.stackFound ), this.exposuresThere() );
          if ( hint.length > 0 )
             Next( hint );
       }
@@ -7853,6 +7866,8 @@ var MLR_DIALOG_DETAILS = {
    centreReflection: "fitting the centre reflection",
    // D297 (design 7.41)
    stack: "fitting several donuts to every reflection",
+   // D431 (design 7.92)
+   exposures: "finding where the reflections are in each exposure",
    // D306 (design 7.45)
    edges: "fitting the edges and the light of every reflection",
    // D319 (design 7.50), D321 (7.51)

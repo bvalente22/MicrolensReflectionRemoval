@@ -374,6 +374,47 @@ function MLRWBPPLogMatch( log, master )
 }
 
 /*
+ * D431 (design 7.92): the files of the exposures that a match integrated: [ {
+ * calibrated, registered (paths, as WBPP wrote them), matrix (from the image's
+ * coordinates to the calibrated file's), weight, turn (0 or 180), rotation (the
+ * camera's angle past it, degrees: the pattern is turned by as much the other
+ * way in the image) } ], one per weighted
+ * sub whose files the log names. The only place where paths are taken from a
+ * log: they are for the session's memory, never for its result, the icon, the
+ * history or a run log (D103).
+ */
+function MLRWBPPLogExposures( text, match )
+{
+   const files = new Map();
+   let from = "";
+   for ( const l of String( text ).split( /\r?\n/ ) )
+   {
+      const m = /^(?:\[[^\]]*\] ?)?(?:\* )?(Loading target|Writing output) file:\s*(.+?)\s*$/.exec( l );
+      if ( m === null )
+         continue;
+      if ( m[1] === "Loading target" )
+         from = m[2];
+      else if ( from !== "" && !/\.xdrz$/i.test( m[2] ) )
+      {
+         const name = MLRWBPPName( m[2] );
+         if ( !files.has( name ) )
+            files.set( name, { calibrated: from, registered: m[2] } );
+         from = "";
+      }
+   }
+   const out = [];
+   match.registration.forEach( ( b, k ) =>
+   {
+      const f = files.get( b.outName );
+      if ( f === undefined )
+         return;
+      const t = MLRWBPPTurn( b.H );
+      out.push( { calibrated: f.calibrated, registered: f.registered, matrix: b.H.slice(), weight: match.integration.weights[k].weight, turn: t.turn, rotation: t.residual } );
+   } );
+   return out;
+}
+
+/*
  * The match's third step: a whole registration block for every weighted sub
  * of the integration g, by the name of the registered file it wrote. out:
  * the match, filled and returned.
@@ -700,7 +741,8 @@ function MLRWBPPLogSummary( log, match, master )
 
 /*
  * A log's text and the image it is for, in one call (design 7.25):
- * { ok, stacking (null when refused), reason, problems }. D361: for WBPP's
+ * { ok, stacking (null when refused), reason, problems, exposures (D431:
+ * MLRWBPPLogExposures(), with paths: for the session alone) }. D361: for WBPP's
  * process log ok with stacking null and processLog
  * (MLRProcessLogSummary()); master then also { name, exposureS, width,
  * height, frames } (MLRProcessLogMatch()).
@@ -722,7 +764,8 @@ function MLRStackingFromLog( text, master )
    const match = MLRWBPPLogMatch( log, master );
    if ( !match.ok )
       return { ok: false, stacking: null, reason: match.reason, problems: log.problems };
-   return { ok: true, stacking: MLRWBPPLogSummary( log, match, master ), reason: "", problems: log.problems };
+   return { ok: true, stacking: MLRWBPPLogSummary( log, match, master ), reason: "", problems: log.problems,
+            exposures: MLRWBPPLogExposures( text, match ) };
 }
 
 // ----------------------------------------------------------------------------

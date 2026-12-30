@@ -71,6 +71,7 @@ CoreApplication.ensureMinimumVersion( 1, 9, 6 );
 #include "core/MLRStack.js"
 #include "core/MLRStarGhosts.js"
 #include "core/MLREdges.js"
+#include "core/MLRExposures.js"
 #include "core/MLRVaneLook.js"
 #include "core/MLRGrid.js"
 #include "core/MLRColour.js"

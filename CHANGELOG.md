@@ -4,6 +4,20 @@ All notable changes to this project are documented here. The format follows [Kee
 
 Every copy that is handed out has the next number: 1.0.0, 1.0.1, 1.0.2. The number is in the title of the tool's window and beside the buttons at its bottom.
 
+## [1.0.30] - 2026-12-30
+
+### Added
+
+- **MicrolensReflectionRemoval: Find stacked reflections reads the exposures** (D431). In a master of many nights the reflections lie at several places, one on the other and on the nebula, and the image alone cannot tell them apart. The exposures can: the sky is the same in all of them, the reflections are not. With the WBPP log read and its exposures still on your computer, the tool measures where the reflections are in each exposure, and fits their edges, their light and their vanes to the image and to the differences between the exposures together. The light and the hole are measured for each place on its own, and the drift within the nights and small turns of the camera are followed. The exposures are only read, and only when you press that button.
+- **With the exposures, every reflection's own details are removed too** (D433, D435): small differences of its rings, its edges and each vane's shadow, which no two reflections share. On the most difficult master so far (176 exposures of several seasons, reflections at three places under a bright nebula) the five worst reflections had 44 % of their light left. Now it is 7 %, measured on exposures that were kept out of the fit; with all exposures in the fit, nothing can be told from the noise.
+- The status line says when a log's exposures are on your computer, so that this can be used.
+
+### Fixed
+
+- **Fitted edges were a little too large, on every image** (D434): 0.7 % on the master above, 3 pixels at the outer edge, which left thin arcs along the edges. They are now drawn at the size that was measured.
+- **The brightest parts of strong reflections were taken for the remains of stars and left out of the measurement** (D436), so the correction was a few percent too weak, most of all in the brightest reflections. This, too, helps every image.
+- **An image made from the one you are working on is left out of the other filters** (D432), for example its continuum-subtracted version. The reflections are in it too, so the tool took them for nebula and left up to half of them in the image. It is recognized by its noise, and a note says why it was left out. If you used such an image before, press **Detect again**.
+
 ## [1.0.29] - 2026-12-29
 
 ### Added
