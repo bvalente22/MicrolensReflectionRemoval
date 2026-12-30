@@ -4,7 +4,7 @@
 // MLRAnimFrames.js - Released 2026-12-29
 // ----------------------------------------------------------------------------
 //
-// This file is part of MicrolensReflectionRemoval script version 1.0.27
+// This file is part of MicrolensReflectionRemoval script version 1.0.28
 //
 // Copyright (c) 2026 Brian Valente
 //
