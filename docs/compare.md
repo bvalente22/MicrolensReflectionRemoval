@@ -2,11 +2,11 @@
 
 Makes an animated picture of images that are open in PixInsight, one after the other in the same place: before, after, and the correction alone. The result is one file for a web page, a forum or a message: an animated WebP or GIF, or a WebM video.
 
-It is the third script of [MicrolensReflectionRemoval](user-guide.md) and comes with it, in the same menu: **Script > MLR > MLR Compare**. **Help**, at the bottom of its window, shows this page.
+It is the third script of [MicroLensReflection Removal](user-guide.md) and comes with it, in the same menu: **Script > MLR > MLR Compare**. **Help**, at the bottom of its window, shows this page.
 
 ## What the script is for
 
-The difference that a correction makes is hard to see in two pictures side by side. When the two change places in the same frame, the eye sees at once what went away and what stayed. This script puts open images into such an animation. It was made for MicrolensReflectionRemoval, but it takes any images: before and after a noise reduction, a sharpening, or a different fit.
+The difference that a correction makes is hard to see in two pictures side by side. When the two change places in the same frame, the eye sees at once what went away and what stayed. This script puts open images into such an animation. It was made for MicroLensReflection Removal, but it takes any images: before and after a noise reduction, a sharpening, or a different fit.
 
 ![Three frames of an animation of a made-up star: before the correction, after it, and the correction alone.](figures/compare-frames.jpg)
 
@@ -80,7 +80,7 @@ The list shows the images that are open in PixInsight, with their size and kind.
 - **Seconds per frame:** from 0.05 to 60.
 - **This one:** a time of its own for the selected frames. Untick it to give them the time of all frames again.
 - **Its stretch:** how the selected frames are brightened, whatever step 3 says. Choose from the list, or move the slider for an amount of its own. **PI Stretch** works here for a stretched image too. For a correction, **None** shows its light evenly from black to white, and the more you give, the more its faint parts are lifted. **As set in 3 Look**, or a double-click on the slider, takes the frame's own stretch away again.
-- **Starless:** shows the selected frames without their stars. The script uses the same tools as MicrolensReflectionRemoval: StarXTerminator, StarNet2 or MLStarExtraction. When more than one of them is installed, a list beside the box offers the choice, for all frames. The tool works on a copy of the image, once for each image, and your images keep their stars. The brightness stays as it was, so only the stars go. What a tool leaves of a very bright star stays in the picture. A correction needs no star removal, because the stars are the same before and after and cancel: the box does nothing for it.
+- **Starless:** shows the selected frames without their stars. The script uses the same tools as MicroLensReflection Removal: StarXTerminator, StarNet2 or MLStarExtraction. When more than one of them is installed, a list beside the box offers the choice, for all frames. The tool works on a copy of the image, once for each image, and your images keep their stars. The brightness stays as it was, so only the stars go. What a tool leaves of a very bright star stays in the picture. A correction needs no star removal, because the stars are the same before and after and cancel: the box does nothing for it.
 - **Its name:** the text shown in the frame. At first it is the name the image has in PixInsight, as in the list of open images. **Starless** puts "starless" after it, and unticking it takes that away again. You can change the name afterwards.
 - **The column Stretch** says how each frame is brightened. "Basic STF, as 1" means: exactly as frame 1. "STF 37" is an amount set with the slider. "Basic STF (none in PI)" means that you chose **PI Stretch**, but PixInsight shows that image without a stretch.
 

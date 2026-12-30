@@ -11,7 +11,7 @@ This is the short version. The steps have the same numbers and names as the sect
   - WBPP's log of the run that made this master (in the folder "logs" beside the folder "master"; its name is the date and time of the run);
   - a star removal tool (StarXTerminator, StarNet2 or MLStarExtraction).
 - **With several filters, start with the one whose reflections show best.** What the tool measures of the telescope there helps the next filters.
-- **Select the image and start the script:** Script > MLR > MicrolensReflectionRemoval. It starts searching at once. If your image is plate solved, this first search often finds everything: when the line under the preview says "Found ... reflections around S1 ... Ready to apply", make the reflections easy to see (end of step 2) and go on with step 3. If you already know that you have something to set in step 1, press **Cancel detection** in step 2; nothing is lost.
+- **Select the image and start the script:** Script > MLR > MicroLensReflection Removal. It starts searching at once. If your image is plate solved, this first search often finds everything: when the line under the preview says "Found ... reflections around S1 ... Ready to apply", make the reflections easy to see (end of step 2) and go on with step 3. If you already know that you have something to set in step 1, press **Cancel detection** in step 2; nothing is lost.
 - **Start from the original, not from an image this tool has corrected before.** If you select a corrected one, a small window says so and offers the original where it finds it: press **Use the original**.
 
 ## 1. Set Up
@@ -24,7 +24,7 @@ Tell the tool what you know. All of these are optional. What you set in your las
   - **f/** is the focal ratio, from the image or from the profile. When it is empty and says "needed", type it.
 - **Read WBPP log...:** recommended when the master covers several nights or both sides of a meridian flip. On other masters it changes nothing that is removed. A window tells you when the log is not of this image. The file ProcessLogger.txt is accepted too, but does not say which exposures were turned: take the log named by date and time if you have it.
 - **Other filters > Choose images...:** recommended when there is nebula in the field. Accept the ticks it suggests and press **Use**. For the next filter you need not choose them again: the tool opens them by itself and leaves out those that are too near in colour to the image you are working on.
-- **Use survey pictures automatically:** leave it ticked. It needs a plate solved image and an internet connection. The pictures are kept on your computer, so each field is downloaded only once. **Clear** deletes them.
+- **Use survey pictures automatically:** leave it ticked. It needs a plate solved image and an internet connection. The tool asks the CDS, the astronomical data centre in Strasbourg, for pictures of your field; the request holds the position and size of the field, nothing about you or your image. The pictures are kept on your computer, so each field is downloaded only once. **Clear** deletes them.
 
 ## 2. Detect
 

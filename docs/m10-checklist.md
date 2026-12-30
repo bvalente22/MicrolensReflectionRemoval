@@ -194,7 +194,7 @@ The second form also times the controls on a full-size 9544 × 6361 × 3 synthet
 
 **The run log (M11q)**
 
-- [ ] **The owner's check:** open the tool on the M42-field SII master (the published copy). The Process Console prints "MicrolensReflectionRemoval: this session's run log is C:\Users\…\MicrolensReflectionRemoval\logs\mlr-<date>-<time>-<image>.jsonl". Detect, mark or Analyse and adjust as usual, then **Apply**: the console prints the path again ("the run log of this session is …").
+- [ ] **The owner's check:** open the tool on the M42-field SII master (the published copy). The Process Console prints "MicroLensReflection Removal: this session's run log is C:\Users\…\MicrolensReflectionRemoval\logs\mlr-<date>-<time>-<image>.jsonl". Detect, mark or Analyse and adjust as usual, then **Apply**: the console prints the path again ("the run log of this session is …").
 - [ ] After an Apply with the log on, the log holds a `fitRecord` line (`node tools/read-run-logs.js` lists it under "Fits by telescope") (D330).
 - [ ] **Run log...** (lower left): the window shows the sentence that the log stays on this computer, **Folder** and **This session** in read-only fields, the line "n logs, … KB. The oldest are removed beyond 200 logs or 20 MB.", the box **Keep a run log of each session** ticked, **Add a note** and **Close**. The session's path is selected when the window opens: **Ctrl+C**, then paste it into Notepad: it is the file's full path. Hover each control: a plain tooltip.
 - [ ] Type a note ("the ring of (1,0) still shows on the left") and press **Add**: "Note added."; the file's last line is `{"t":…,"e":"note","text":"the ring of (1,0) still shows on the left","by":"user"}`.

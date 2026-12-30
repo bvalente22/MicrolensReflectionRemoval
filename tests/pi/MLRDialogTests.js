@@ -7876,6 +7876,18 @@ function MLRTestAutoSurveys( unsolved, planOptions, Best )
          const record = MLRTestReadLog( dlg.runLog.path ).find( v => v.e === "detect" );
          MLRTestAssert( record.settings.surveys === true && record.surveys.state === "used" && record.surveys.pictures === 3, JSON.stringify( record.surveys ) );
       } );
+      MLRTestCheck( "surveys (D438): the box's tooltip names who receives the requests, also another source", () =>
+      {
+         MLRTestAssert( /The request goes to the CDS, [^.]* Strasbourg, France \(alasky\.cds\.unistra\.fr\)\./.test( dlg.surveysCheck.toolTip ), dlg.surveysCheck.toolTip );
+         const source = MLRSurveySource();
+         MLRSurveySourceKeep( Object.assign( {}, source, { at: "https://example.org/hips2fits" } ) );
+         dlg.m_ShowSurveys();
+         const other = dlg.surveysCheck.toolTip;
+         MLRSurveySourceKeep( source );
+         dlg.m_ShowSurveys();
+         MLRTestAssert( other.indexOf( "The request goes to example.org, " ) > 0 && other.indexOf( "Strasbourg" ) < 0 &&
+                        dlg.surveysCheck.toolTip.indexOf( "Strasbourg" ) > 0, other );
+      } );
       MLRTestCheck( "auto surveys (D340): turned off it is kept, and nothing is asked for", () =>
       {
          dlg.setSurveys( false );
@@ -9510,7 +9522,7 @@ function MLRTestOthers( entry, logFolder )
          };
          try
          {
-            tool.make = o => Object.assign( make( o ), { toSource: () => "TestStars " + setting } );
+            tool.make = o => Object.assign( make( o ), { toSource: language => "TestStars " + setting + " " + language } );
             MLRSkyClean = ( images, options ) =>
             {
                ++cleans;
@@ -9550,7 +9562,7 @@ function MLRTestOthers( entry, logFolder )
             MLR_CELLS_KEEP_DAYS = days;
             MLRTestAssert( old && files.every( f => MLRCellsRead( f.name ) !== null ), "too old" );
             const said = MLRStarToolText( "TestStars", {} );
-            MLRTestAssert( said.indexOf( "TestStars a\n" ) === 0 && said.split( "\n" ).length > 20 && MLRStarToolText( "none", {} ) === "", "the tool's text: " + said.substring( 0, 80 ) );
+            MLRTestAssert( said === "TestStars a XPSM 1.0" && MLRStarToolText( "none", {} ) === "", "the tool's text: " + said.substring( 0, 80 ) );
             const X = channels[0].slice();
             const name = MLRCellsName( [ "x", X ] );
             X[1234] += 1e-6;

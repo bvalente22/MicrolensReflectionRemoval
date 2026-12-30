@@ -14,7 +14,9 @@
 
 #engine v8
 
-#feature-id    MicrolensReflectionRemoval : MLR > MicrolensReflectionRemoval
+// The menu sorts its entries by the codes of their characters: "&" (the letter
+// after it opens the entry from the keyboard) puts this one first.
+#feature-id    MicrolensReflectionRemoval : MLR > &MicroLensReflection Removal
 
 #feature-icon  @script_icons_dir/MicrolensReflectionRemoval.svg
 
@@ -30,7 +32,7 @@
    update repository.
 
 #define VERSION "1.0.30"
-#define TITLE   "MicrolensReflectionRemoval"
+#define TITLE   "MicroLensReflection Removal"
 // the commit of a published copy: tools/publish.js writes it, in its own copy
 #define MLR_BUILD ""
 

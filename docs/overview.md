@@ -1,4 +1,4 @@
-# MicrolensReflectionRemoval: how it works
+# MicroLensReflection Removal: how it works
 
 A PixInsight script that finds and removes the **microlens reflection pattern** of CMOS cameras. The pattern is a faint grid of discs, often ring-shaped, around bright stars, plus a larger "centre ghost". Light from the star diffracts off the sensor's pixel grid, reflects back from the camera window or a filter, and lands on the sensor again.
 

@@ -93,6 +93,10 @@ Test( "D334: the source: an address of https (http only for this computer), with
    const back = S.MLRSurveySourceRead( S.MLRSurveySourceText( own ) );
    assert.equal( back.at + " " + back.names.oiii + " " + back.names.red, "https://example.org/hips2fits?v=2 simg.de/P/NSNS/DR1/oiii CDS/P/DSS2/red" );
    assert.equal( S.MLRSurveyHost( back ), "example.org" );
+   // D438: who receives the requests
+   for ( const s of [ shipped, own ].map( q => Object.assign( {}, q, { at: shipped.at } ) ) )
+      assert.match( S.MLRSurveyReceiver( s ), /^the CDS, .* in Strasbourg, France \(alasky\.cds\.unistra\.fr\)$/ );
+   assert.match( S.MLRSurveyReceiver( back ), /^example\.org, the address set under Source/ );
    const u = new URL( S.MLRSurveysFor( { ra: 1, dec: 2, size: 1 }, back ).find( q => q.id === "oiii" ).url );
    assert.equal( u.searchParams.get( "v" ) + " " + u.searchParams.get( "hips" ), "2 simg.de/P/NSNS/DR1/oiii" );
    for ( const t of [ null, undefined, "", "{", "3", "null", '{"at":5,"names":[]}', '{"at":"http://example.org","names":{"red":"","blue":7}}' ] )

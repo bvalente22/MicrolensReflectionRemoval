@@ -249,7 +249,7 @@ var MLRSurveysDialog = class extends Dialog
             if ( fault !== "" && !r.stopped )
             {
                faults.push( q.title + ": " + fault );
-               console.warningln( "<end><cbr>MicrolensReflectionRemoval: " + q.title + ": " + fault );
+               console.warningln( "<end><cbr>MicroLensReflection Removal: " + q.title + ": " + fault );
             }
          }
       }

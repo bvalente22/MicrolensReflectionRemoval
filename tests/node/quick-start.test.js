@@ -54,11 +54,11 @@ const ANIM_WORDS = [
    "To show only a part of the images,", "Choose the format:", "Set the longest side", "Choose the folder"
 ];
 const GLOW_WORDS = [
-   "Script > MLR > MLR FixStarGlow", "It changes", "It leaves alone", "after MicrolensReflectionRemoval, and only when the glow around the star is uneven in the combined colour image",
+   "Script > MLR > MLR FixStarGlow", "It changes", "It leaves alone", "after MicroLensReflection Removal, and only when the glow around the star is uneven in the combined colour image",
    "linear", "Keep the three corrected images open, if you can.", "Do not crop, turn or mirror the images between the correction and this script.",
    "Select the colour image and start the script:", "Check that the right star is marked.", "If it is the wrong star,", "If several bright stars have an uneven glow,",
    "Disable", "Enable", "Compare Before and After.", "If it is even, leave the sliders as they are", "Otherwise change what you see:", "Look at Change.",
-   "Untick Stronger colours", "Choose Create a new image and press Apply.", "Find the image that is to blame.", "Look at the ghosts in MicrolensReflectionRemoval.",
+   "Untick Stronger colours", "Choose Create a new image and press Apply.", "Find the image that is to blame.", "Look at the ghosts in MicroLensReflection Removal.",
    "Ghost correction"
 ];
 

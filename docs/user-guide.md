@@ -1,6 +1,6 @@
-# MicrolensReflectionRemoval: user guide
+# MicroLensReflection Removal: user guide
 
-MicrolensReflectionRemoval removes the reflection pattern that a camera window or a filter adds around bright stars on linear images: a lattice of faint discs and a larger ghost disc about the star.
+MicroLensReflection Removal removes the reflection pattern that a camera window or a filter adds around bright stars on linear images: a lattice of faint discs and a larger ghost disc about the star.
 
 It finds the pattern, shows the correction in a preview where you can check and adjust it, and changes the image only when you press **Apply**. This guide is for PixInsight 1.9.6. The tool was made and tested on Windows.
 
@@ -52,9 +52,9 @@ An image that you corrected in place, and have not saved since, still has the or
 **From the update repository.** Once the tool is published, its page gives the address of its update repository. In PixInsight:
 
 1. Open **Resources > Updates > Manage Repositories**, press **Add**, paste the address and press **OK**.
-2. Open **Resources > Updates > Check for Updates**. MicrolensReflectionRemoval is listed; leave it ticked and press **Apply**.
+2. Open **Resources > Updates > Check for Updates**. MicroLensReflection Removal is listed; leave it ticked and press **Apply**.
 3. Close PixInsight when it asks to. The update is installed as it closes; PixInsight may ask for administrator rights for that.
-4. Open PixInsight again. The tool is under **Script > MLR > MicrolensReflectionRemoval**, with its icon; its two other scripts, **MLR FixStarGlow** and **MLR Compare**, are beside it in the same menu. The tool's documentation (the quick start, then this guide) opens from the dialog's **Help** button and from PixInsight's documentation browser.
+4. Open PixInsight again. The tool is under **Script > MLR > MicroLensReflection Removal**, with its icon; its two other scripts, **MLR FixStarGlow** and **MLR Compare**, are beside it in the same menu. The tool's documentation (the quick start, then this guide) opens from the dialog's **Help** button and from PixInsight's documentation browser.
 
 Later versions arrive the same way: **Check for Updates** offers them. An update replaces the tool's folders as a whole, so nothing of the old version stays behind.
 
@@ -71,7 +71,7 @@ Later versions arrive the same way: **Check for Updates** offers them. An update
 ![The dialog after a search of a synthetic test image: the preview on the left, the controls on the right, the status line and the buttons below.](figures/dialog.jpg)
 
 1. **Open the image** in PixInsight: the linear master as it comes out of integration, or a single exposure. A screen stretch (STF) is fine; the tool reads the data, not the screen.
-2. **Start the tool:** **Script > MLR > MicrolensReflectionRemoval**. It works on the active image, or on the active preview of it. The dialog opens and searches at once. (From the second time on it first brings back what you had set in the last session, as far as it fits this image: see "What the tool remembers".) A full-size master takes a minute or a few; the busy display in the preview says what it is doing, and **Cancel detection** stops it without changing anything.
+2. **Start the tool:** **Script > MLR > MicroLensReflection Removal**. It works on the active image, or on the active preview of it. The dialog opens and searches at once. (From the second time on it first brings back what you had set in the last session, as far as it fits this image: see "What the tool remembers".) A full-size master takes a minute or a few; the busy display in the preview says what it is doing, and **Cancel detection** stops it without changing anything.
 3. **If a small window asks for the focal ratio,** type your telescope's focal ratio (focal length divided by aperture) and press **Search**. It is remembered for that telescope.
 4. **Read the status line** under the preview. "Found 21 reflections around S1, with their edges fitted. Ready to apply." means a pattern was found and will be removed. "No reflection pattern was accepted" means nothing will be removed: see "When the pattern is faint or not found". Everything else the search has to say is under **Details**.
 5. **Look at the correction.** Tick **Pattern overlay** to see the outline of every reflection found. Press **Strong** or **Extreme** under Display stretch so that the faint discs show. Switch between **Before** and **After**; **Removed** shows only what will be taken out, and **Leftover** shows what the correction missed. The stretch changes only the display. For fine work tick **Starless** and **Contrast** (see "Seeing small changes").
@@ -338,7 +338,7 @@ Good to know:
 
 A picture of the same field taken with another telescope helps as much as another filter, and often more: it shows the same nebula and has none of these reflections. It is the best help when you have only one or two filters. The most useful picture is a narrowband one of the same line (Hα for your Hα master).
 
-**The tool gets survey pictures by itself.** With **Use survey pictures automatically** ticked (it is at first), a detection of a plate solved image takes pictures of its field from the public sky surveys, uses them and closes them again. You see no window; when they were used, the status line says that the nebula was worked out from them. The first image of a field waits up to about a minute for the download, the next ones do not wait.
+**The tool gets survey pictures by itself.** With **Use survey pictures automatically** ticked (it is at first), a detection of a plate solved image takes pictures of its field from the public sky surveys, uses them and closes them again. It asks the CDS, the astronomical data centre in Strasbourg, for them (see Privacy below). You see no window; when they were used, the status line says that the nebula was worked out from them. The first image of a field waits up to about a minute for the download, the next ones do not wait.
 
 - **North of declination −15°** the tool has a narrowband survey (Hα, OIII, SII). It is used from the start when a star removal tool is installed.
 - **Elsewhere, or without a star removal tool,** your image is searched as it is first. The surveys are used only when nothing was found, because there they are a weaker help than your own other filters.
@@ -366,7 +366,7 @@ Good to know:
 - **You download a picture only once.** The pictures are kept on your computer, and the next image of the same field takes them from there (see "What is kept on your computer").
 - **Clear,** beside the box, and **Clear survey pictures** in the window of the other filters delete these files, close the pictures that are open and stop using them. The box stays as it is: while it is ticked, the next detection downloads new ones when they can help. Untick it to go without.
 - **If the service moves:** the pictures come from the CDS in Strasbourg. When its address or a survey's name changes, **Source...** in the same window lets you type the new one. **As shipped** puts the original back.
-- **Privacy:** the request holds the position and the size of your field and the name of the survey, nothing else. Like every web server, the service sees your computer's internet address. Nothing is asked for when **Use survey pictures automatically** is not ticked, until you press **Get pictures**.
+- **Privacy:** the request goes to the CDS in Strasbourg (alasky.cds.unistra.fr), or to the address you set under **Source...**; the box's tooltip names the one that is set. It holds the position and the size of your field and the name of the survey, nothing else. Like every web server, the service sees your computer's internet address. Nothing is asked for when **Use survey pictures automatically** is not ticked, until you press **Get pictures**.
 
 ## When the pattern is faint or not found
 
@@ -908,7 +908,7 @@ The tool keeps four kinds of things, all on this computer only:
 - **In PixInsight's own settings,** under the tool's name: how the window looked, the last session's settings, where the last image, the WBPP log and the images of the other filters are on your disk, the telescope profiles you saved, the focal ratio and the telescope profile remembered for each telescope, what Fit edges measured of its hole and vanes, where MLStarExtraction's model file is (if you chose one), the address the survey pictures come from (if you changed it), whether they are used automatically, and whether the run log is kept (see "What the tool remembers"). Apart from those places on your disk they hold numbers and the names you typed: no image and no position in the sky. The places stay in PixInsight's settings: they are not in a process icon, an image's history, a run log or an exported profile. **Reset to defaults** removes them.
 - **In the folder `MicrolensReflectionRemoval/logs`** in your home folder: the run logs, one file per session, only once you have turned them on (see "The run log", which says what a log holds, how long logs are kept and how to turn them on and off).
 - **In the folder `MicrolensReflectionRemoval/surveys`** in your home folder: the sky survey pictures that were downloaded. When they pass 500 MB together, the oldest are deleted. **Clear** in step 1 deletes them, and you can delete the folder at any time; the pictures are then downloaded again when they are needed.
-- **In the folder `MicrolensReflectionRemoval/cells`** in your home folder: small copies, without stars, of the images used with **Other filters**, and which reflections were found in them, so that the next session need not work them out again; and what **Find stacked reflections** measured in the exposures: the places, and the small differences of their stacks. The files hold no name of an image, an object or a folder. They are deleted after 30 days, and the oldest earlier when they pass 300 MB together. You can delete the folder at any time. When you change an image or the settings of the star removal tool, or install another AI model for it, new copies are made by themselves. If you only choose another of the models you have, delete the folder.
+- **In the folder `MicrolensReflectionRemoval/cells`** in your home folder: small copies, without stars, of the images used with **Other filters**, and which reflections were found in them, so that the next session need not work them out again; and what **Find stacked reflections** measured in the exposures: the places, and the small differences of their stacks. The files hold no name of an image, an object or a folder. They are deleted after 30 days, and the oldest earlier when they pass 300 MB together. You can delete the folder at any time. When you change an image or the settings of the star removal tool, new copies are made by themselves. After an update of that tool, or when you give it another AI model, the copies it made before are used until they are 30 days old; delete the folder to have new ones at once.
 
 It writes a file anywhere else only when you ask: an image you save, or the file of **Export...** in the Profiles window, in the folder you choose.
 

@@ -62,9 +62,9 @@ var MLR_GLOW_VIEW_TIPS = {
 };
 var MLR_GLOW_FROM_TEXTS = { images: "its images", logs: "run logs", itself: "this image", image: "bright star", click: "your click" };
 var MLR_GLOW_FROM_TIPS = {
-   images: "found in the notes that MicrolensReflectionRemoval left in the images this one was made from.",
-   logs: "found in MicrolensReflectionRemoval's run logs of the images this one was made from.",
-   itself: "found in the notes that MicrolensReflectionRemoval left in this image.",
+   images: "found in the notes that MicroLensReflection Removal left in the images this one was made from.",
+   logs: "found in MicroLensReflection Removal's run logs of the images this one was made from.",
+   itself: "found in the notes that MicroLensReflection Removal left in this image.",
    image: "a bright star; no correction of its ghosts is known.",
    click: "added by you."
 };

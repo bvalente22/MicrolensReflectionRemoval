@@ -142,6 +142,18 @@ function MLRSurveySourceText( source )
 }
 
 /*
+ * D438: who receives the requests, for a sentence that starts with "The
+ * request goes to".
+ */
+function MLRSurveyReceiver( source )
+{
+   const host = MLRSurveyHost( source );
+   return (host === MLRSurveyHost( MLRSurveySourceShipped() )) ?
+      "the CDS, the astronomical data centre in Strasbourg, France (" + host + ")" :
+      host + ", the address set under Source... in the window Survey pictures";
+}
+
+/*
  * The computer a source's address names ("alasky.cds.unistra.fr").
  */
 function MLRSurveyHost( source )

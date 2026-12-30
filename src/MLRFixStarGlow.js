@@ -14,12 +14,14 @@
 
 #engine v8
 
-#feature-id    MLRFixStarGlow : MLR > MLR FixStarGlow
+// The menu sorts its entries by the codes of their characters: "&" (the letter
+// after it opens the entry from the keyboard) puts this one second.
+#feature-id    MLRFixStarGlow : MLR > MLR &FixStarGlow
 
 #feature-icon  @script_icons_dir/MicrolensReflectionRemoval.svg
 
 #feature-info  Evens out the colour of the glow around a bright star in a \
-   linear colour image. MicrolensReflectionRemoval corrects the ghosts of each \
+   linear colour image. MicroLensReflection Removal corrects the ghosts of each \
    filter on its own, and what is left differs from filter to filter, so the \
    combined image can have a glow with green or purple parts. The script finds \
    the corrected stars, measures the star's own colour close to it, and brings \

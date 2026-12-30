@@ -4,6 +4,15 @@ All notable changes to this project are documented here. The format follows [Kee
 
 Every copy that is handed out has the next number: 1.0.0, 1.0.1, 1.0.2. The number is in the title of the tool's window and beside the buttons at its bottom.
 
+## [1.0.31] - 2026-12-30
+
+### Changed
+
+- **The main script is now called MicroLensReflection Removal** (D437), in the menu, in its window and in the documentation. The names of its files and folders, your settings, profiles and process icons, and the address of the project stay as they were.
+- **The order in Script > MLR** (D437): MicroLensReflection Removal first, then MLR FixStarGlow, then MLR Compare. If you installed a test version by hand, remove its folder under **Script > Feature Scripts...** and add it again once: PixInsight reads the names only then.
+- **The tooltip of Use survey pictures automatically names the service that receives the request** (D438): the CDS, the astronomical data centre in Strasbourg, or the address you set under **Source...**. The quick start and the guide say it too.
+- **The script no longer looks at the module files in PixInsight's program folder** (D439). It did so to tell whether the copies without stars that it keeps are still valid. It now goes by what the star removal tool says of itself: its settings and its version. After an update of that tool that keeps its version, or with another AI model, the copies made before are used until they are 30 days old; to have new ones at once, delete `MicrolensReflectionRemoval/cells` in your home folder.
+
 ## [1.0.30] - 2026-12-30
 
 ### Added

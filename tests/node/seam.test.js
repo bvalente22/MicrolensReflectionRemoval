@@ -138,6 +138,18 @@ Test( "no regular expression of src holds two slashes in a row", () =>
    assert.deepEqual( bad, [] );
 } );
 
+// D439: what lies in PixInsight's installation is its own and can change; only
+// the documentation folder, whose layout is laid down for scripts, is looked at.
+Test( "no file of src reads PixInsight's program folders", () =>
+{
+   const bad = [];
+   for ( const name of fs.readdirSync( path.join( ROOT, "src" ), { recursive: true } ) )
+      if ( name.endsWith( ".js" ) &&
+           /\b(binDirPath|baseDirPath|etcDirPath|libraryDirPath|rscDirPath|srcDirPath|includeDirPath)\b|-pxm/.test( fs.readFileSync( path.join( ROOT, "src", name ), "utf8" ) ) )
+         bad.push( name );
+   assert.deepEqual( bad, [] );
+} );
+
 Test( "every core file loads alone in the bare context", () =>
 {
    for ( const file of CoreFiles() )

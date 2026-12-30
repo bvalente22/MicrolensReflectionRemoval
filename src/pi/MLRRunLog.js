@@ -231,7 +231,7 @@ var MLRRunLog = class
          this.active = true;
          this.written = MLRAdjustToJSON( o.adjust || {} );
          if ( this.write( MLRRunLogStartRecord( o, view, main, d ) ) )
-            console.writeln( "<end><cbr>MicrolensReflectionRemoval: this session's run log is " + MLRRunLogNative( this.path ) );
+            console.writeln( "<end><cbr>MicroLensReflection Removal: this session's run log is " + MLRRunLogNative( this.path ) );
       }
       catch ( x )
       {
@@ -253,7 +253,7 @@ var MLRRunLog = class
          this.offLine = "the run log could not be written; this session is not logged";
          try
          {
-            console.warningln( "<end><cbr>MicrolensReflectionRemoval: " + this.offLine +
+            console.warningln( "<end><cbr>MicroLensReflection Removal: " + this.offLine +
                                ((this.path !== null) ? " (" + MLRRunLogNative( this.path ) + ")." : ".") );
          }
          catch ( x )
@@ -512,7 +512,7 @@ var MLRRunLog = class
          const ok = this.write( MLRRunRecordEnd( Object.assign( {}, fields || {}, { adjust, counts,
                                                                 seconds: Math.round( 10*this.T.value )/10 } ) ) );
          if ( ok )
-            console.writeln( "<end><cbr>MicrolensReflectionRemoval: the run log of this session is " + MLRRunLogNative( this.path ) );
+            console.writeln( "<end><cbr>MicroLensReflection Removal: the run log of this session is " + MLRRunLogNative( this.path ) );
       }
       catch ( x )
       {

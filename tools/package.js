@@ -63,19 +63,20 @@ const { execFileSync } = require( "node:child_process" );
 
 const ROOT = path.resolve( __dirname, ".." );
 const ID = "MicrolensReflectionRemoval";
+const NAME = "MicroLensReflection Removal";   // as people read it
 const ENTRIES = require( "./set-version.js" ).ENTRIES;   // the entry scripts: each has a signature of its own
 const PAGES = require( "./guide-to-pidoc.js" ).PAGES.map( p => p.id );   // the documentation pages, one per script
 const FOLDERS = [ "src/scripts/" + ID, "rsc/icons/script/" + ID ].concat( PAGES.map( id => "doc/scripts/" + id ) );
 const PLATFORM = { os: "all", arch: "noarch", version: "1.9.6:1.9.6" };
 const MAX_FILE = 2*1024*1024;
 const ICON_MAX = 20*1024;
-const TITLE = ID + " script version ";
+const TITLE = NAME + " script version ";
 const DESCRIPTION = "Removes the reflection pattern that a camera window or a filter adds around bright stars on " +
                     "linear images: the lattice of faint discs and the centre ghost disc, with a preview to check and " +
                     "adjust the correction before it is applied. A second script, MLR FixStarGlow, evens out the colour of a " +
                     "corrected star's glow in the combined colour image; a third one, MLR Compare, makes an animated picture of " +
                     "images before and after a correction. Copyright (c) 2026 Brian Valente. MIT License.";
-const REPOSITORY = ID + ", MLR FixStarGlow and MLR Compare: three PixInsight scripts, with their documentation, for the microlens " +
+const REPOSITORY = NAME + ", MLR FixStarGlow and MLR Compare: three PixInsight scripts, with their documentation, for the microlens " +
                    "reflection pattern around bright stars.";
 
 // ----------------------------------------------------------------------------

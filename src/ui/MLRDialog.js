@@ -90,6 +90,7 @@
 #include "../pi/MLRSession.js"
 #include "../pi/MLRStarRemoval.js"
 
+#define MLR_GUIDE_PAGE_ID         "MicrolensReflectionRemoval"   // the script's feature id, by which PixInsight names its page
 #define MLR_DIALOG_DRAFT_DELAY    0.03   // a slider change shows after 30 ms
 #define MLR_DIALOG_SETTLE_DELAY   0.15   // and exactly 150 ms after the last change
 #define MLR_DIALOG_OVERLAY_DELAY  0.6    // the overlay returns 600 ms after a reflection's last change
@@ -387,10 +388,14 @@ var MLR_DIALOG_OTHERS_TIP = "Choose masters of this same target taken through ot
    "is set aside while the reflections are looked for and measured, which finds " +
    "and fits faint reflections in front of a bright nebula. The nebula stays in the corrected image. Press Detect again " +
    "afterwards. The first detection takes longer: a star removal tool, when one is installed, runs once on a copy of each image.";
-var MLR_DIALOG_SURVEYS_TIP = "Get pictures of this field from public sky surveys when they can help, with no question. They show " +
+// D438: receiver: MLRSurveyReceiver() of the source that is set
+var MLRDialogSurveysTip = receiver =>
+   "Get pictures of this field from public sky surveys when they can help, with no question. They show " +
    "the nebula without your telescope's reflections, so faint reflections in front of it are found and measured better. Your image " +
-   "must be plate solved. The request holds the position and the size of your field and the surveys' names, nothing else; the " +
-   "pictures are kept on this computer, so only the first image of a field waits for them. With this off, nothing is asked for. " +
+   "must be plate solved.\n\n" +
+   "This uses the internet at a detection. The request goes to " + receiver + ". It holds the position and the size of your field " +
+   "and the surveys' names, nothing else; like every web server, that one sees your computer's internet address. The " +
+   "pictures are kept on this computer, so only the first image of a field waits for them. With this off, nothing is asked for.\n\n" +
    "The narrowband survey (NSNS, S. Ziegenbalg) is for non-commercial use.";
 var MLR_DIALOG_CONTRAST_TIP = "Make faint reflections and small changes easy to see. The sky, the nebula's glow and the star's " +
    "glow are flattened to mid-grey and the grain is smoothed: light that is left shows lighter, light taken out in excess " +
@@ -1318,7 +1323,7 @@ var MLRDialog = class extends Dialog
       surveysRow.addUnscaledSpacing( rowLabelWidth + this.logicalPixelsToPhysical( 6 ) );
       this.surveysCheck = new CheckBox( setUp );
       this.surveysCheck.text = "Use survey pictures automatically";
-      this.surveysCheck.toolTip = MLR_DIALOG_SURVEYS_TIP;
+      this.surveysCheck.toolTip = MLRDialogSurveysTip( MLRSurveyReceiver( MLRSurveySource() ) );
       this.surveysCheck.checked = MLRSurveysAuto();
       this.surveysCheck.onCheck = function( checked )
       {
@@ -3508,10 +3513,12 @@ var MLRDialog = class extends Dialog
    }
 
    /*
-    * Clear is there when there is something to clear.
+    * Clear is there when there is something to clear; the box names the
+    * source that is set now.
     */
    m_ShowSurveys()
    {
+      this.surveysCheck.toolTip = MLRDialogSurveysTip( MLRSurveyReceiver( MLRSurveySource() ) );
       const kept = MLRKeptPictures();
       const bytes = kept.reduce( ( sum, q ) => sum + q.size, 0 );
       this.surveysClearButton.enabled = kept.length > 0 && !this.busy;
@@ -7114,12 +7121,12 @@ var MLRDialog = class extends Dialog
 
    guideInstalled()
    {
-      return MLRScriptPageInstalled( TITLE );
+      return MLRScriptPageInstalled( MLR_GUIDE_PAGE_ID );
    }
 
    browseGuide()
    {
-      return MLRBrowseScriptPage( TITLE );
+      return MLRBrowseScriptPage( MLR_GUIDE_PAGE_ID );
    }
 
    /*

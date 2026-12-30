@@ -413,7 +413,7 @@ function MLRTextReport( result, plan, extra )
 {
    const lines = [];
    const p = plan.summary;
-   lines.push( "MicrolensReflectionRemoval " + VERSION + ": " + p.width + "x" + p.height + "x" + p.channelCount );
+   lines.push( "MicroLensReflection Removal " + VERSION + ": " + p.width + "x" + p.height + "x" + p.channelCount );
    lines.push( "  camera " + (p.camera || "none") + " (" + p.cameraMethod + "), train " + (p.train || "none") +
                " (" + p.trainMethod + "), filter " + (p.filter.name || "none") + " (" + p.filter.kind + ")" );
    lines.push( "  pitch " + MLRFormatNumber( p.pitchUm, 3 ) + " um, binning " + p.binning + ", sampling " +

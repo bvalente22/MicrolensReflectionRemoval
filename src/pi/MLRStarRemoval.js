@@ -90,23 +90,17 @@ function MLRStarTools()
 }
 
 /*
- * D391: all that a tool is set to, and the modules installed (a tool's text
- * does not name its version): with another setting, or after an update, it is
- * another text. "" when it cannot be said.
+ * D391, D439: all that a tool is set to, with its process's version, as the
+ * process itself writes it: with another setting it is another text. (A maker
+ * may leave the version as it is in an update: what was kept is then used until
+ * it is MLR_CELLS_KEEP_DAYS old. The files of PixInsight's installation
+ * are its own, and are not looked at.) "" when it cannot be said.
  */
 function MLRStarToolText( name, options )
 {
    try
    {
-      const text = MLRStarTool( name ).make( Object.assign( { linear: true, model: "" }, options || {} ) ).toSource();
-      const modules = [];
-      const f = new FileFind;
-      if ( f.begin( CoreApplication.binDirPath + "/*-pxm.*" ) )
-         do
-            modules.push( [ f.name, f.size, Number( f.lastModified ) ].join( " " ) );
-         while ( f.next() );
-      f.end();
-      return [ text ].concat( modules.sort() ).join( "\n" );
+      return MLRStarTool( name ).make( Object.assign( { linear: true, model: "" }, options || {} ) ).toSource( "XPSM 1.0" );
    }
    catch ( x )
    {

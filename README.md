@@ -1,10 +1,10 @@
-# MicrolensReflectionRemoval
+# MicroLensReflection Removal
 
 Three PixInsight scripts for the reflections that a camera window or a filter adds around bright stars. The first one removes the pattern from your linear images, the second one evens out the star's glow in the combined colour image, and the third one shows what a correction did.
 
 ![An animation of three frames: a bright star with a grid of ring-shaped reflections around it, the same image after the correction, and the reflections that were removed.](docs/figures/readme-animation.gif)
 
-*Before, after, and what was removed. MicrolensReflectionRemoval corrected this made-up H-alpha image, with the angles of the telescope's vanes known from a profile, and MLR Compare made the animation.*
+*Before, after, and what was removed. MicroLensReflection Removal corrected this made-up H-alpha image, with the angles of the telescope's vanes known from a profile, and MLR Compare made the animation.*
 
 ## The three scripts
 
@@ -12,11 +12,11 @@ All three are under **Script > MLR** in PixInsight, and each has a **Help** butt
 
 | Script | What it does | Run it on |
 |---|---|---|
-| [MicrolensReflectionRemoval](#microlensreflectionremoval-1) | Removes the grid of faint reflections around a bright star | The linear image of each filter, or a one-shot-colour image, straight from integration |
+| [MicroLensReflection Removal](#microlensreflection-removal-1) | Removes the grid of faint reflections around a bright star | The linear image of each filter, or a one-shot-colour image, straight from integration |
 | [MLR FixStarGlow](#mlr-fixstarglow) | Evens out the colour of the glow around a corrected star | The linear colour image made from the corrected ones |
 | [MLR Compare](#mlr-compare) | Makes an animated picture of images before and after a correction | Any images that are open, linear or stretched |
 
-### MicrolensReflectionRemoval
+### MicroLensReflection Removal
 
 The sensor's microlens grid diffracts the light of a bright star, and the camera window or the filter in front of the sensor reflects it back. The result is a lattice of faint discs, often ring-shaped, lined up with the sensor, and sometimes a larger ghost disc around the star.
 
@@ -24,7 +24,7 @@ The sensor's microlens grid diffracts the light of a bright star, and the camera
 - **You check it first.** The preview shows the image before and after, what is removed and what is left over, and you can adjust the whole pattern or a single reflection.
 - **It subtracts only the model,** so the stars, nebula and noise underneath stay. The image changes only when you press **Apply**.
 
-![The window of MicrolensReflectionRemoval: on the left the image with the outlines of 24 reflections found around a bright star, on the right the steps from Set Up to Background Floor.](docs/figures/readme-window.jpg)
+![The window of MicroLensReflection Removal: on the left the image with the outlines of 24 reflections found around a bright star, on the right the steps from Set Up to Background Floor.](docs/figures/readme-window.jpg)
 
 Documentation: [quick start](docs/quick-start.md) (one page, the steps in order) and [user guide](docs/user-guide.md) (every control).
 
@@ -57,7 +57,7 @@ These are test versions, not signed yet and installed by hand; the update reposi
 ## Requirements
 
 - PixInsight 1.9.6.
-- For MicrolensReflectionRemoval, a linear image, mono or debayered colour, best a master straight from integration or a single calibrated exposure. The [user guide](docs/user-guide.md) says which image to give it.
+- For MicroLensReflection Removal, a linear image, mono or debayered colour, best a master straight from integration or a single calibrated exposure. The [user guide](docs/user-guide.md) says which image to give it.
 - Made and tested on Windows. Nothing in the tool is particular to Windows, but it has not been tried on macOS or Linux.
 
 ## Installing
@@ -74,7 +74,7 @@ Once it is, open **Resources > Updates > Manage Repositories** in PixInsight, pr
 
 ## Network and files
 
-Only MicrolensReflectionRemoval uses the network, and for one thing: it downloads sky survey pictures of the field, which you can switch off. The user guide says [what is kept on your computer](docs/user-guide.md#what-is-kept-on-your-computer).
+Only MicroLensReflection Removal uses the network, and for one thing: it downloads sky survey pictures of the field, which you can switch off. The user guide says [what is kept on your computer](docs/user-guide.md#what-is-kept-on-your-computer).
 
 ## For developers
 

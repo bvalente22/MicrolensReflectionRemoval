@@ -188,8 +188,24 @@ Test( "guideConverts (D408): MLR FixStarGlow's page: its own script, steps, a li
    const ids = [ "MicrolensReflectionRemoval.js", "MLRFixStarGlow.js", "MLRCompare.js" ].map( n =>
       /^#feature-id\s+([^\s:]+)/m.exec( fs.readFileSync( path.join( ROOT, "src", n ), "utf8" ) )[1] );
    assert.deepEqual( G.PAGES.map( p => p.id ), ids );
+   for ( const [ file, name ] of [ [ "MLRDialog.js", ids[0] ], [ "MLRGlowDialog.js", ids[1] ], [ "MLRCompareDialog.js", ids[2] ] ] )
+      assert.equal( /^#define MLR_\w+_PAGE_ID +"([^"]+)"/m.exec( fs.readFileSync( path.join( ROOT, "src", "ui", file ), "utf8" ) )[1], name );
    // a page the script does not know is still refused
    assert.throws( () => G.GuideToPidoc( fs.readFileSync( page.guide, "utf8" ).replace( "](user-guide.md)", "](other.md)" ), undefined, page ), /only #heading or https/ );
+} );
+
+// PixInsight 1.9.6 sorts a menu by the codes of the characters ("MLR" comes
+// before "Mic") and shows no "&" (seen in its own menu, 2026-12-30).
+Test( "menu (D437): the main script first, then MLR FixStarGlow, then MLR Compare, and each named in the menu as in its window's title", () =>
+{
+   const entries = [ "MicrolensReflectionRemoval.js", "MLRFixStarGlow.js", "MLRCompare.js" ].map( n =>
+   {
+      const text = fs.readFileSync( path.join( ROOT, "src", n ), "utf8" );
+      return { item: /^#feature-id\s+[^\s:]+ : MLR > (.+?)\s*$/m.exec( text )[1], title: /^#define TITLE\s+"([^"]+)"/m.exec( text )[1] };
+   } );
+   assert.deepEqual( entries.map( e => e.item ).sort(), entries.map( e => e.item ) );
+   assert.deepEqual( entries.map( e => e.item.replace( "&", "" ) ), entries.map( e => e.title ) );
+   assert.deepEqual( entries.map( e => e.title ), [ "MicroLensReflection Removal", "MLR FixStarGlow", "MLR Compare" ] );
 } );
 
 // ----------------------------------------------------------------------------

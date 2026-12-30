@@ -99,7 +99,7 @@ Test( "xri: updates.xri of a made-up archive parses; fileName, sha1, releaseDate
    assert.deepEqual( x.platform, { os: "all", arch: "noarch", version: "1.9.6:1.9.6" } );
    assert.deepEqual( x.remove, [ "src/scripts/MicrolensReflectionRemoval", "rsc/icons/script/MicrolensReflectionRemoval",
                                  "doc/scripts/MicrolensReflectionRemoval", "doc/scripts/MLRFixStarGlow", "doc/scripts/MLRCompare" ] );
-   assert.equal( x.title, "MicrolensReflectionRemoval script version 1.0.0-rc.1" );
+   assert.equal( x.title, "MicroLensReflection Removal script version 1.0.0-rc.1" );
    assert.ok( !/https?:|serverURL|<Signature/.test( text ), "an address or a signature" );
    // the reader refuses what PixInsight would
    assert.throws( () => P.XriRead( text.replace( "20261206", "20260229" ) ), /release date/ );

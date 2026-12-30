@@ -1,12 +1,12 @@
 # MLR FixStarGlow: an even glow around a corrected star
 
-Evens out the colour of the glow around a bright star in a linear colour image, after MicrolensReflectionRemoval has corrected the red, green and blue images it was made from.
+Evens out the colour of the glow around a bright star in a linear colour image, after MicroLensReflection Removal has corrected the red, green and blue images it was made from.
 
-It is the second script of [MicrolensReflectionRemoval](user-guide.md) and comes with it, in the same menu: **Script > MLR > MLR FixStarGlow**. **Help**, at the bottom of its window, shows this page.
+It is the second script of [MicroLensReflection Removal](user-guide.md) and comes with it, in the same menu: **Script > MLR > MLR FixStarGlow**. **Help**, at the bottom of its window, shows this page.
 
 ## What the script is for
 
-A bright star can leave reflections in an image: a pattern of faint discs, and larger discs or rings around the star itself, also called ghosts. MicrolensReflectionRemoval takes them out of the image of each filter, one filter at a time. No correction is perfect, so a little is left in each image, and what is left differs from filter to filter.
+A bright star can leave reflections in an image: a pattern of faint discs, and larger discs or rings around the star itself, also called ghosts. MicroLensReflection Removal takes them out of the image of each filter, one filter at a time. No correction is perfect, so a little is left in each image, and what is left differs from filter to filter.
 
 In the image of one filter you hardly see it. Once red, green and blue are combined, it shows as colour: the glow around the star has green, purple or orange patches, often in the shape of a ring or of a part of one. MLR FixStarGlow evens this out. The glow of a star has the same colour everywhere, so the script measures that colour close to the star, and brings the rest of the glow to it.
 
@@ -17,9 +17,9 @@ In the image of one filter you hardly see it. Once red, green and blue are combi
 
 ## When to run it
 
-Run it **after MicrolensReflectionRemoval, and only when the glow around the star is uneven in the combined colour image**. The order is:
+Run it **after MicroLensReflection Removal, and only when the glow around the star is uneven in the combined colour image**. The order is:
 
-1. Correct the red, the green and the blue image with MicrolensReflectionRemoval, each on its own, straight from integration. Its [quick start](quick-start.md) shows how.
+1. Correct the red, the green and the blue image with MicroLensReflection Removal, each on its own, straight from integration. Its [quick start](quick-start.md) shows how.
 2. Combine the three corrected images into one colour image, with ChannelCombination or PixelMath.
 3. Look at the glow around the bright star. If it has patches of another colour, run MLR FixStarGlow on the colour image. If its colour is even, you do not need this script.
 4. Go on with your usual processing.
@@ -30,8 +30,8 @@ The image must still be **linear**: run the script before any stretch, and befor
 |---|---|
 | Patches of green, purple, red or orange in the glow, often a ring or a part of one | Run this script |
 | A glow of one even colour, for example teal | Nothing. A blue star's glow looks teal in PixInsight's unlinked automatic stretch, even when it is perfectly even (see the picture below) |
-| A disc or a ring in the glow that is grey: lighter or darker, but of no other colour | Correct the three images again with MicrolensReflectionRemoval. This script changes the colour, not the brightness |
-| Discs farther out, in a regular pattern around the star | The same: they are work for MicrolensReflectionRemoval |
+| A disc or a ring in the glow that is grey: lighter or darker, but of no other colour | Correct the three images again with MicroLensReflection Removal. This script changes the colour, not the brightness |
+| Discs farther out, in a regular pattern around the star | The same: they are work for MicroLensReflection Removal |
 | An uneven glow in an image made from narrowband filters | Not supported yet: the script works on red, green and blue |
 
 If you are not sure, start it and look. In its preview the star's own colour is shown as white, so a glow that is even is white or grey, and any other colour stands out. Your image is not changed until you press **Apply**.
@@ -44,7 +44,7 @@ The steps have the same numbers and names as the sections of the script's window
 
 ### Before you start
 
-- **Keep the three corrected images open, if you can.** They hold notes: where the star is, how large its ghosts are, and how surely each was measured. The script finds them by itself. When you keep run logs in MicrolensReflectionRemoval, it finds the same there, and the images need not be open. Without either it still works, but it has to guess how far the glow reaches.
+- **Keep the three corrected images open, if you can.** They hold notes: where the star is, how large its ghosts are, and how surely each was measured. The script finds them by itself. When you keep run logs in MicroLensReflection Removal, it finds the same there, and the images need not be open. Without either it still works, but it has to guess how far the glow reaches.
 - **Do not crop, turn or mirror the images between the correction and this script.** The notes would no longer fit. Do it afterwards.
 - **Select the colour image and start the script:** Script > MLR > MLR FixStarGlow. It finds the star and measures its glow by itself, which takes a few seconds. The preview then shows the star with the result.
 
@@ -85,7 +85,7 @@ Only if the glow is stronger than you like. **Fade** makes it weaker, in all thr
 ### If the glow is still uneven
 
 - **Find the image that is to blame.** Choose **R**, **G** and **B** one after the other in the list above the preview. The one in which a ring or a disc shows is the one to correct again. Then combine the three and run this script again.
-- **Look at the ghosts in MicrolensReflectionRemoval.** The reflections around the star itself are usually what makes its glow uneven, and that script leaves them in the image until you tick **Ghost correction**. Try it on the image that is to blame, and keep it only if that image is better with it.
+- **Look at the ghosts in MicroLensReflection Removal.** The reflections around the star itself are usually what makes its glow uneven, and that script leaves them in the image until you tick **Ghost correction**. Try it on the image that is to blame, and keep it only if that image is better with it.
 
 ## The window, control by control
 
@@ -110,7 +110,7 @@ None of these changes the image.
 | Found by | What it means |
 |---|---|
 | its images | The notes in the corrected images that this colour image was made from, and that are open |
-| run logs | MicrolensReflectionRemoval's run logs of those images |
+| run logs | MicroLensReflection Removal's run logs of those images |
 | this image | The notes in this image: it was corrected as a colour image |
 | bright star | No notes. It is a bright star, and nothing is known of its ghosts |
 | your click | You added it |
@@ -175,7 +175,7 @@ The window's size and how the preview was set are remembered for the next time. 
 
 ## Limits
 
-- **It changes colour, not brightness.** A ghost that is left in all three colours alike stays: it is grey. Correct it with MicrolensReflectionRemoval.
+- **It changes colour, not brightness.** A ghost that is left in all three colours alike stays: it is grey. Correct it with MicroLensReflection Removal.
 - **Nebula under the glow.** Where the nebula itself changes colour under the glow, the script cannot always tell it from what the ghosts left, and evens out a part of it as well. In a test on a made-up nebula this took up to about 60 % of the nebula's own small colour differences there. So compare Before and After, and lower **Amount** if the nebula loses colour.
 - **Red, green and blue only.** Images made from narrowband filters are not supported yet.
 - **The star's own colour must be measurable.** The script reads it close to the star. If the ghosts have no hole, or if nothing is known about them, that place may hold some of their light, and the glow is then brought to a slightly wrong colour.
