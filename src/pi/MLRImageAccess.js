@@ -114,6 +114,23 @@ function MLRViewProperties( view )
 }
 
 /*
+ * The steps of this session that the image still has: PixInsight keeps those that
+ * were undone in the same list, behind the others, until the next step is made
+ * (D427).
+ */
+function MLRDoneSteps( view )
+{
+   const all = view.processing;
+   const n = view.historyIndex;
+   if ( all === null || all === undefined || !(n < all.length) )
+      return all;
+   const done = new ProcessContainer;
+   for ( let k = 0; k < n; ++k )
+      done.add( all.at( k ) );
+   return done;
+}
+
+/*
  * The process ids of a view's history: the initial processing (as loaded
  * from a file), the processing history, and the PixInsight:ProcessingHistory
  * property text when the view carries one. Duplicates are kept in order.
@@ -137,7 +154,7 @@ function MLRViewHistory( view )
       }
    }
    FromContainer( view.initialProcessing );
-   FromContainer( view.processing );
+   FromContainer( MLRDoneSteps( view ) );
    if ( view.hasProperty( "PixInsight:ProcessingHistory" ) )
    {
       let text = null;
@@ -175,10 +192,10 @@ function MLRViewHistoryXML( view )
       {
       }
    const parts = [];
-   for ( const steps of [ "initialProcessing", "processing" ] )
+   for ( const steps of [ () => view.initialProcessing, () => MLRDoneSteps( view ) ] )
       try
       {
-         const container = view[steps];
+         const container = steps();
          if ( container !== null && container !== undefined && container.length > 0 )
             parts.push( container.toSource( "XPSM 1.0" ) );
       }

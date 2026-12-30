@@ -278,7 +278,7 @@ var MLRCompareDialog = class extends Dialog
       this.selected = [];        // the frames selected (their numbers)
       this.shown = 0;            // the frame in the preview
       this.looking = null;       // the open image (its id) in the preview instead of the frame (D424)
-      this.lookedAmount = 0;     // its stretch as it is drawn
+      this.lookedHow = "";       // its stretch as it is drawn, in words
       this.reading = false;      // it is being read
       this.pictures = [];
       this.amounts = [];         // each frame's stretch as it is drawn
@@ -482,6 +482,14 @@ var MLRCompareDialog = class extends Dialog
          "image after the correction; with none selected, the first two images of the frames are taken.", () => this.addCorrection() );
       images.sizer.add( this.m_Row( this.addButton, this.correctionButton, null ) );
 
+      this.openStretch = new MLRAnimAmountControl( images, "As in PixInsight", null,
+         "How the image you click is brightened here, in the preview. It changes nothing in the frames.\n\nAs in PixInsight: a linear image looks as on PixInsight's " +
+         "screen now; one without a screen stretch there gets a basic one. An image that is stretched already stays as it is.\n\nThe other choices are for any image.",
+         "The strength of the stretch in the preview, from none (left) to the strongest (right). Double-click to see the images as in PixInsight again.",
+         amount => this.setLookAmount( amount ) );
+      this.openStretch.show( null, MLR_ANIM_BASIC );
+      images.sizer.add( this.m_Row( this.m_Label( images, "Preview stretch:", labelWidth ), [ this.openStretch.combo, 50 ], [ this.openStretch.slider, 50 ] ) );
+
       const frames = Section( "2  Frames", 60 );
       this.frameTree = this.m_Tree( frames, [ "", "Name", "Time", "Starless", "Stretch" ], 88,
          "The frames in the order they are shown, from the top; after the last one it starts again. Click a frame to see it; with Ctrl or Shift, " +
@@ -527,7 +535,7 @@ var MLRCompareDialog = class extends Dialog
       this.starToolCombo.visible = this.starTools.length > 1;
       frames.sizer.add( this.m_Row( this.m_Label( frames, "Its stars:", labelWidth ), this.starlessCheck, null, this.starToolCombo ) );
       this.captionEdit = new Edit( frames );
-      this.captionEdit.toolTip = "The name shown in the selected frame. At first the image's file name; type what you like, for example Before.";
+      this.captionEdit.toolTip = "The name shown in the selected frame. At first the image's name in PixInsight; type what you like, for example Before.";
       this.captionEdit.onTextUpdated = text => this.setCaption( text );
       frames.sizer.add( this.m_Row( this.m_Label( frames, "Its name:", labelWidth ), [ this.captionEdit, 100 ] ) );
 
@@ -543,11 +551,11 @@ var MLRCompareDialog = class extends Dialog
       const LookCheck = ( key, text, toolTip ) =>
          this.m_Check( look, text, this.session.look[key], toolTip, checked => this.setLook( key, checked ) );
       this.alikeCheck = LookCheck( "alike", "Same stretch for images alike",
-         "Images with the same background, as before and after a correction, are brightened in exactly the same way, so that only what was corrected " +
+         "Images that show the same picture, as before and after a correction, are brightened in exactly the same way, so that only what was corrected " +
          "changes. Untick to brighten each image on its own." );
       this.linkedCheck = LookCheck( "linked", "Link the colour channels",
          "Brighten red, green and blue alike. Leave it off for images whose colour is not calibrated yet: their background then turns grey." );
-      this.namesCheck = LookCheck( "names", "Show the file name in the frames",
+      this.namesCheck = LookCheck( "names", "Show the name in the frames",
          "Write each frame's name in the picture, at the place chosen on the right. The names can be changed under 2 Frames." );
       this.placeCombo = this.m_Combo( look, MLR_ANIM_PLACES.map( p => p.text ), "Where the names stand in the picture, in every frame.", index =>
          this.setLook( "place", MLR_ANIM_PLACES[index].key ) );
@@ -817,6 +825,20 @@ var MLRCompareDialog = class extends Dialog
    }
 
    /*
+    * The stretch of the open images in the preview; the one clicked last shows it.
+    */
+   setLookAmount( amount )
+   {
+      this.session.lookAmount = amount;
+      if ( amount === null )
+         this.openStretch.show( null, MLR_ANIM_BASIC );
+      if ( this.looking !== null )
+         this.changed( true );
+      else if ( this.picked.length > 0 )
+         this.lookAt( this.session.images[this.picked[this.picked.length - 1]].id );
+   }
+
+   /*
     * Draws the open image that is looked at. The panel is not locked while it is
     * read, so that the second click of a double-click, or a click on another image,
     * is taken at once; then what was read so far is of no use.
@@ -852,7 +874,7 @@ var MLRCompareDialog = class extends Dialog
          }
       }
       const p = s.imagePicture( id );
-      this.lookedAmount = p.amount;
+      this.lookedHow = p.how;
       this.preview.showPicture( p.bitmap, false );
       this.m_ShowFrameText();
    }
@@ -921,7 +943,7 @@ var MLRCompareDialog = class extends Dialog
          {
             const t = stretches[k];
             how = MLRAnimAmountText( t.amount ) + ((t.as !== k) ? ", as " + (t.as + 1) : "");
-            tip = (t.as !== k) ? "Brightened exactly as frame " + (t.as + 1) + ", which has the same background." :
+            tip = (t.as !== k) ? "Brightened exactly as frame " + (t.as + 1) + ", which shows the same picture." :
                                  ((f.source.length > 1) ? "What the correction took away, from black (nothing) to white (the most)." : "");
          }
          [ String( k + 1 ), f.caption, s.secondsOf( f ).toFixed( 2 ) + " s", f.starless ? "yes" : "", how ].forEach( ( t, c ) => node.setText( c, t ) );
@@ -1158,8 +1180,7 @@ var MLRCompareDialog = class extends Dialog
    setLook( key, value )
    {
       this.session.look[key] = value;
-      if ( key === "names" || key === "place" )
-         this.m_BackToFrame();
+      this.m_BackToFrame();
       this.m_EnableControls();
       this.changed( key === "stretch" );
    }
@@ -1217,7 +1238,7 @@ var MLRCompareDialog = class extends Dialog
       const s = this.session;
       if ( this.looking !== null )
       {
-         this.frameLabel.text = "Open image: " + this.looking + ((this.lookedAmount > 0) ? ", shown with " + MLRAnimAmountText( this.lookedAmount ) : "");
+         this.frameLabel.text = "Open image: " + this.looking + ((this.lookedHow.length > 0) ? ", shown " + this.lookedHow : "");
          return;
       }
       const f = s.frames[this.shown];
@@ -1417,7 +1438,7 @@ var MLRCompareDialog = class extends Dialog
       {
          const s = this.session;
          MLRSettingsWriteText( MLRPersistenceKey( "Compare/State" ), JSON.stringify( {
-            look: s.look, starTool: s.starTool, seconds: s.seconds, longest: s.longest, format: MLR_ANIM_FORMATS[this.formatCombo.currentItem].key, quality: this.qualityEdit.value,
+            look: s.look, grey: s.grey, starTool: s.starTool, seconds: s.seconds, longest: s.longest, format: MLR_ANIM_FORMATS[this.formatCombo.currentItem].key, quality: this.qualityEdit.value,
             rounds: this.roundsEdit.value, folder: this.folder, open: this.openCheck.checked, size: [ this.width, this.height ] } ) );
       }
       catch ( x )
@@ -1447,6 +1468,8 @@ var MLRCompareDialog = class extends Dialog
             mine[key] = look[key];
       if ( MLR_ANIM_PLACES.some( p => p.key === look.place ) )
          mine.place = look.place;
+      if ( s.grey > 0 && s.grey < 1 )
+         this.session.grey = s.grey;
       if ( this.starTools.indexOf( s.starTool ) >= 0 )
          this.session.starTool = s.starTool;
       if ( s.seconds > 0 )

@@ -4,6 +4,22 @@ All notable changes to this project are documented here. The format follows [Kee
 
 Every copy that is handed out has the next number: 1.0.0, 1.0.1, 1.0.2. The number is in the title of the tool's window and beside the buttons at its bottom.
 
+## [1.0.26] - 2026-12-29
+
+### Added
+
+- **MLR Compare: Preview stretch**, under the list of open images (D427). It sets how the image you click is brightened in the preview, apart from the frames. It starts at **As in PixInsight**; None, Basic STF, Boosted STF and the slider are there too.
+
+### Changed
+
+- **MLR Compare shows an open linear image as it looks on PixInsight's screen** (D427), or with a basic stretch when it has none there. Before, the preview used the strength set for the frames, so with a strong one set there every image was far too bright.
+- **A frame's name is at first the name the image has in PixInsight** (D428), no longer its file's name.
+
+### Fixed
+
+- MLR Compare: a linear image could stay black, in the preview and as a frame. It was given the stretch of a rejection map that was open beside it, or it was taken for a stretched image because of a stretch that had been undone. Images with very few brightness levels got no stretch at all.
+- In all three scripts, steps that were undone in PixInsight no longer count as part of an image's history.
+
 ## [1.0.25] - 2026-12-29
 
 ### Added

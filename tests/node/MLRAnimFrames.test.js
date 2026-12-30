@@ -128,6 +128,8 @@ Test( "Compare: linear or not, by the background and by the history", () =>
    assert.equal( F.MLRAnimIsLinear( Stats( 0.01, 0.001 ), [ "ImageIntegration", "BlurXTerminator" ] ), true );
    assert.equal( F.MLRAnimIsLinear( Stats( 0.21, 0.01 ), [] ), false );
    assert.equal( F.MLRAnimIsLinear( Stats( 0.05, 0.001 ), [ "HistogramTransformation" ] ), false );
+   // so dark an image would be black: linear, whatever was done to it (D427)
+   assert.equal( F.MLRAnimIsLinear( Stats( 0.0005, 0.00001 ), [ "HistogramTransformation" ] ), true );
    const s = F.MLRAnimStatistics( [ Float32Array.from( [ 0, 0.2, 0.3, 0.4, 1 ] ) ] );
    Near( s.median, 0.3, 1e-6 );
    assert.equal( s.channels[0].count, 3 );
@@ -147,8 +149,19 @@ Test( "Compare: basic is PixInsight's screen stretch, boosted is brighter, and a
    Near( show( done, 0.4 ), 0.4, 1e-9 );
    Near( show( asked, 0.01 ), 0.75, 0.005 );
    assert.equal( F.MLRAnimStretches( [ frame( true, null ) ], { stretch: 0, linked: false, alike: true } )[0].amount, 0 );
-   // an even image has no noise to stretch by
-   assert.equal( F.MLRAnimStretches( [ { stretch: null, linear: true, stats: Stats( 0.01, 0 ), correction: false, light: null } ], o )[0].amount, 0 );
+   // an image of few levels can have a noise of 0: as in PixInsight, black stays at 0 then (D427)
+   for ( const alike of [ false, true ] )
+   {
+      const even = F.MLRAnimStretches( [ { stretch: null, linear: true, stats: Stats( 0.01, 0 ), correction: false, light: null } ], { stretch: BASIC, linked: false, alike } )[0];
+      assert.equal( even.amount, BASIC );
+      Near( show( even, 0.01 ), 0.25, 0.005 );
+      Near( show( even, 0.005 ), 0.144, 0.01 );
+   }
+   // an image without any light stays as it is, and so does an empty channel beside others
+   assert.equal( F.MLRAnimStretches( [ { stretch: null, linear: true, stats: Stats( 0, 0 ), correction: false, light: null } ], o )[0].amount, 0 );
+   const one = F.MLRAnimStretches( [ { stretch: null, linear: true, stats: { channels: [ { med: 0.01, sigma: 0.0005 }, { med: 0, sigma: 0 }, { med: 0, sigma: 0 } ], median: 0.0033 }, correction: false, light: null } ], o )[0];
+   Near( show( one, 0.01 ), 0.25, 0.005 );
+   assert.deepEqual( Plain( one.mapping.slice( 1 ).map( m => [ m.c0, m.m ] ) ), [ [ 0, 0.5 ], [ 0, 0.5 ] ] );
 } );
 
 Test( "Compare (D423): every amount from none to the strongest: the presets are the main window's, between them nothing jumps, and more is never darker where light is", () =>
@@ -203,12 +216,49 @@ Test( "Compare: images with the same background share one stretch, so what was c
    const frames = [ f( 0.0100, 0.0005 ), f( 0.0099, 0.0005 ), f( 0.0300, 0.0005 ), f( 0.0100, 0.0005, 3 ), f( 0.0100, 0.0500 ) ];
    const o = { stretch: BASIC, linked: false, alike: true };
    const alike = F.MLRAnimStretches( frames, o );
-   assert.deepEqual( Plain( alike.map( s => s.as ) ), [ 0, 0, 2, 3, 0 ] );
+   assert.deepEqual( Plain( alike.map( s => s.as ) ), [ 0, 0, 2, 3, 4 ] );
    assert.equal( alike[1].mapping, alike[0].mapping );
    assert.deepEqual( Plain( F.MLRAnimStretches( frames, Object.assign( {}, o, { alike: false } ) ).map( s => s.as ) ), [ 0, 1, 2, 3, 4 ] );
    // a frame shown twice changes nothing
    const twice = F.MLRAnimStretches( [ frames[0], frames[1], frames[1] ], o );
    assert.deepEqual( Plain( twice[0].mapping ), Plain( F.MLRAnimStretches( [ frames[0], frames[1] ], o )[0].mapping ) );
+} );
+
+Test( "Compare (D427): a map of rejected pixels, or another filter's master, does not share its stretch with a master; before and after do, also when the noise was smoothed", () =>
+{
+   let seed = 11;
+   const Noise = () => (seed = (seed*48271) % 2147483647)/2147483647 - 0.5;
+   const Make = ( med, sigma ) => new Float32Array( 60000 ).map( () => Math.max( 1e-7, med + 2*sigma*(Noise() + Noise() + Noise()) ) );
+   const As = ( ...all ) => Plain( F.MLRAnimStretches( all.map( a => ( { stretch: null, linear: true, stats: F.MLRAnimStatistics( [ a ] ), correction: false, light: null } ) ),
+                                                       { stretch: BASIC, linked: false, alike: true } ).map( s => s.as ) );
+   // the numbers of a real narrowband master and its map
+   const master = Make( 4.93e-4, 1.15e-5 );
+   assert.deepEqual( As( master, Make( 1.1e-2, 8.3e-3 ), Make( 2.2e-2, 1.66e-2 ) ), [ 0, 1, 2 ] );
+   // two filters of a nebula: the wide spread of the one is the nebula's light
+   assert.deepEqual( As( Make( 2e-3, 1e-3 ), Make( 5e-4, 1.5e-4 ) ), [ 0, 1 ] );
+   assert.deepEqual( As( master, master.map( ( v, q ) => (q % 200 < 80) ? v - 2e-5 : v ), master.map( ( v, q ) => (q < 2) ? v : (v + master[q - 1] + master[q - 2])/3 ) ), [ 0, 0, 0 ] );
+} );
+
+Test( "Compare (D427): the stretch on PixInsight's screen: the same picture, and how bright its automatic stretch makes the sky", () =>
+{
+   const none = [ 0.5, 0, 1, 0, 1 ];
+   const Auto = ( med, sigma, grey ) => { const c0 = med - 2.8*sigma; return [ F.MLRDisplayMTF( grey, med - c0 ), c0, 1, 0, 1 ]; };
+   assert.equal( F.MLRAnimScreen( [ none, none, none, none ], Stats( 0.01, 0.0005 ) ), null );
+   const s = F.MLRAnimScreen( [ Auto( 0.01, 0.0005, 0.15 ), none, none, none ], Stats( 0.01, 0.0005 ) );
+   Near( s.grey, 0.15, 1e-6 );
+   Near( F.MLRDisplayMapValue( 0.01, 0, s.mapping[0] ), 0.15, 0.002 );
+   // the basic one with the same grey is the same stretch
+   const b = F.MLRAnimMapping( [ Stats( 0.01, 0.0005 ) ], BASIC, false, 0.15 )[0];
+   Near( b.c0, s.mapping[0].c0, 1e-9 );
+   Near( b.m, s.mapping[0].m, 1e-9 );
+   // colours, one stretch for all and one each
+   const stats = { channels: [ { med: 0.02, sigma: 0.001 }, { med: 0.01, sigma: 0.0008 }, { med: 0.009, sigma: 0.0006 } ], median: 0.013 };
+   const one = Auto( 0.013, 0.0008, 0.2 );
+   Near( F.MLRAnimScreen( [ one, one, one, none ], stats ).grey, 0.2, 1e-6 );
+   Near( F.MLRAnimScreen( stats.channels.map( c => Auto( c.med, c.sigma, 0.3 ) ).concat( [ none ] ), stats ).grey, 0.3, 1e-6 );
+   // set by hand: shown, but it says nothing about the automatic one
+   const hand = F.MLRAnimScreen( [ [ 0.1, 0.002, 0.5, 0, 1 ] ], Stats( 0.01, 0.0005 ) );
+   assert.deepEqual( [ hand.grey, hand.white, hand.mapping[0].c0, hand.mapping[0].m ], [ 0, 0.5, 0.004, 0.1 ] );
 } );
 
 Test( "Compare: reflections over nearly half of an image do not part before and after: one stretch, the same sky equally bright, nothing cut off", () =>

@@ -18,13 +18,14 @@
  *
  *    session = new MLRAnimSession()
  *    session.list()                 session.images: { id, view, width, height,
- *                                   channels (1 or 3), file, stats, linear }
+ *                                   channels (1 or 3), file, stats, linear,
+ *                                   screen (MLRAnimScreen()) }
  *    session.frames                 [ MLRAnimFrame() ]; set session.region, look,
  *                                   longest and seconds as wanted
  *    session.prepare()              reads what the frames need
  *    session.pictures()             a Bitmap per frame, as it is written
  *    session.readImage( id )        reads an open image to look at it (D424)
- *    session.imagePicture( id )     { bitmap, amount }: the image, brightened
+ *    session.imagePicture( id )     { bitmap, how }: the image, as lookAmount says
  *    r = session.write( { folder, name, format, quality, rounds } )
  *
  * A frame's source is one image ([ id ]) or a correction ([ before, after ]).
@@ -222,6 +223,8 @@ var MLRAnimSession = class
       this.m_Planes = {};        // per part at the present region and size
       this.m_PlanesOf = "";
       this.m_Bitmaps = {};
+      this.lookAmount = null;    // the stretch of the open images looked at; null: as on PixInsight's screen
+      this.grey = 0;             // the sky's under PixInsight's automatic screen stretch, as seen last (0: never)
       this.m_Looked = [];        // the open images looked at: { id, planes }, the last one at the end
    }
 
@@ -248,8 +251,11 @@ var MLRAnimSession = class
          const stats = MLRAnimStatistics( MLRAnimSamples( image, channels ) );
          this.images.push( { id: view.id, view, width: image.width, height: image.height, channels, file: MLRAnimImageName( window ),
                              folder: (window.filePath.length > 0) ? File.extractDrive( window.filePath ) + File.extractDirectory( window.filePath ) : "",
-                             stats, linear: MLRAnimIsLinear( stats, MLRViewHistory( view ) ) } );
+                             stats, linear: MLRAnimIsLinear( stats, MLRViewHistory( view ) ), screen: MLRAnimScreen( view.stf, stats ) } );
       }
+      const greys = this.images.filter( q => q.linear && q.screen !== null && q.screen.grey > 0 ).map( q => q.screen.grey ).sort( ( a, b ) => a - b );
+      if ( greys.length > 0 )
+         this.grey = greys[Math.floor( greys.length/2 )];
       return this.images;
    }
 
@@ -275,11 +281,12 @@ var MLRAnimSession = class
    }
 
    /*
-    * A new frame of a source, not yet in the list.
+    * A new frame of a source, not yet in the list. It has the name that the image
+    * has in PixInsight (D428).
     */
    newFrame( source )
    {
-      return MLRAnimFrame( source, (source.length > 1) ? "Correction" : this.image( source[0] ).file );
+      return MLRAnimFrame( source, (source.length > 1) ? "Correction" : source[0] );
    }
 
    secondsOf( frame )
@@ -513,20 +520,35 @@ var MLRAnimSession = class
    }
 
    /*
-    * An open image that was read, without a name: a linear one with the stretch of
-    * the look, but never less than the basic one, or it would be black; images
-    * with the same background are brightened alike here too. Returns { bitmap,
-    * amount (of the stretch) }.
+    * How an open image is shown (D427): { mapping, white, how (in words) }. By
+    * itself a linear one as it is on PixInsight's screen, or, without a stretch
+    * there, with the basic one, its sky as bright as PixInsight makes it elsewhere;
+    * a stretched one as it is. With an amount set, any image has that.
+    */
+   m_LookStretch( q )
+   {
+      const amount = this.lookAmount;
+      const own = amount === null && q.stats.light === null;
+      if ( amount === null && !q.linear )
+         return { mapping: MLRAnimIdentity( q.channels ), white: 1, how: "" };
+      if ( amount === null && q.screen !== null )
+         return { mapping: q.screen.mapping, white: q.screen.white, how: "as in PixInsight" };
+      const s = MLRAnimStretches( [ { stretch: (amount !== null) ? amount : MLR_ANIM_BASIC, linear: true, stats: q.stats, correction: false, light: q.stats.light } ],
+                                  { stretch: 0, linked: false, alike: false } )[0];
+      return { mapping: (own && s.amount > 0) ? MLRAnimMapping( [ q.stats ], s.amount, false, this.grey ) : s.mapping, white: s.white, how: (s.amount > 0) ? "with " + MLRAnimAmountText( s.amount ) : "without a stretch" };
+   }
+
+   /*
+    * An open image that was read, without a name: { bitmap, how }.
     */
    imagePicture( id )
    {
       const q = this.image( id );
       const size = this.m_LookSize( q );
-      const s = MLRAnimStretches( this.images.map( i => ( { stretch: null, linear: i.linear, stats: i.stats, correction: false, light: i.stats.light } ) ),
-                                  Object.assign( {}, this.look, { stretch: Math.max( MLR_ANIM_BASIC, this.look.stretch ) } ) )[this.images.indexOf( q )];
+      const s = this.m_LookStretch( q );
       const bitmap = new Bitmap( size.width, size.height );
       MLRAnimPixels( this.m_LookPlanes( q ), s, size.width, size.height, new Uint32Array( bitmap.pixelData() ) );
-      return { bitmap, amount: s.amount };
+      return { bitmap, how: s.how };
    }
 
    /*

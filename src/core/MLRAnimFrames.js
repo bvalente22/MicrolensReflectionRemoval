@@ -34,7 +34,13 @@
 #define MLR_ANIM_SIDE_MAX           4000
 #define MLR_ANIM_REGION_MIN         16     // a smaller part is taken for a click
 #define MLR_ANIM_STRETCHED_MEDIAN   0.1    // a median above it: not linear
-#define MLR_ANIM_ALIKE_SIGMAS       3      // medians this near, in units of the larger noise: one stretch for both
+#define MLR_ANIM_DARK_MEDIAN        0.01   // a median below it: linear, whatever the history says
+#define MLR_ANIM_ALIKE_SIGMAS       3      // before and after: their medians are this near, in units of the larger noise,
+#define MLR_ANIM_ALIKE_NOISE        0.3    // and their noise differs by less than this part of it;
+#define MLR_ANIM_ALIKE_NEAR         0.25   // where the noise itself was changed: medians this near,
+#define MLR_ANIM_ALIKE_RATIO        10     // and noises within this factor
+#define MLR_ANIM_PRINT_MOST         16384  // differences of neighbouring samples that are kept to tell the noise by
+#define MLR_ANIM_SCREEN_CLIP        0.15   // PixInsight's automatic stretch puts its black point this near to its place (noises)
 #define MLR_ANIM_LIGHT_QUANTILE     0.999  // a correction's light at this quantile is shown white
 #define MLR_ANIM_LIGHT_FAINT        0.002  // of that light; below it there is none
 #define MLR_ANIM_LIGHT_EMPTY        0.33   // an image with more pixels of exactly 0 is a mask, not a sky
@@ -217,8 +223,8 @@ var MLRAnimReducer = class
 /*
  * The background of an image from samples of each channel: { channels: [ {
  * med, sigma, count } ], median (their mean), light (MLRAnimLight() of an image
- * that is black for a good part, as a mask of what was removed; else null) }.
- * Samples at 0 (borders) and at 1 (saturated) are left out.
+ * that is black for a good part, as a mask of what was removed; else null), print
+ * (MLRAnimPrint(), per channel) }. Samples at 0 (borders) and at 1 (saturated) are left out.
  */
 function MLRAnimStatistics( samples )
 {
@@ -237,7 +243,7 @@ function MLRAnimStatistics( samples )
       const s = MLRDisplayMedianSigma( kept, n );
       return { med: s.med, sigma: s.sigma, count: n };
    } );
-   return { channels, median: channels.reduce( ( s, c ) => s + c.med, 0 )/Math.max( 1, channels.length ),
+   return { channels, median: channels.reduce( ( s, c ) => s + c.med, 0 )/Math.max( 1, channels.length ), print: samples.map( a => MLRAnimPrint( a ) ),
             light: (empty > MLR_ANIM_LIGHT_EMPTY) ? MLRAnimLight( samples ) : null };
 }
 
@@ -247,7 +253,7 @@ function MLRAnimStatistics( samples )
  */
 function MLRAnimIsLinear( stats, processes )
 {
-   return stats.median <= MLR_ANIM_STRETCHED_MEDIAN && !processes.some( p => MLR_ANIM_STRETCHERS.indexOf( p ) >= 0 );
+   return stats.median < MLR_ANIM_DARK_MEDIAN || stats.median <= MLR_ANIM_STRETCHED_MEDIAN && !processes.some( p => MLR_ANIM_STRETCHERS.indexOf( p ) >= 0 );
 }
 
 /*
@@ -279,17 +285,57 @@ function MLRAnimLight( samples )
 }
 
 /*
- * Whether two images have the same background, so that one stretch shows how
- * they differ; stretched each for itself, a correction would half disappear.
- * Reflections that cover much of an image raise its median and even more its
- * noise, so the larger noise of the two is the measure.
+ * What the noise of an image is told by: differences of neighbouring samples.
+ */
+function MLRAnimPrint( samples )
+{
+   const step = Math.max( 2, Math.ceil( samples.length/MLR_ANIM_PRINT_MOST ) );
+   const out = new Float32Array( Math.floor( samples.length/step ) );
+   for ( let k = 0; k < out.length; ++k )
+      out[k] = samples[k*step + 1] - samples[k*step];
+   return out;
+}
+
+/*
+ * Whether two images have the same noise, as before and after a correction: from
+ * their prints in one channel.
+ */
+function MLRAnimSameNoise( a, b )
+{
+   if ( a === undefined || b === undefined || a.length !== b.length )
+      return false;
+   const x = new Float32Array( a.length );
+   const y = new Float32Array( a.length );
+   const d = new Float32Array( a.length );
+   let n = 0;
+   for ( let k = 0; k < a.length; ++k )
+      if ( a[k] !== 0 || b[k] !== 0 )
+      {
+         x[n] = Math.abs( a[k] );
+         y[n] = Math.abs( b[k] );
+         d[n++] = Math.abs( a[k] - b[k] );
+      }
+   return n > 0 && MLRDisplayMedianOf( d, n ) < MLR_ANIM_ALIKE_NOISE*Math.min( MLRDisplayMedianOf( x, n ), MLRDisplayMedianOf( y, n ) );
+}
+
+/*
+ * Whether two images are the same picture before and after something, so that one
+ * stretch must serve both: in every channel the same noise and medians not far
+ * apart, or, where the noise was changed, nearly the same median and a noise of
+ * the same order. The larger noise is the measure of the medians: reflections over
+ * a good part of an image raise both. It is not enough by itself: a map of rejected
+ * pixels, whose values spread widely, would be alike to any image (D427).
  */
 function MLRAnimAlike( a, b )
 {
    return a.channels.length === b.channels.length && a.channels.every( ( p, c ) =>
    {
       const q = b.channels[c];
-      return p.sigma > 0 && q.sigma > 0 && Math.abs( p.med - q.med ) <= MLR_ANIM_ALIKE_SIGMAS*Math.max( p.sigma, q.sigma );
+      const most = Math.max( p.sigma, q.sigma );
+      const least = Math.min( p.sigma, q.sigma );
+      const apart = Math.abs( p.med - q.med );
+      return least > 0 && apart <= MLR_ANIM_ALIKE_SIGMAS*most &&
+             (apart <= MLR_ANIM_ALIKE_NEAR*most && most <= MLR_ANIM_ALIKE_RATIO*least || MLRAnimSameNoise( (a.print || [])[c], (b.print || [])[c] ));
    } );
 }
 
@@ -344,25 +390,32 @@ function MLRAnimSetting( amount )
  * The mapping of an amount for images with the same background: the darkest of
  * their black points, so that none loses its shadows, and the middle of their
  * medians at the amount's grey. An image that is there twice does not count more.
- * From None to Basic the sky's grey rises evenly.
+ * From None to Basic the sky's grey rises evenly. grey: another grey of the sky
+ * than the amount's, from Basic on (none: the amount's).
  */
-function MLRAnimMapping( all, amount, linked )
+function MLRAnimMapping( all, amount, linked, grey )
 {
    const p = MLRAnimSetting( amount );
    const channels = all[0].channels.map( ( x, c ) =>
    {
       const q = all.map( s => s.channels[c] );
       const med = (Math.min( ...q.map( s => s.med ) ) + Math.max( ...q.map( s => s.med ) ))/2;
-      const sigma = (Math.min( ...q.map( s => s.med + p.c*s.sigma ) ) - med)/p.c;
+      // (without noise, as in an image of few levels, black stays at 0)
+      const sigma = q.every( s => s.sigma > 0 ) ? (Math.min( ...q.map( s => s.med + p.c*s.sigma ) ) - med)/p.c : -med/p.c;
       return { med0: med, sigma0: sigma, med1: med, sigma1: sigma, sBar: 0 };
    } );
-   const full = MLRDisplayMapping( { channels }, { low: -1, c: p.c, B: p.B, w: 0 }, linked );
+   const full = MLRDisplayMapping( { channels }, { low: -1, c: p.c, B: (grey > 0) ? grey : p.B, w: 0 }, linked );
+   // (an empty channel stays as it is)
+   if ( !linked )
+      full.forEach( ( m, c ) => { if ( !(channels[c].med0 > 0) ) { m.c0 = 0; m.m = 0.5; } } );
    if ( p.share === 1 )
       return full;
    const mean = channels.reduce( ( s, c ) => s + c.med0, 0 )/channels.length;
    return full.map( ( m, c ) =>
    {
       const med = linked ? mean : channels[c].med0;
+      if ( !(med > 0) )
+         return m;
       const c0 = p.share*m.c0;
       return { c0, m: MLRDisplayMTF( med + p.share*(p.B - med), med - c0 ), w: 0, sBar: 0 };
    } );
@@ -397,7 +450,7 @@ function MLRAnimStretches( frames, o )
                m.m = MLRDisplayMTF( light, f.light.typical );
          return { amount, mapping, white: (f.light.white > 0) ? f.light.white : 1, as: k };
       }
-      if ( amount === 0 || f.stats.channels.some( c => !(c.sigma > 0) ) )
+      if ( amount === 0 || !f.stats.channels.some( c => c.med > 0 ) )
          return { amount: 0, mapping: MLRAnimIdentity( n ), white: 1, as: k };
       const out = { amount, mapping: null, white: 1, as: k };
       const group = o.alike ? groups.find( g => g.amount === amount && MLRAnimAlike( g.all[0], f.stats ) ) : undefined;
@@ -418,6 +471,27 @@ function MLRAnimStretches( frames, o )
          out.mapping = mapping;
    }
    return result;
+}
+
+/*
+ * The stretch an image has on PixInsight's screen, from its rows [ midtones,
+ * black, white, .. ], or null when it has none. Returns { mapping, white, grey
+ * (the sky's, when the stretch is one that PixInsight's automatic screen stretch
+ * makes, else 0: users set how bright that one makes the sky) }.
+ */
+function MLRAnimScreen( stf, stats )
+{
+   const rows = stats.channels.map( ( c, k ) => stf[k] );
+   if ( rows.every( r => r[0] === 0.5 && r[1] === 0 && r[2] === 1 ) || rows.some( r => !(r[2] > r[1]) ) )
+      return null;
+   const white = Math.max( ...rows.map( r => r[2] ) );
+   const n = rows.length;
+   const one = rows.every( r => r[0] === rows[0][0] && r[1] === rows[0][1] );
+   const Mean = key => stats.channels.reduce( ( s, c ) => s + c[key], 0 )/n;
+   const sky = one ? [ { med: Mean( "med" ), sigma: Mean( "sigma" ) } ] : stats.channels;
+   const auto = white === 1 && sky.every( ( s, k ) => s.sigma > 0 && Math.abs( (rows[k][1] - s.med)/s.sigma - MLR_DISPLAY_PRESETS[1].c ) < MLR_ANIM_SCREEN_CLIP );
+   return { mapping: rows.map( r => ( { c0: r[1]/white, m: r[0], w: 0, sBar: 0 } ) ), white,
+            grey: auto ? sky.reduce( ( t, s, k ) => t + MLRDisplayMTF( rows[k][0], s.med - rows[k][1] ), 0 )/sky.length : 0 };
 }
 
 function MLRAnimIdentity( n )

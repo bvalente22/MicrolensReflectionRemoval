@@ -211,7 +211,7 @@ function Synthetic()
       Assert( Math.abs( dlg.session.image( "ba_small" ).stats.median - sky ) < 0.1*sky, "16 bits: " + dlg.session.image( "ba_small" ).stats.median );
       return kinds.join( ", " );
    } );
-   Check( "a click on an open image shows it whole: a linear one stretched, also when linear images are left as they are; the slider moves it (D424)", () =>
+   Check( "a click on an open image shows it whole, a linear one stretched, whatever 3 Look says; its own slider moves it (D424, D427)", () =>
    {
       const Sky = () => Mean( dlg.preview.bitmap, 130, 130, 0 );
       const Look = id =>
@@ -226,16 +226,28 @@ function Synthetic()
       Assert( dlg.frameLabel.text === "Open image: ba_before, shown with Basic STF", dlg.frameLabel.text );
       const seen = [ Sky() ];
       Assert( Mean( a, BX + 300, BY - 60, 0 ) > seen[0] + 30, "its reflection" );
-      dlg.setLook( "stretch", 50 );
-      dlg.refresh();
-      seen.push( Sky() );
-      dlg.setLook( "stretch", 0 );
-      dlg.refresh();
-      seen.push( Sky() );
+      for ( const v of [ 50, 0 ] )
+      {
+         dlg.setLook( "stretch", v );
+         dlg.refresh();
+         Assert( Sky() === seen[0] && dlg.looking === "ba_before", "3 Look at " + v + " changed it: " + Sky() );
+      }
       dlg.setLook( "stretch", MLR_ANIM_BASIC );
-      Assert( seen[1] > seen[0] + 60 && seen[2] === seen[0], "with the slider: " + seen.map( v => v.toFixed( 1 ) ).join() );
+      const Item = () => dlg.openStretch.combo.itemText( dlg.openStretch.combo.currentItem );
+      Assert( Item() === "As in PixInsight" && dlg.openStretch.slider.value === 25, "its control: " + Item() );
+      for ( const v of [ 50, 0, 25 ] )
+      {
+         dlg.openStretch.slider.value = v;
+         dlg.openStretch.slider.onValueUpdated( v );
+         dlg.refresh();
+         seen.push( Sky() );
+      }
+      Assert( seen[1] > seen[0] + 60 && seen[2] < 2 && seen[3] === seen[0] && Item() === "Basic STF", "with its slider: " + seen.map( v => v.toFixed( 1 ) ).join() );
+      dlg.openStretch.slider.onMouseDoubleClick();
+      dlg.refresh();
+      Assert( Item() === "As in PixInsight" && dlg.session.lookAmount === null && Sky() === seen[0], "after the double-click: " + Item() );
       Look( "ba_after" );
-      Assert( Sky() === seen[0], "before and after are not brightened alike" );
+      Assert( Math.abs( Sky() - seen[0] ) < 8, "after: " + Sky() );
       const small = Look( "ba_small" );
       Assert( small.width === 500 && small.height === 400, "the small one: " + small.width );
       Look( "ba_stretched" );
@@ -256,6 +268,87 @@ function Synthetic()
       dlg.refresh();
       Assert( dlg.looking === null && dlg.preview.bitmap === null && dlg.frameLabel.text === "", "none" );
       return seen.map( v => v.toFixed( 1 ) ).join( ", " );
+   } );
+   Check( "an open image looks as on PixInsight's screen; one without a stretch there gets a basic one with as bright a sky; an undone stretch does not count; a rejection map beside it changes nothing (D427)", () =>
+   {
+      const made = [];
+      const Make = ( id, planes ) => { const w = NewWindow( id, BW, BH, planes ); made.push( w ); return w.mainView; };
+      const Auto = ( view, grey ) =>
+      {
+         const med = view.image.median();
+         const c0 = med - 2.8*1.4826*view.image.MAD( med );
+         const one = [ Math.mtf( grey, med - c0 ), c0, 1, 0, 1 ];
+         const none = [ 0.5, 0, 1, 0, 1 ];
+         view.stf = [ one, one, one, none ];
+      };
+      const shown = Make( "ca_shown", [ Plane( BW, BH, sky, ghost, 1 ) ] );
+      Auto( shown, 0.15 );
+      Make( "ca_plain", [ Plane( BW, BH, 1.7*sky, 0, 8 ) ] );
+      // a map: wide values around a median 20 times the master's
+      let s = 5;
+      const Random = () => { s = (s*48271) % 2147483647; return s/2147483647; };
+      Make( "ca_map", [ new Float32Array( BW*BH ).map( () => 0.001 + 0.08*Random() ) ] );
+      const undone = Make( "ca_undone", [ Plane( BW, BH, sky, 0, 9 ) ] );
+      const H = new HistogramTransformation;
+      H.H = [ [ 0, 0.5, 1, 0, 1 ], [ 0, 0.5, 1, 0, 1 ], [ 0, 0.5, 1, 0, 1 ], [ 0.0018, 0.001, 1, 0, 1 ], [ 0, 0.5, 1, 0, 1 ] ];
+      H.executeOn( undone );
+      Assert( MLRViewHistory( undone ).indexOf( "HistogramTransformation" ) >= 0 && MLRViewHistoryXML( undone ).indexOf( "HistogramTransformation" ) > 0, "the step that was made" );
+      undone.historyIndex = undone.historyIndex - 1;
+      Assert( MLRViewHistory( undone ).indexOf( "HistogramTransformation" ) < 0 && MLRViewHistoryXML( undone ).indexOf( "HistogramTransformation" ) < 0, "the step that was undone: " + MLRViewHistory( undone ).join() );
+      // few levels: more than half of the pixels have one value
+      Make( "ca_levels", [ Plane( BW, BH, sky, 0, 10 ).map( v => Math.max( 1, Math.round( v*500 ) )/500 ) ] );
+      const d = new MLRCompareDialog( { auto: false } );
+      try
+      {
+         d.setLook( "stretch", 51 );
+         d.setLook( "linked", true );
+         d.start();
+         const out = {};
+         for ( const q of d.session.images.filter( i => i.id.startsWith( "ca_" ) || i.id === "ba_before" ) )
+         {
+            d.lookAt( q.id );
+            d.refresh();
+            out[q.id] = [ Mean( d.preview.bitmap, 130, 130, 0 ), d.frameLabel.text ];
+            d.preview.bitmap.save( s_OutDir + "/open-" + q.id + ".png" );
+         }
+         const note = JSON.stringify( out );
+         Assert( Math.abs( d.session.grey - 0.15 ) < 0.003, "the grey: " + d.session.grey );
+         for ( const id of [ "ca_shown", "ca_plain", "ca_undone", "ba_before" ] )
+            Assert( Math.abs( out[id][0] - 0.15*255 ) < 8, id + ": " + note );
+         Assert( out.ca_shown[1] === "Open image: ca_shown, shown as in PixInsight" && out.ca_plain[1] === "Open image: ca_plain, shown with Basic STF", note );
+         Assert( d.session.image( "ca_undone" ).linear && out.ca_levels[0] > 20, note );
+         // the map as a frame beside the master
+         d.addImages( [ "ba_before", "ca_map" ] );
+         d.refresh();
+         Assert( d.session.stretches()[1].as === 1 && Mean( d.pictures[0], 130, 130, 0 ) > 130, "as frames: " + Mean( d.pictures[0], 130, 130, 0 ) );
+         return note;
+      }
+      finally
+      {
+         d.m_Closing();
+         Settings.remove( MLRPersistenceKey( "Compare/State" ) );
+         for ( const w of made )
+            w.forceClose();
+      }
+   } );
+   Check( "a frame has the image's name in PixInsight, not its file's (D428)", () =>
+   {
+      const w = NewWindow( "da_name", 300, 200, [ Plane( 300, 200, sky, 0, 3 ) ] );
+      const file = s_OutDir + "/a_long_file_name.xisf";
+      try
+      {
+         w.saveAs( file, false, false, false, false );
+         w.mainView.id = "HA";
+         const s = new MLRAnimSession();
+         s.list();
+         Assert( s.image( "HA" ).file === "a_long_file_name" && s.newFrame( [ "HA" ] ).caption === "HA", s.image( "HA" ).file + " " + s.newFrame( [ "HA" ] ).caption );
+      }
+      finally
+      {
+         w.forceClose();
+         if ( File.exists( file ) )
+            File.remove( file );
+      }
    } );
    Check( "an open image is read without locking the panel: a double-click adds it, another click goes on to that one", () =>
    {
@@ -369,7 +462,8 @@ function Synthetic()
       Back( "the names' place", () => dlg.setLook( "place", "bottomLeft" ), null );
       Back( "Whole image", () => dlg.setWhole(), null );
       Back( "a step", () => dlg.step( -1 ), null );
-      Back( "the stretch", () => dlg.setLook( "stretch", MLR_ANIM_BASIC ), "ba_after" );
+      Back( "the frames' stretch", () => dlg.setLook( "stretch", MLR_ANIM_BASIC ), null );
+      Back( "the preview's stretch", () => dlg.setLookAmount( null ), "ba_after" );
       PickFrames( [ 2 ] );
       Assert( Shown() === "3" && dlg.session.frames.every( f => f.seconds === null ), "at the end" );
    } );
