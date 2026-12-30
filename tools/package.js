@@ -75,7 +75,8 @@ const DESCRIPTION = "Removes the reflection pattern that a camera window or a fi
                     "adjust the correction before it is applied. A second script, MLR FixStarGlow, evens out the colour of a " +
                     "corrected star's glow in the combined colour image; a third one, MLR Compare, makes an animated picture of " +
                     "images before and after a correction. Copyright (c) 2026 Brian Valente. MIT License.";
-const REPOSITORY = ID + ": a PixInsight script that removes the microlens reflection pattern around bright stars.";
+const REPOSITORY = ID + ", MLR FixStarGlow and MLR Compare: three PixInsight scripts, with their documentation, for the microlens " +
+                   "reflection pattern around bright stars.";
 
 // ----------------------------------------------------------------------------
 // the icon (D274)

@@ -1,32 +1,80 @@
 # MicrolensReflectionRemoval
 
-A PixInsight script that removes the reflection pattern that a camera window or a filter adds around bright stars on linear images: a lattice of faint discs, often ring-shaped, lined up with the sensor, and a larger ghost disc about the star. The sensor's microlens grid diffracts the starlight, and the window or the filter in front of the sensor reflects it back.
+Three PixInsight scripts for the reflections that a camera window or a filter adds around bright stars. The first one removes the pattern from your linear images, the second one evens out the star's glow in the combined colour image, and the third one shows what a correction did.
 
-The tool finds the pattern, fits a physical model of it, and shows the correction in a preview, where you can check and adjust it. It changes the image only when you press **Apply**, and it subtracts only the model, so the stars, nebula and noise underneath stay as they were.
+![An animation of three frames: a bright star with a grid of ring-shaped reflections around it, the same image after the correction, and the reflections that were removed.](docs/figures/readme-animation.gif)
 
-**Status:** the versions so far (from 1.0.0; [`CHANGELOG.md`](CHANGELOG.md) lists them) are unsigned test versions, installed by hand. The update repository is not published yet. The tool's window shows its version in the title and beside the buttons at the bottom.
+*Before, after, and what was removed. MicrolensReflectionRemoval corrected this made-up H-alpha image, with the angles of the telescope's vanes known from a profile, and MLR Compare made the animation.*
+
+## The three scripts
+
+All three are under **Script > MLR** in PixInsight, and each has a **Help** button that opens its documentation.
+
+| Script | What it does | Run it on |
+|---|---|---|
+| [MicrolensReflectionRemoval](#microlensreflectionremoval-1) | Removes the grid of faint reflections around a bright star | The linear image of each filter, or a one-shot-colour image, straight from integration |
+| [MLR FixStarGlow](#mlr-fixstarglow) | Evens out the colour of the glow around a corrected star | The linear colour image made from the corrected ones |
+| [MLR Compare](#mlr-compare) | Makes an animated picture of images before and after a correction | Any images that are open, linear or stretched |
+
+### MicrolensReflectionRemoval
+
+The sensor's microlens grid diffracts the light of a bright star, and the camera window or the filter in front of the sensor reflects it back. The result is a lattice of faint discs, often ring-shaped, lined up with the sensor, and sometimes a larger ghost disc around the star.
+
+- **It finds the pattern by itself** and fits a physical model of it, with the hole and the vane shadows of a reflector.
+- **You check it first.** The preview shows the image before and after, what is removed and what is left over, and you can adjust the whole pattern or a single reflection.
+- **It subtracts only the model,** so the stars, nebula and noise underneath stay. The image changes only when you press **Apply**.
+
+![The window of MicrolensReflectionRemoval: on the left the image with the outlines of 24 reflections found around a bright star, on the right the steps from Set Up to Background Floor.](docs/figures/readme-window.jpg)
+
+Documentation: [quick start](docs/quick-start.md) (one page, the steps in order) and [user guide](docs/user-guide.md) (every control).
+
+### MLR FixStarGlow
+
+A little is left of the reflections in each filter's image, and it differs from filter to filter. In the combined colour image it shows as green, purple or orange patches in the star's glow. This script measures the star's own colour close to the star and brings the rest of the glow to it. The star itself, its spikes and the other stars stay as they are, and so does the colour of the nebula, as far as the script can tell it from the glow.
+
+![Three pictures of a star's glow: before, with green and orange parts; after, with one even colour; and the colour that the script changed.](docs/figures/fsg-views.jpg)
+
+![The window of MLR FixStarGlow: the image with a circle around the star's glow, and the controls for the amount, the green, the nebula and the reach.](docs/figures/fsg-window.jpg)
+
+Documentation: [MLR FixStarGlow](docs/fixstarglow.md).
+
+### MLR Compare
+
+A correction is hard to judge in two pictures side by side. This script shows them in the same place, one after the other, and writes an animated WebP or GIF, or a WebM video, for a web page or a forum.
+
+- **It takes any open images,** linear or stretched, grey or in colour, of different sizes. Linear images are brightened for the picture only.
+- **It can make a frame of the correction alone,** and can leave the stars out with a star removal tool you have installed in PixInsight.
+- **Each frame** has its own time, name and stretch.
+
+![The window of MLR Compare: the first frame of an animation on the left, and on the right the open images, the frames and their look.](docs/figures/compare-window.jpg)
+
+Documentation: [MLR Compare](docs/compare.md).
+
+## Status
+
+These are test versions, not signed yet and installed by hand; the update repository is not online yet. [`CHANGELOG.md`](CHANGELOG.md) lists what is new in each version. Every window shows its version at the bottom. The images on this page are made up, and no real photograph is among them.
 
 ## Requirements
 
 - PixInsight 1.9.6.
-- A linear image, mono or debayered colour, best a master straight from integration or a single calibrated exposure. The [user guide](docs/user-guide.md) says which image to give it.
+- For MicrolensReflectionRemoval, a linear image, mono or debayered colour, best a master straight from integration or a single calibrated exposure. The [user guide](docs/user-guide.md) says which image to give it.
 - Made and tested on Windows. Nothing in the tool is particular to Windows, but it has not been tried on macOS or Linux.
 
 ## Installing
 
-**From the update repository** (once it is published): in PixInsight, open **Resources > Updates > Manage Repositories**, press **Add** and enter the address:
+**From the update repository.** One package holds all three scripts and their documentation. The address will be the one below, but **it is not online yet**:
 
 ```
-<the update repository's address, given with the first public release>
+https://bvalente22.github.io/MicrolensReflectionRemoval
 ```
 
-Then use **Resources > Updates > Check for Updates**, and restart PixInsight when it asks. The tool is under **Script > MLR > MicrolensReflectionRemoval**, and its documentation opens from the dialog's Help button and from PixInsight's documentation browser. A second script in the same menu, **MLR FixStarGlow**, evens out the colour of a corrected star's glow in the combined colour image; it has a documentation page and a Help button of its own. A third one, **MLR Compare**, makes an animated picture (WebP or GIF) of images before and after a correction, to show what it did.
+Once it is, open **Resources > Updates > Manage Repositories** in PixInsight, press **Add** and enter the address. Then use **Resources > Updates > Check for Updates**, and restart PixInsight when it asks. The three scripts are then under **Script > MLR**, and their pages are in PixInsight's documentation browser.
 
 **A test version by hand:** unzip it into a folder of your own, then in **Script > Feature Scripts...** press **Add** and choose the folder `src/scripts/MicrolensReflectionRemoval` inside it.
 
-## The guide
+## Network and files
 
-For the short version, one page of steps in order, see [`docs/quick-start.md`](docs/quick-start.md). The user guide is [`docs/user-guide.md`](docs/user-guide.md). PixInsight shows both as one page of its documentation, the quick start first, once the tool is installed from the update repository. The second script's page is [`docs/fixstarglow.md`](docs/fixstarglow.md): when to run it, the steps in order, and every control. The third script's is [`docs/compare.md`](docs/compare.md). The user guide covers which image to give the tool, a first run, every control, the outputs, the messages, what is kept on your computer (the tool uses the network for one thing only: to download sky survey pictures of the field, which you can switch off), and the limits.
+Only MicrolensReflectionRemoval uses the network, and for one thing: it downloads sky survey pictures of the field, which you can switch off. The user guide says [what is kept on your computer](docs/user-guide.md#what-is-kept-on-your-computer).
 
 ## For developers
 
@@ -42,4 +90,4 @@ node tests/node/run.js Numerics   # only test files whose name contains "Numeric
 
 ## Licence
 
-MIT. See [`LICENSE`](LICENSE). The script uses the PixInsight JavaScript Runtime API, but it contains no PixInsight source code.
+MIT. See [`LICENSE`](LICENSE). The scripts use the PixInsight JavaScript Runtime API, but they contain no PixInsight source code.
