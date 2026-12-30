@@ -34,6 +34,10 @@
  * image that needs it, and what it gives is kept as long as the session. A
  * correction is always made of the images as they are: their stars cancel, and
  * the process, run on each, would add its own errors around bright stars.
+ *
+ * A frame can have the main script's contrast in place of a stretch (D446,
+ * MLRAnimContrast.js). What it is measured on is the same for all frames of the
+ * same picture: every such image, whole, in the size of m_LookSize().
  */
 
 #ifndef __MLRCompareSession_js
@@ -42,10 +46,12 @@
 #include <pjsr/TextAlign.jsh>
 #include "MLRImageAccess.js"
 #include "MLRStarRemoval.js"
+#include "../core/MLRAnimContrast.js"
 #include "../core/MLRAnimFrames.js"
 #include "../core/MLRAnimGif.js"
 #include "../core/MLRAnimWebM.js"
 #include "../core/MLRAnimWebP.js"
+#include "../core/MLRGlowStars.js"
 
 #define MLR_ANIM_SAMPLE_ROWS     256       // the background: from this many rows
 #define MLR_ANIM_SAMPLE_COLUMNS  1024      // and this many pixels of each
@@ -56,6 +62,7 @@
 #define MLR_ANIM_CAPTION_BOX     0xb0000000
 #define MLR_ANIM_LOOK_SIDE       1200      // an open image is looked at in this size at most
 #define MLR_ANIM_LOOK_KEPT       8         // and so many of them stay read
+#define MLR_ANIM_GRAIN_STRIPS    64        // the grain is measured in so many strips of an image
 
 /*
  * most: the largest quality (0: it has none); video: it ends, after so many
@@ -69,11 +76,12 @@ var MLR_ANIM_FORMATS = [ { key: "webp", text: "Animated WebP", extension: ".webp
 /*
  * A frame of a source, with its caption; seconds and stretch null: as set for
  * all frames; starless: shown without its stars (one image only); named: whether
- * the caption was given its " starless" by the script (MLRAnimSetStarless()).
+ * the caption was given its " starless" by the script (MLRAnimSetStarless());
+ * contrast: its strength, 0 ... 100, or null: brightened by the stretch.
  */
 function MLRAnimFrame( source, caption )
 {
-   return { source: source.slice(), seconds: null, stretch: null, starless: false, named: false, caption };
+   return { source: source.slice(), seconds: null, stretch: null, starless: false, named: false, contrast: null, caption };
 }
 
 /*
@@ -111,6 +119,41 @@ function MLRAnimSamples( image, channels )
       out.push( a );
    }
    return out;
+}
+
+/*
+ * The grain of an image's channel (MLRContrastNoise()), from strips of it: that
+ * function reads the first 4 of every 16 rows, so only those are read here, and
+ * the others stay 0.
+ */
+function MLRAnimGrain( image, c )
+{
+   const w = image.width;
+   const h = image.height;
+   const n = Math.min( MLR_ANIM_GRAIN_STRIPS, Math.floor( h/16 ) );
+   const a = new Float32Array( w*(16*n + 4) );
+   for ( let j = 0; j < n; ++j )
+   {
+      const y = Math.floor( (j + 0.5)*(h - 4)/n );
+      a.set( image.toFloat32Array( 0, y, w, y + 4, c ), 16*j*w );
+   }
+   return MLRContrastNoise( a, w, 16*n + 4 );
+}
+
+/*
+ * What a corrected image says of its reflections (MLR:Sources, MLR:Ghost), for
+ * the contrast: { radius, centres } in its pixels; null: it says nothing.
+ */
+function MLRAnimKnown( view )
+{
+   if ( !view.hasProperty( "MLR:Sources" ) )
+      return null;
+   const note = MLRGlowNoteFromProperties( { id: view.id, width: view.image.width, height: view.image.height },
+                                           { sources: MLRJSONProperty( view, "MLR:Sources" ), ghosts: MLRJSONProperty( view, "MLR:Ghost" ), adjust: null } );
+   if ( note === null )
+      return null;
+   const radius = Math.max( ...note.stars.map( s => (s.disc > 0) ? s.disc : Math.max( 0, ...s.ghosts.map( g => g.R ) ) ) );
+   return (radius > 0) ? { radius, centres: note.stars.map( s => ( { x: s.x, y: s.y } ) ) } : null;
 }
 
 /*
@@ -223,6 +266,9 @@ var MLRAnimSession = class
       this.m_Planes = {};        // per part at the present region and size
       this.m_PlanesOf = "";
       this.m_Bitmaps = {};
+      this.m_Fields = {};        // the contrast's fixed part, by m_FieldFor()'s keys
+      this.m_Levels = {};        // and as the pictures need it at m_LevelsOf
+      this.m_LevelsOf = "";
       this.lookAmounts = { linear: MLR_ANIM_BASIC, stretched: 0 };   // the stretch of the open images looked at, per kind (D429)
       this.m_Looked = [];        // the open images looked at: { id, planes }, the last one at the end
    }
@@ -376,7 +422,7 @@ var MLRAnimSession = class
       {
          const q = p.image;
          // (a frame may have got its stars back, when an image before failed)
-         if ( !p.starless || this.m_Planes[p.key] !== undefined || this.m_Stars[p.key] !== undefined ||
+         if ( !p.starless || this.m_Stars[p.key] !== undefined || (this.m_Planes[p.key] !== undefined && !this.m_FieldWants( q.id )) ||
               !this.frames.some( f => f.starless && f.source.indexOf( q.id ) >= 0 ) )
             continue;
          MLRHeartbeat( "stars" );
@@ -416,7 +462,8 @@ var MLRAnimSession = class
     */
    ready()
    {
-      return this.frames.length === 0 || (this.m_PlanesOf === this.m_Place() && this.m_Parts().every( p => this.m_Planes[p.key] !== undefined ));
+      return this.frames.length === 0 || (this.m_PlanesOf === this.m_Place() && this.m_Parts().every( p => this.m_Planes[p.key] !== undefined ) &&
+                                          this.frames.every( f => f.contrast === null || this.m_Fields[this.m_FieldFor( f ).key] !== undefined ));
    }
 
    /*
@@ -469,6 +516,106 @@ var MLRAnimSession = class
          const looked = (!p.starless && place === this.m_LookPlace( p.image )) ? this.m_Looked.find( l => l.id === p.image.id ) : undefined;
          this.m_Planes[p.key] = (looked !== undefined) ? looked.planes : this.m_Read( p.image, p.starless ? this.m_Stars[p.key] : null, canvas, region, out );
       }
+      for ( const f of this.frames )
+         if ( f.contrast !== null )
+            this.m_MeasureField( this.m_FieldFor( f ) );
+   }
+
+   // -------------------------------------------------------------------------
+   // Contrast (D446)
+   // -------------------------------------------------------------------------
+
+   /*
+    * What a frame's contrast is measured on: { images (those of the frames that
+    * show the same picture as this one, or with look.alike off this one alone;
+    * for a correction, both of its images in any case), without (the ids of those
+    * whose stars were taken out, when the frame has none), key }.
+    */
+   m_FieldFor( frame )
+   {
+      const own = frame.source.map( id => this.image( id ) );
+      const last = own[own.length - 1];
+      const images = own.concat( this.look.alike ? this.m_Used().filter( q => own.indexOf( q ) < 0 && q.width === last.width && q.height === last.height &&
+                                                                              MLRAnimAlike( last.stats, q.stats ) ) : [] );
+      const ids = images.map( q => q.id ).sort();
+      const without = frame.starless ? ids.filter( id => this.frames.some( f => f.starless && f.source[0] === id ) ) : [];
+      return { images: ids.map( id => this.image( id ) ), without, key: JSON.stringify( [ ids, without, frame.starless ? this.starTool : "" ] ) };
+   }
+
+   /*
+    * Whether an image without its stars is still needed, whole, for a contrast.
+    */
+   m_FieldWants( id )
+   {
+      return this.frames.some( f =>
+      {
+         const w = (f.starless && f.contrast !== null) ? this.m_FieldFor( f ) : null;
+         return w !== null && w.without.indexOf( id ) >= 0 && this.m_Fields[w.key] === undefined;
+      } );
+   }
+
+   /*
+    * Measures the fixed part of a contrast (MLRAnimContrastField()), once.
+    */
+   m_MeasureField( w )
+   {
+      if ( this.m_Fields[w.key] !== undefined )
+         return;
+      const q = w.images[0];
+      const size = this.m_LookSize( q );
+      const planes = w.images.map( p =>
+      {
+         this.readImage( p.id );
+         return this.m_LookPlanes( p );
+      } );
+      MLRHeartbeat( "contrast" );
+      const noise = planes[0].map( ( p, c ) => Math.max( ...w.images.map( i => MLRAnimGrain( i.view.image, c ) ) ) );
+      const known = w.images.map( i => MLRAnimKnown( i.view ) ).find( k => k !== null );
+      let starless = null;
+      if ( w.without.length > 0 )
+      {
+         // (the corrected one itself where it is there)
+         const least = MLRAnimDifference( planes, noise ).corrected;
+         const id = (w.without.indexOf( w.images[least].id ) >= 0) ? w.images[least].id : w.without[0];
+         const canvas = MLRAnimCanvas( [ q ] );
+         starless = { of: w.images.findIndex( i => i.id === id ),
+                      planes: this.m_Read( this.image( id ), this.m_Stars[this.m_PartKey( id, true )], canvas, MLRAnimRegion( canvas, null ), size ) };
+      }
+      MLRHeartbeat( "contrast" );
+      this.m_Fields[w.key] = MLRAnimContrastField( planes, { width: size.width, height: size.height, scale: q.width/size.width, noise,
+                                                             known: (known !== undefined) ? known : null, starless } );
+   }
+
+   /*
+    * A frame's pixels with its contrast; black where its image is not.
+    */
+   m_ContrastPixels( frame, size, out )
+   {
+      const w = this.m_FieldFor( frame );
+      const field = this.m_Fields[w.key];
+      const linked = this.look.linked === true;
+      const region = this.shownRegion();
+      const q = this.image( frame.source[0] );
+      const place = MLRAnimPlace( this.canvas(), q );
+      const scale = region.width/size.width;
+      const Range = ( from, length, most ) => [ Math.max( 0, Math.min( most, Math.ceil( from/scale - 1e-6 ) ) ), Math.max( 0, Math.min( most, Math.floor( (from + length)/scale + 1e-6 ) ) ) ];
+      const [ x0, x1 ] = Range( place.x - region.x, q.width, size.width );
+      const [ y0, y1 ] = Range( place.y - region.y, q.height, size.height );
+      const { planes } = this.m_PlanesFor( frame );
+      const shown = planes.map( () => new Float32Array( size.width*size.height ) );
+      if ( x1 > x0 && y1 > y0 )
+      {
+         const tile = { x0: x0 + (region.x - place.x)/scale, y0: y0 + (region.y - place.y)/scale, width: x1 - x0, height: y1 - y0, scale };
+         const at = JSON.stringify( [ w.key, tile, linked ] );
+         if ( this.m_Levels[at] === undefined )
+            this.m_Levels[at] = MLRContrastLevels( field, tile, linked );
+         MLRAnimContrastPlanes( planes.map( p => MLRAnimPart( p, size.width, x0, y0, x1, y1 ) ), this.m_Levels[at], field, tile, frame.contrast, frame.source.length > 1 ).forEach( ( p, c ) =>
+         {
+            for ( let y = y0; y < y1; ++y )
+               shown[c].set( p.subarray( (y - y0)*tile.width, (y - y0 + 1)*tile.width ), y*size.width + x0 );
+         } );
+      }
+      MLRDisplayRenderARGB( shown, null, null, size.width, size.height, out, { linearRange: [ 0, 1 ] } );
    }
 
    // -------------------------------------------------------------------------
@@ -588,6 +735,12 @@ var MLRAnimSession = class
     */
    pictures()
    {
+      const levelsOf = JSON.stringify( [ this.m_PlanesOf, this.look.linked, this.frames.map( f => (f.contrast !== null) ? this.m_FieldFor( f ).key : "" ) ] );
+      if ( levelsOf !== this.m_LevelsOf )
+      {
+         this.m_Levels = {};
+         this.m_LevelsOf = levelsOf;
+      }
       const size = this.size();
       const s = this.stretches();
       const captions = this.look.names ? this.frames.map( f => f.caption ) : [];
@@ -595,7 +748,8 @@ var MLRAnimSession = class
       const kept = {};
       const out = this.frames.map( ( f, k ) =>
       {
-         const key = JSON.stringify( [ this.m_PlanesOf, f.source.map( id => this.m_PartKey( id, f.starless ) ), s[k].mapping, s[k].white,
+         const key = JSON.stringify( [ this.m_PlanesOf, f.source.map( id => this.m_PartKey( id, f.starless ) ),
+                                       (f.contrast !== null) ? [ f.contrast, this.look.linked, this.m_FieldFor( f ).key ] : [ s[k].mapping, s[k].white ],
                                        (px > 0) ? [ f.caption, px, this.look.place ] : null ] );
          if ( kept[key] === undefined )
          {
@@ -604,7 +758,11 @@ var MLRAnimSession = class
             {
                MLRHeartbeat( "draw" );
                const bitmap = new Bitmap( size.width, size.height );
-               MLRAnimPixels( this.m_PlanesFor( f ).planes, s[k], size.width, size.height, new Uint32Array( bitmap.pixelData() ) );
+               const pixels = new Uint32Array( bitmap.pixelData() );
+               if ( f.contrast !== null )
+                  this.m_ContrastPixels( f, size, pixels );
+               else
+                  MLRAnimPixels( this.m_PlanesFor( f ).planes, s[k], size.width, size.height, pixels );
                if ( px > 0 && f.caption.length > 0 )
                   MLRAnimDrawCaption( bitmap, f.caption, px, this.look.place );
                kept[key] = bitmap;

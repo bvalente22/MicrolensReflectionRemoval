@@ -72,8 +72,8 @@ var MLRStatusLine = class extends Control
       this.button.text = "Details";
       this.button.icon = this.scaledResource( ":/process-interface/expand-vert.png" );
       this.button.focusStyle = FocusStyle_NoFocus;
-      this.button.toolTip = "Show or hide everything the last search has to say: each pattern with its place and strength, what " +
-                            "was tried, notes and warnings.";
+      this.button.toolTip = MLRTip( "Show or hide everything the last search has to say: each pattern with its place and strength, what " +
+                            "was tried, notes and warnings." );
       this.button.enabled = false;
       this.button.onClick = function()
       {
@@ -83,7 +83,7 @@ var MLRStatusLine = class extends Control
       this.box = new TextBox( this );
       this.box.readOnly = true;
       this.box.setScaledFixedHeight( MLR_STATUS_DETAILS_HEIGHT );
-      this.box.toolTip = "The details of the last search. Details hides them again.";
+      this.box.toolTip = MLRTip( "The details of the last search. Details hides them again." );
       this.box.visible = false;
 
       const row = new HorizontalSizer;
@@ -141,7 +141,7 @@ var MLRStatusLine = class extends Control
    m_ShowShort( short )
    {
       this.label.text = short;
-      this.label.toolTip = (short.length > 0) ? short : "What the tool found, and what to do next.";
+      this.label.toolTip = MLRTip( (short.length > 0) ? short : "What the tool found, and what to do next." );
    }
 
    m_SetDetails( text )

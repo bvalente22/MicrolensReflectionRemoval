@@ -50,7 +50,7 @@ const QUICK_START_WORDS = [
 const ANIM_WORDS = [
    "Script > MLR > MLR Compare", "It takes", "It brightens linear images", "It can make the correction frame itself:",
    "Click the first image, then the others with Ctrl held down.", "Press Add.", "Press Add correction", "Press Play", "Change the order", "Set the time.",
-   "It can leave the stars out", "Tick Starless", "Give the frames short names", "Choose how linear images are brightened:", "Choose where the names stand:",
+   "It can leave the stars out", "It can make faint reflections stand out", "Tick Starless", "Tick Contrast", "Give the frames short names", "Choose how linear images are brightened:", "Choose where the names stand:",
    "To show only a part of the images,", "Choose the format:", "Set the longest side", "Choose the folder"
 ];
 const GLOW_WORDS = [

@@ -114,6 +114,34 @@ Test( "storeSeam: core/MLRStore.js names no Settings, Parameters, file or clock,
       assert.equal( typeof lib.context[name], "function", name );
 } );
 
+// What PixInsight 1.9.6 writes a warning about: ProcessContainer.at() and a
+// folder dialog's directory (now directoryPath)
+Test( "no source uses a member that PixInsight calls deprecated", () =>
+{
+   const bad = [];
+   const Walk = dir =>
+   {
+      for ( const e of fs.readdirSync( dir, { withFileTypes: true } ) )
+      {
+         const file = path.join( dir, e.name );
+         if ( e.isDirectory() )
+            Walk( file );
+         else if ( e.name.endsWith( ".js" ) )
+         {
+            const code = PJSRNode.StripCommentsAndStrings( fs.readFileSync( file, "utf8" ) );
+            const folders = [ ...code.matchAll( /(\w+) = new GetDirectoryDialog\b/g ) ].map( m => m[1] );
+            code.split( "\n" ).forEach( ( line, k ) =>
+            {
+               if ( folders.some( d => new RegExp( "\\b" + d + "\\.directory\\b" ).test( line ) ) || /\b(processing|initialProcessing|container|steps|pc|all)\.at\(/.test( line ) )
+                  bad.push( path.relative( ROOT, file ) + ":" + (k + 1) );
+            } );
+         }
+      }
+   };
+   Walk( path.join( ROOT, "src" ) );
+   assert.deepEqual( bad, [] );
+} );
+
 // PixInsight's preprocessor takes // inside a regular expression for a comment
 // (PixInsight 1.9.6: "Invalid regular expression: missing /"); Node does not.
 Test( "no regular expression of src holds two slashes in a row", () =>

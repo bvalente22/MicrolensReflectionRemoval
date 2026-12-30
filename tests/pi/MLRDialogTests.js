@@ -97,6 +97,14 @@ function MLRTestAssert( condition, message )
       throw new Error( message );
 }
 
+/*
+ * A control's tooltip without its line breaks (D445).
+ */
+function MLRTestTip( control )
+{
+   return control.toolTip.replace( /\n/g, " " );
+}
+
 function MLRTestWindow( channels, W, H, id, keywords )
 {
    const w = new ImageWindow( W, H, channels.length, 32, true, channels.length >= 3, id );
@@ -256,7 +264,7 @@ function MLRTestManualFlow( name, dlg, fits )
    dlg.m_EnableCandidateButtons( false );
    const offTip = dlg.markButton.toolTip;
    dlg.m_EnableCandidateButtons( true );
-   MLRTestAssert( offTip === "Available when a search has finished." && dlg.markButton.toolTip === MLR_DIALOG_MARK_TIP &&
+   MLRTestAssert( offTip === "Available when a search has finished." && dlg.markButton.toolTip === MLRTip( MLR_DIALOG_MARK_TIP ) &&
                   dlg.markButton.text === "Manual lattice", "Manual lattice's name and tooltips: " + offTip );
    p.fitView();
    dlg.startMarking();
@@ -373,7 +381,7 @@ function MLRTestManualFlow( name, dlg, fits )
                   "the ghost at the reflections' mean size" );
    p.keyPress( Key_Minus, 0 );
    M.done();
-   MLRTestAssert( M.ghostButton.enabled && M.ghostButton.text === "Redraw Ghost" && M.ghostButton.toolTip === MLR_MARKING_GHOST_AGAIN_TIP &&
+   MLRTestAssert( M.ghostButton.enabled && M.ghostButton.text === "Redraw Ghost" && M.ghostButton.toolTip === MLRTip( MLR_MARKING_GHOST_AGAIN_TIP ) &&
                   M.removeGhostButton.enabled, "Redraw Ghost and Remove Ghost with a ghost" );
    MLRTestAssert( M.bannerText().indexOf( "2 reflections and a ghost. Add another, click a circle to change it" ) === 0, "banner: " + M.bannerText() );
    Press( M.ghost, 0, 0 );
@@ -719,7 +727,11 @@ function MLRTestDialogScene( entry, screenshots )
             missing.push( k + (c.text ? " (" + c.text + ")" : "") );
       } );
       MLRTestAssert( missing.length === 0, "without a tooltip: " + missing.join( ", " ) );
-      return list.length + " controls";
+      // D445: none reaches across the monitor
+      const lines = [].concat( ...list.map( c => c.toolTip.split( "\n" ) ) );
+      const widest = lines.reduce( ( m, t ) => Math.max( m, dlg.font.width( t ) ), 0 );
+      MLRTestAssert( lines.every( t => t.length <= MLR_TIP_COLUMNS ), "a tooltip is too wide: " + widest + " px" );
+      return list.length + " controls, the widest line " + widest + " px of " + dlg.availableScreenRect.width;
    } );
 
    MLRTestCheck( name + ": the list of sources (D357): every one that was found, the first one used is shown; no fit about an accepted pattern's star is offered", () =>
@@ -930,7 +942,7 @@ function MLRTestDialogScene( entry, screenshots )
                            " The telescope profile says that there are vanes, but not at which angles: give them under Edit... " +
                            "beside the profile." : "");
       MLRTestAssert( has ? /^Vane shadows (at|drawn from the telescope profile at) /.test( dlg.vaneLabel.text ) :
-                           dlg.vaneLabel.text === expected && dlg.vaneControls.every( c => c.toolTip === dlg.vaneLabel.text ) &&
+                           dlg.vaneLabel.text === expected && dlg.vaneControls.every( c => c.toolTip === MLRTip( dlg.vaneLabel.text ) ) &&
                            !/support-vane/.test( why ) && why.length > 0,
                      dlg.vaneLabel.text );
       if ( !has )
@@ -1032,7 +1044,7 @@ function MLRTestDialogScene( entry, screenshots )
       const start = dlg.adjust.handVanes;
       MLRTestAssert( Array.isArray( start ) && start.length >= 1 && dlg.handVanesEdit.enabled &&
                      dlg.handVanesEdit.text === MLRVaneAnglesText( start ), "ticked: " + JSON.stringify( start ) );
-      MLRTestAssert( dlg.vaneControls.every( ( c, k ) => c.enabled && c.toolTip === dlg.vaneTips[k] ), "the vane rows on, with their own tooltips" );
+      MLRTestAssert( dlg.vaneControls.every( ( c, k ) => c.enabled && c.toolTip === MLRTip( dlg.vaneTips[k] ) ), "the vane rows on, with their own tooltips" );
       MLRTestAssert( /drawn by hand at/.test( dlg.vaneLabel.text ), dlg.vaneLabel.text );
       const drawn = Cells();
       MLRTestAssert( drawn > 0, "no vane outline drawn" );
@@ -2133,7 +2145,7 @@ function MLRTestDialogScene( entry, screenshots )
          return null;
       };
       MLRTestAssert( R.vane.lowerBound === 0 && R.vane.upperBound === 2 && R.vane.value === 1, "the range and the default" );
-      MLRTestAssert( R.vane.toolTip.indexOf( "Makes the support-vane shadows of this reflection alone" ) === 0, "the tooltip" );
+      MLRTestAssert( MLRTestTip( R.vane ).indexOf( "Makes the support-vane shadows of this reflection alone" ) === 0, "the tooltip" );
       MLRTestAssert( R.vane.enabled === has && R.amount.enabled, "Vane shadows " + (has ? "enabled with" : "greyed without") + " shadows" );
       if ( !has )
       {
@@ -2286,11 +2298,11 @@ function MLRTestDialogScene( entry, screenshots )
       MLRTestAssert( R.softEdge.lowerBound === 0 && Math.abs( R.softEdge.upperBound - 0.1 ) < 1e-12 && R.softEdge.value === 0 &&
                      R.softEdge.slider.maxValue === 20, "Soft edge" );
       MLRTestAssert( R.holeX.lowerBound === -60 && R.holeX.upperBound === 60 && R.holeX.value === 0 && R.holeY.value === 0, "Hole moved" );
-      MLRTestAssert( R.rim.toolTip.indexOf( "Removes more (to the right) or less (to the left) in a thin band" ) === 0 &&
-                     R.outerEdge.toolTip.indexOf( "Moves this reflection's outer edge outwards" ) === 0 &&
-                     R.softEdge.toolTip.indexOf( "Makes this reflection's edges more gradual" ) === 0 &&
-                     R.holeX.toolTip.indexOf( "Moves the dark hole inside this reflection" ) === 0 &&
-                     R.arrows.toolTip.indexOf( "What the arrow keys move" ) === 0, "the tooltips" );
+      MLRTestAssert( MLRTestTip( R.rim ).indexOf( "Removes more (to the right) or less (to the left) in a thin band" ) === 0 &&
+                     MLRTestTip( R.outerEdge ).indexOf( "Moves this reflection's outer edge outwards" ) === 0 &&
+                     MLRTestTip( R.softEdge ).indexOf( "Makes this reflection's edges more gradual" ) === 0 &&
+                     MLRTestTip( R.holeX ).indexOf( "Moves the dark hole inside this reflection" ) === 0 &&
+                     MLRTestTip( R.arrows ).indexOf( "What the arrow keys move" ) === 0, "the tooltips" );
       MLRTestAssert( R.rim.enabled && R.outerEdge.enabled && R.softEdge.enabled && R.holeX.enabled === holed &&
                      R.holeY.enabled === holed && R.arrows.enabled === holed && R.arrows.currentItem === 0,
                      "enabled; Hole moved " + (holed ? "enabled" : "greyed") );
@@ -2583,9 +2595,9 @@ function MLRTestDialogScene( entry, screenshots )
             R.bar.toggleSection();
          return "no vane shadows on this image: nothing measured";
       }
-      MLRTestAssert( R.vane.toolTip.indexOf( "Analyse sets it where this reflection's shadows clearly differ from the pattern's." ) > 0,
+      MLRTestAssert( MLRTestTip( R.vane ).indexOf( "Analyse sets it where this reflection's shadows clearly differ from the pattern's." ) > 0,
                      "the slider's tooltip" );
-      MLRTestAssert( R.analyseButton.toolTip.indexOf( "vane shadows" ) > 0 && R.useButton.toolTip.indexOf( "vane shadows" ) > 0,
+      MLRTestAssert( MLRTestTip( R.analyseButton ).indexOf( "vane shadows" ) > 0 && MLRTestTip( R.useButton ).indexOf( "vane shadows" ) > 0,
                      "Analyse's and Suggested's tooltips" );
       // Analyse as built: its measure in the summary and the info box
       const T = new ElapsedTime;
@@ -2674,10 +2686,10 @@ function MLRTestDialogScene( entry, screenshots )
       if ( !R.isOpen() )
          R.bar.toggleSection();
       const ask = "Analyse sets it where this reflection's edges clearly ask for it.";
-      MLRTestAssert( R.rim.toolTip.indexOf( ask ) > 0 && R.outerEdge.toolTip.indexOf( ask ) > 0 && R.softEdge.toolTip.indexOf( ask ) > 0 &&
-                     R.holeX.toolTip.indexOf( ask ) > 0, "the four tooltips" );
-      MLRTestAssert( R.analyseButton.toolTip.indexOf( "its edges and vane shadows" ) > 0 &&
-                     R.useButton.toolTip.indexOf( "its edges and vane shadows" ) > 0, "Analyse's and Suggested's tooltips" );
+      MLRTestAssert( MLRTestTip( R.rim ).indexOf( ask ) > 0 && MLRTestTip( R.outerEdge ).indexOf( ask ) > 0 && MLRTestTip( R.softEdge ).indexOf( ask ) > 0 &&
+                     MLRTestTip( R.holeX ).indexOf( ask ) > 0, "the four tooltips" );
+      MLRTestAssert( MLRTestTip( R.analyseButton ).indexOf( "its edges and vane shadows" ) > 0 &&
+                     MLRTestTip( R.useButton ).indexOf( "its edges and vane shadows" ) > 0, "Analyse's and Suggested's tooltips" );
       // the analysis without the edge step, then Analyse as built: the step's share of the time
       const T0 = new ElapsedTime;
       const offAnalysis = dlg.session.analyseReflections( dlg.adjust, { edgeSuggestions: false } );
@@ -2772,7 +2784,7 @@ function MLRTestDialogScene( entry, screenshots )
       dlg.renderNow( false );
       if ( !R.isOpen() )
          R.bar.toggleSection();
-      MLRTestAssert( R.fineButton.toolTip === MLR_REFLECTIONS_FINE_TIP && R.fineButton.toolTip.indexOf( "instead of the reduced copy" ) > 0,
+      MLRTestAssert( R.fineButton.toolTip === MLRTip( MLR_REFLECTIONS_FINE_TIP ) && MLRTestTip( R.fineButton ).indexOf( "instead of the reduced copy" ) > 0,
                      "Analyse finely's tooltip" );
       // the busy display's texts while Analyse runs
       const details = [];
@@ -4866,7 +4878,7 @@ function MLRTestRunLog( entry, folder )
       const dlg = new MLRDialog( view, { plan: planOptions, autoDetect: false, rememberFocal: false } );
       try
       {
-         MLRTestAssert( dlg.runLogButton.text === "Run log..." && dlg.runLogButton.toolTip === MLR_RUNLOG_BUTTON_TIP, "the button" );
+         MLRTestAssert( dlg.runLogButton.text === "Run log..." && dlg.runLogButton.toolTip === MLRTip( MLR_RUNLOG_BUTTON_TIP ), "the button" );
          const log = dlg.runLog;
          MLRTestAssert( log.active && log.path !== null, "the dialog's log" );
          const win = new MLRRunLogDialog( dlg );
@@ -5113,7 +5125,7 @@ function MLRTestUndoInPlace( dlg, view, original )
                   "after Apply: " + changed + " changed, history " + view.historyIndex + " from " + index );
    MLRTestAssert( dlg.undoApplyButton.enabled && dlg.statusLabel.text.indexOf( "Applied to " + view.id + "." ) === 0,
                   "after Apply: " + dlg.statusLabel.text.split( "\n" )[0] );
-   MLRTestAssert( dlg.closeButton.toolTip === MLR_DIALOG_CLOSE_APPLIED_TIP, "the Close tooltip" );
+   MLRTestAssert( dlg.closeButton.toolTip === MLRTip( MLR_DIALOG_CLOSE_APPLIED_TIP ), "the Close tooltip" );
    const u = dlg.undoApply();
    MLRTestAssert( u === true, "Undo Apply: " + dlg.statusLabel.text.split( "\n" )[0] );
    const d = MLRTestDiffCount( MLRReadChannels( view.image ), original );
@@ -5121,7 +5133,7 @@ function MLRTestUndoInPlace( dlg, view, original )
    MLRTestAssert( view.historyIndex === index, "history " + view.historyIndex + " for " + index );
    MLRTestAssert( !view.hasProperty( "MLR:Adjust" ) && !view.hasProperty( "MLR:Sources" ), "the MLR: properties stayed" );
    MLRTestAssert( dlg.statusLabel.text.indexOf( "Apply taken back: " + view.id + " is as it was before." ) === 0 &&
-                  !dlg.undoApplyButton.enabled && dlg.closeButton.toolTip === MLR_DIALOG_CLOSE_TIP,
+                  !dlg.undoApplyButton.enabled && dlg.closeButton.toolTip === MLRTip( MLR_DIALOG_CLOSE_TIP ),
                   "after Undo Apply: " + dlg.statusLabel.text.split( "\n" )[0] );
    return changed + " samples written and taken back";
 }
@@ -5395,7 +5407,7 @@ function MLRTestLoad( w, planOptions, monoEntry )
       try
       {
          MLRTestAssert( a.ok, "detection: " + d1.statusLabel.text );
-         MLRTestAssert( !d1.loadSettingsButton.enabled && d1.loadSettingsButton.toolTip === MLR_LOAD_NOTHING_TEXT,
+         MLRTestAssert( !d1.loadSettingsButton.enabled && d1.loadSettingsButton.toolTip === MLRTip( MLR_LOAD_NOTHING_TEXT ),
                         "Load settings enabled with nothing to load" );
          const src = d1.session.result.sources.find( s => s.lattices.some( L => L.accepted ) );
          MLRTestAssert( src !== undefined, "no accepted lattice" );
@@ -5418,7 +5430,7 @@ function MLRTestLoad( w, planOptions, monoEntry )
          try
          {
             MLRTestAssert( b.ok, "the second detection" );
-            MLRTestAssert( d2.loadSettingsButton.enabled && d2.loadSettingsButton.toolTip === MLR_DIALOG_LOAD_TIP,
+            MLRTestAssert( d2.loadSettingsButton.enabled && d2.loadSettingsButton.toolTip === MLRTip( MLR_DIALOG_LOAD_TIP ),
                            "Load settings greyed" );
             MLRTestAssert( MLRAdjustToJSON( d2.adjust ) !== want, "the new session starts with the stored adjustments" );
             const detections = d2.m_Detections;
@@ -5504,7 +5516,7 @@ function MLRTestHelpButton( entry )
       const d = new MLRDialog( w.mainView, { plan: MLRTestPlanOptions( entry, scene ), autoDetect: false, rememberFocal: false } );
       try
       {
-         MLRTestAssert( d.helpButton !== undefined && d.helpButton.toolTip === MLR_DIALOG_HELP_TIP, "the button or its tooltip" );
+         MLRTestAssert( d.helpButton !== undefined && d.helpButton.toolTip === MLRTip( MLR_DIALOG_HELP_TIP ), "the button or its tooltip" );
          MLRTestAssert( d.helpButton.parent === d.newInstanceButton.parent, "not beside the new-instance button" );
          MLRTestAssert( d.helpButton.icon.width > 0, "no icon" );
          MLRTestAssert( d.windowTitle.indexOf( TITLE + " " + VERSION + " | " ) === 0, "title: " + d.windowTitle );
@@ -6085,7 +6097,7 @@ function MLRTestFitScreen( entry )
          MLRTestAssert( !S.horizontalScrollBarVisible, "a horizontal bar" );
          MLRTestAssert( S.focusStyle === FocusStyle_NoFocus && S.viewport.focusStyle === FocusStyle_NoFocus &&
                         dlg.panel.focusStyle === FocusStyle_NoFocus, "the area takes the focus: " + S.focusStyle );
-         MLRTestAssert( S.toolTip === MLR_DIALOG_PANEL_TIP, "the tooltip" );
+         MLRTestAssert( S.toolTip === MLRTip( MLR_DIALOG_PANEL_TIP ), "the tooltip" );
          Size( dlg.width, dlg.minHeight );
          const width0 = dlg.panel.width;
          const bar0 = S.verticalScrollBarVisible;
@@ -6575,7 +6587,7 @@ function MLRTestExposures( entry, logFolder )
          const T = new ElapsedTime;
          const found = R.findStacked();
          const seconds = T.value;
-         MLRTestAssert( found && found.found && found.exposures && found.fit && found.fit.found, "found: " + R.summary.toolTip );
+         MLRTestAssert( found && found.found && found.exposures && found.fit && found.fit.found, "found: " + R.told );
          const x = found.exposures;
          MLRTestAssert( x.used === 24 && x.refused === 0 && x.groups.length === 2 && x.groups.every( g => g.count === 12 ), JSON.stringify( x.groups ) );
          const stack = dlg.adjust.stacks[R.stackPattern() || Object.keys( dlg.adjust.stacks )[0]];
@@ -6585,7 +6597,7 @@ function MLRTestExposures( entry, logFolder )
             MLRTestAssert( near < 0.05*dlg.session.result.lattices[0].discRadius + 1, "the place " + p + " in " + JSON.stringify( stack.copies ) );
          }
          MLRTestAssert( stack.edges !== undefined && stack.edges.centres.length === 2 && stack.edges.parts.length === 2, "their light and parts" );
-         MLRTestAssert( R.summary.toolTip.indexOf( "The 24 exposures were read: the pattern lies at 2 places in them" ) === 0, R.summary.toolTip );
+         MLRTestAssert( R.told.indexOf( "The 24 exposures were read: the pattern lies at 2 places in them" ) === 0, R.told );
          const after = Left();
          MLRTestAssert( after < 0.6*before, "left: " + before + " -> " + after );
          a.left = after;
@@ -6608,7 +6620,7 @@ function MLRTestExposures( entry, logFolder )
             const found = R.findStacked();
             MLRTestAssert( found && found.fit && found.fit.found && found.exposures.stored === true && reads === 0, reads + " files read" );
             MLRTestAssert( MLRAdjustToJSON( dlg.adjust ) === first, "another stack" );
-            const text = JSON.stringify( MLRReflectionsStackLogInfo( found ) ) + first + MLRAdjustStackLines( dlg.adjust ).join( "\n" ) + R.summary.toolTip + dlg.statusLabel.text;
+            const text = JSON.stringify( MLRReflectionsStackLogInfo( found ) ) + first + MLRAdjustStackLines( dlg.adjust ).join( "\n" ) + R.told + dlg.statusLabel.text;
             MLRTestAssert( text.indexOf( "QXTARGETQX" ) < 0 && text.indexOf( "nowhere" ) < 0, "a file is named" );
             for ( const f of MLRCellsFiles().map( q => MLR_CELLS_FOLDER + "/" + q.name ) )
                MLRTestAssert( String( File.readFile( f ).toString() ).indexOf( "QXTARGETQX" ) < 0 && f.indexOf( "QXTARGETQX" ) < 0, "in the cells" );
@@ -6626,7 +6638,7 @@ function MLRTestExposures( entry, logFolder )
          const key = R.stackPattern() || Object.keys( dlg.adjust.stacks )[0];
          MLRTestAssert( R.fitEdges().undone === true && dlg.adjust.stacks === undefined, "undone: " + MLRAdjustToJSON( dlg.adjust ) );
          const again = R.fitEdges();
-         MLRTestAssert( again && again.found && MLRAdjustToJSON( dlg.adjust ) === first, "fitted again: " + R.summary.toolTip );
+         MLRTestAssert( again && again.found && MLRAdjustToJSON( dlg.adjust ) === first, "fitted again: " + R.told );
          // after a detection (MLRReflectionsPanel.fitAfterDetection())
          const Fit = R.m_FitEdges;
          const asked = [];
@@ -6743,7 +6755,7 @@ function MLRTestStacked( entry, logFolder )
          const found = R.findStacked();
          const seconds = T.value;
          MLRTestAssert( found !== null && found !== undefined && !found.found, "found: " + JSON.stringify( found ) );
-         MLRTestAssert( R.summary.toolTip.indexOf( "No stacked reflections: " ) === 0 && MLRAdjustToJSON( dlg.adjust ) === before && !dlg.busy,
+         MLRTestAssert( R.told.indexOf( "No stacked reflections: " ) === 0 && MLRAdjustToJSON( dlg.adjust ) === before && !dlg.busy,
                         "told, unchanged: " + R.summary.text );
          MLRTestAssert( dlg.statusLabel.text.indexOf( hint ) < 0, "the hint after the search: " + dlg.statusLabel.text );
          delete plan.stacking;
@@ -6809,7 +6821,7 @@ function MLRTestStacked( entry, logFolder )
          }
          const seconds = T.value;
          MLRTestAssert( L().copiesFit !== null && L().copiesFit !== undefined && dlg.session.options.asOne === false && !dlg.busy, "back" );
-         MLRTestAssert( R.summary.toolTip.indexOf( "drawn at the places the detection found" ) > 0, "told: " + R.summary.toolTip );
+         MLRTestAssert( R.told.indexOf( "drawn at the places the detection found" ) > 0, "told: " + R.told );
          // a stack set (by a process icon, or before Detect again)
          const adjust = dlg.adjust;
          const row = R.rows.find( r => r.kind === "disc" );
@@ -6858,8 +6870,8 @@ function MLRTestStacked( entry, logFolder )
             MLRTestAssert( R.stackedCheck.checked && Cell( r0 ) === "S" && Cell( r1 ) === "S" && Cell( discs[2] ) === "", "the list: " + Cell( r0 ) );
             MLRTestAssert( R.info.text.indexOf( "Stacked: drawn as 2 donuts (50 %, 50 % of the light). Its edges do not clearly fit better" ) > 0,
                            "the info box: " + R.info.text );
-            MLRTestAssert( R.summary.toolTip.indexOf( "Stacked reflections found: 2 donuts, up to " ) === 0 &&
-                           R.summary.text.replace( /\n/g, " " ) === R.summary.toolTip &&
+            MLRTestAssert( R.told.indexOf( "Stacked reflections found: 2 donuts, up to " ) === 0 &&
+                           R.summary.text.replace( /\n/g, " " ) === R.told &&
                            R.summary.text.split( "\n" ).every( t => t.length <= MLR_REFLECTIONS_SUMMARY_CHARS + 2 ), R.summary.text );
             dlg.renderNow( false );
             // the overlay follows the ticks (in the dialog a timer draws it, 50 ms after the picture)
@@ -6951,7 +6963,7 @@ function MLRTestStacked( entry, logFolder )
             const line = "Vane shadows at 40.0° and 130.0° (drawn by hand). In the stacked reflection every donut has its own, crossing " +
                          (0.1*RR).toFixed( 0 ) + " px from the middle of the donut, 40 % dark, as measured in this image.";
             MLRTestAssert( dlg.vaneLabel.text.indexOf( line ) === 0, dlg.vaneLabel.text );
-            MLRTestAssert( R.summary.toolTip.indexOf( "The vanes (40.0° and 130.0°) are drawn in every donut, crossing " ) > 0, R.summary.toolTip );
+            MLRTestAssert( R.told.indexOf( "The vanes (40.0° and 130.0°) are drawn in every donut, crossing " ) > 0, R.told );
             dlg.renderNow( false );
             const drawn = After();
             dlg.show();
@@ -7095,8 +7107,8 @@ function MLRTestStacked( entry, logFolder )
             MLRTestAssert( Cell( r0 ) === "fit" && Cell( r1 ) === "", "the list: " + Cell( r0 ) + ", " + Cell( r1 ) );
             MLRTestAssert( R.info.text.indexOf( "Fitted edges: drawn with the outer edge at 108 %, the hole's at 50 % of the pattern's radius. " +
                                                 "Its edges fit better this way." ) > 0, "the info box: " + R.info.text );
-            MLRTestAssert( R.summary.toolTip.indexOf( "Edges fitted: the outer edge at 108 %, the hole's at 50 % of the pattern's radius. 1 of 2 measured " +
-                                                      "reflections" ) === 0, R.summary.toolTip );
+            MLRTestAssert( R.told.indexOf( "Edges fitted: the outer edge at 108 %, the hole's at 50 % of the pattern's radius. 1 of 2 measured " +
+                                                      "reflections" ) === 0, R.told );
             const h = R.handle();
             MLRTestAssert( Math.abs( h.rings[0].R - 1.08*RR ) < 1e-6 && Math.abs( h.rings[1].R - 0.5*RR ) < 1e-6 &&
                            Math.abs( h.rings[1].dx - 0.05*RR ) < 1e-6 && ring < h.rings[0].R, "the marker: " + JSON.stringify( h.rings ) );
@@ -7133,8 +7145,8 @@ function MLRTestStacked( entry, logFolder )
             stack.copies = two.copies;
             R.findStacked();
             MLRTestAssert( calls.length === 2 && Cell( r0 ) === "S fit" && R.stackedCheck.text === "Stacked" &&
-                           R.summary.toolTip.indexOf( "Stacked reflections found: 2 donuts" ) === 0 && R.summary.toolTip.indexOf( "Edges fitted in all 2 donuts" ) > 0,
-                           Cell( r0 ) + ": " + R.summary.toolTip );
+                           R.told.indexOf( "Stacked reflections found: 2 donuts" ) === 0 && R.told.indexOf( "Edges fitted in all 2 donuts" ) > 0,
+                           Cell( r0 ) + ": " + R.told );
             MLRTestAssert( R.info.text.indexOf( "of the light), with fitted edges: the outer edge at 108 %" ) > 0, R.info.text );
             R.fitEdges();
             MLRTestAssert( Cell( r0 ).slice( -1 ) === "S" && dlg.adjust.stacks[key].edges === undefined && dlg.adjust.stacks[key].outer[0] === 1, "the stack alone" );
@@ -7150,7 +7162,7 @@ function MLRTestStacked( entry, logFolder )
             const cancelled = R.fitEdges();
             delete dlg.m_ShowBusy;
             MLRTestAssert( cancelled === undefined && MLRAdjustToJSON( dlg.adjust ) === now && !dlg.busy &&
-                           R.summary.toolTip === "The fit of the edges was cancelled: nothing was changed.", "cancelled: " + R.summary.toolTip );
+                           R.told === "The fit of the edges was cancelled: nothing was changed.", "cancelled: " + R.told );
             R.resetAll();
             dlg.renderNow( false );
             return shots.join( ", " );
@@ -7174,7 +7186,7 @@ function MLRTestStacked( entry, logFolder )
             const found = R.fitEdges();
             const seconds = T.value;
             MLRTestAssert( found !== null && found !== undefined && !dlg.busy, "no result" );
-            MLRTestAssert( R.summary.toolTip.indexOf( found.found ? "Edges fitted" : "The edges were left as they are" ) === 0, R.summary.toolTip );
+            MLRTestAssert( R.told.indexOf( found.found ? "Edges fitted" : "The edges were left as they are" ) === 0, R.told );
             if ( found.found )
                MLRTestAssert( Math.abs( found.stack.outer[0] - 1 ) < 0.1, "the outer edge: " + found.stack.outer[0] );
             R.resetAll();
@@ -7328,13 +7340,13 @@ function MLRTestAids( entry )
       {
          const d0 = new MLRDialog( w.mainView, { plan: Object.assign( {}, planOptions ), autoDetect: false, rememberFocal: false } );
          MLRTestAssert( d0.starTools.length === 0 && !d0.starlessCheck.enabled && !d0.starToolCombo.visible &&
-                        d0.starlessCheck.toolTip === MLR_DIALOG_STARLESS_NONE_TIP, "without a tool" );
+                        d0.starlessCheck.toolTip === MLRTip( MLR_DIALOG_STARLESS_NONE_TIP ), "without a tool" );
          MLRTestAssert( d0.setStarless( true ) === false && !d0.starlessCheck.checked, "ticked without a tool" );
          d0.onClose();
          MLR_STAR_TOOLS.push( Tool( "TestStars" ) );
          const d1 = new MLRDialog( w.mainView, { plan: Object.assign( {}, planOptions ), autoDetect: false, rememberFocal: false } );
          MLRTestAssert( d1.starTools.join() === "TestStars" && !d1.starlessCheck.enabled && !d1.starToolCombo.visible &&
-                        d1.starlessCheck.toolTip === MLR_DIALOG_STARLESS_TIP, "one tool, no picture yet" );
+                        d1.starlessCheck.toolTip === MLRTip( MLR_DIALOG_STARLESS_TIP ), "one tool, no picture yet" );
          d1.onClose();
          MLR_STAR_TOOLS.push( Tool( "OtherStars" ) );
          MLRTestAssert( runs === 0, "a tool ran" );
@@ -7878,7 +7890,7 @@ function MLRTestAutoSurveys( unsolved, planOptions, Best )
       } );
       MLRTestCheck( "surveys (D438): the box's tooltip names who receives the requests, also another source", () =>
       {
-         MLRTestAssert( /The request goes to the CDS, [^.]* Strasbourg, France \(alasky\.cds\.unistra\.fr\)\./.test( dlg.surveysCheck.toolTip ), dlg.surveysCheck.toolTip );
+         MLRTestAssert( /The request goes to the CDS, [^.]* Strasbourg, France \(alasky\.cds\.unistra\.fr\)\./.test( MLRTestTip( dlg.surveysCheck ) ), dlg.surveysCheck.toolTip );
          const source = MLRSurveySource();
          MLRSurveySourceKeep( Object.assign( {}, source, { at: "https://example.org/hips2fits" } ) );
          dlg.m_ShowSurveys();
@@ -7886,7 +7898,7 @@ function MLRTestAutoSurveys( unsolved, planOptions, Best )
          MLRSurveySourceKeep( source );
          dlg.m_ShowSurveys();
          MLRTestAssert( other.indexOf( "The request goes to example.org, " ) > 0 && other.indexOf( "Strasbourg" ) < 0 &&
-                        dlg.surveysCheck.toolTip.indexOf( "Strasbourg" ) > 0, other );
+                        MLRTestTip( dlg.surveysCheck ).indexOf( "Strasbourg" ) > 0, other );
       } );
       MLRTestCheck( "auto surveys (D340): turned off it is kept, and nothing is asked for", () =>
       {
@@ -8120,11 +8132,11 @@ function MLRTestGrid( entry, logFolder )
          MLRTestAssert( R.selected === Row( "1,0" ) && MLRAdjustToJSON( dlg.adjust ) === before && R.places !== null, "a reflection that is there" );
          Press( "1,1" );
          const row = Row( "1,1" );
-         MLRTestAssert( row !== null && R.selected === row && Cell( row ) === "added" && R.undoAddButton.enabled && R.isAdded( row ) && !R.isAdded( Row( "1,0" ) ), "added: " + R.summary.toolTip + " / " + (row !== null) + " " + Cell( row ) + " " + MLRAdjustToJSON( dlg.adjust ) );
+         MLRTestAssert( row !== null && R.selected === row && Cell( row ) === "added" && R.undoAddButton.enabled && R.isAdded( row ) && !R.isAdded( Row( "1,0" ) ), "added: " + R.told + " / " + (row !== null) + " " + Cell( row ) + " " + MLRAdjustToJSON( dlg.adjust ) );
          MLRTestAssert( Place( "1,1" ) === undefined && Place( "1,-1" ) !== undefined && R.addButton.text === "Done", "the others stay shown" );
          const light = dlg.adjust.places[R.stackKey( row )]["1,1"].amounts[0];
          MLRTestAssert( Math.abs( light/fitted - 1 ) < 0.35, "its brightness: " + light + ", fitted " + fitted );
-         MLRTestAssert( R.summary.toolTip.indexOf( row.label + " added: its edges are in the image, at " ) === 0, R.summary.toolTip );
+         MLRTestAssert( R.told.indexOf( row.label + " added: its edges are in the image, at " ) === 0, R.told );
          MLRTestAssert( dlg.statusLabel.text.indexOf( "1 reflection added" ) > 0, dlg.statusLabel.text );
          const now = After();
          const t = p.bitmapGrid.tile;
@@ -8205,7 +8217,7 @@ function MLRTestGrid( entry, logFolder )
          R.addButton.onClick();
          MLRTestAssert( dlg.adjust.stacks[key].edges.orders["-1,1"] !== undefined && dlg.adjust.stacks[key].orders.indexOf( "-1,1" ) >= 0 && Cell( Row( "-1,1" ) ) === "added fit",
                         "added to them: " + Cell( Row( "-1,1" ) ) );
-         MLRTestAssert( R.summary.toolTip.indexOf( "Undo fit, then Fit edges, fits its own." ) > 0, R.summary.toolTip );
+         MLRTestAssert( R.told.indexOf( "Undo fit, then Fit edges, fits its own." ) > 0, R.told );
          const wide = After();
          MLRTestAssert( !Same( wide, plain ), "the preview" );
          R.fitEdgesButton.onClick();
@@ -8364,7 +8376,7 @@ function MLRTestColour( entry )
          MLRTestAssert( places.every( p => Row( p.order ) !== null ) && rows.length <= 8 && Cell( rows[0] ).indexOf( "2nd colour" ) === 0, "the list: " + rows.length + ", " + Cell( rows[0] ) );
          MLRTestAssert( R.placesChanged() === 0 && !R.resetAllButton.enabled && !/added/.test( dlg.statusLabel.text ) && !/Adjusted by hand/.test( dlg.statusLabel.text ), "not a hand's: " + dlg.statusLabel.text );
          MLRTestAssert( /of these reflections \(\S+ b\) belong to a second colour that the filter reflects: a grid 7\d % as wide/.test( dlg.statusLabel.details ), dlg.statusLabel.details );
-         MLRTestAssert( R.summary.toolTip.indexOf( "A second, smaller grid of " ) > 0, R.summary.toolTip );
+         MLRTestAssert( R.told.indexOf( "A second, smaller grid of " ) > 0, R.told );
          const recs = MLRTestReadLog( dlg.runLog.path ).filter( r => r.name === "fitEdges" );
          MLRTestAssert( recs.length === 1 && recs[0].info.colour !== undefined && recs[0].info.colour !== null, "the run log: " + JSON.stringify( recs ).slice( -400 ) );
          const lights = places.map( p => a.places[key + "#2"][p.order].amounts[0]/usual );
@@ -8398,7 +8410,7 @@ function MLRTestColour( entry )
          single = After();
          MLRTestAssert( dlg.adjust.colours === undefined && dlg.adjust.places === undefined && !R.rows.some( r => R.isColour( r ) ) && dlg.adjust.stacks[key] !== undefined &&
                         dlg.adjust.stacks[key + "#2"] === undefined && !Same( single, auto ), "Undo colour: " + MLRAdjustToJSON( dlg.adjust ).slice( 0, 300 ) );
-         MLRTestAssert( R.summary.toolTip.indexOf( "The reflections of the second colour were taken off" ) === 0, R.summary.toolTip );
+         MLRTestAssert( R.told.indexOf( "The reflections of the second colour were taken off" ) === 0, R.told );
          R.resetAll();
          MLRTestAssert( Same( After(), single ), "taken off by hand, Reset all does not bring them back" );
          return "ok";
@@ -8426,7 +8438,7 @@ function MLRTestColour( entry )
          R.addButton.onClick();
          MLRTestAssert( R.places !== null, "the places" );
          dlg.previewClick( places[1].x + 2, places[1].y - 1 );
-         MLRTestAssert( dlg.adjust.colours !== undefined && dlg.adjust.colours[key].by === "hand" && Math.abs( dlg.adjust.colours[key].t/T - 1 ) < 0.03, "added: " + R.summary.toolTip );
+         MLRTestAssert( dlg.adjust.colours !== undefined && dlg.adjust.colours[key].by === "hand" && Math.abs( dlg.adjust.colours[key].t/T - 1 ) < 0.03, "added: " + R.told );
          MLRTestAssert( R.selected === Row( o ) && R.placesChanged() !== 0 && R.addButton.text === "Done", "selected: " + dlg.statusLabel.text );
          R.addButton.onClick();
          const names = MLRTestReadLog( dlg.runLog.path ).filter( r => r.e === "action" ).map( r => r.name );
@@ -9089,7 +9101,7 @@ function MLRTestOthers( entry, logFolder )
          const list = MLROtherFilterViews( w.mainView ).filter( q => q.id.indexOf( "MLRDlg_o" ) === 0 );
          const ask = new MLRFiltersDialog( list, [], null );
          MLRTestAssert( !ask.surveysButton.enabled, "survey pictures without a plate solution" );
-         MLRTestAssert( ask.surveysNote !== null && ask.surveysNote.text === MLR_FILTERS_NOT_SOLVED_TEXT && ask.surveysButton.toolTip === ask.surveysNote.text,
+         MLRTestAssert( ask.surveysNote !== null && ask.surveysNote.text === MLR_FILTERS_NOT_SOLVED_TEXT && ask.surveysButton.toolTip === MLRTip( ask.surveysNote.text ),
                         "the reason in view (D395): " + ask.surveysButton.toolTip );
          MLRTestAssert( ask.chosen().slice().sort().join() === ids.slice().sort().join(), "ticked: " + ask.chosen().join() );
          const At = id => ask.boxes[list.findIndex( q => q.id === id )];
@@ -9739,7 +9751,7 @@ function MLRTestSetUp( entry, logFolder )
          const r = d.readWBPPLog( fixture );
          MLRTestAssert( r.ok && r.stacking === null && plan.stacking === undefined, "taken: " + r.reason );
          MLRTestAssert( d.logLine.text === "6 exposures, 2 nights; not which were turned" && d.logForgetButton.enabled && d.warned === undefined, d.logLine.text + "; " + d.warned );
-         MLRTestAssert( /^The log is of this image\. It is WBPP's process log/.test( d.statusLabel.text ) && /2 left out/.test( d.logLine.toolTip ), d.statusLabel.text );
+         MLRTestAssert( /^The log is of this image\. It is WBPP's process log/.test( d.statusLabel.text ) && /2 left out/.test( MLRTestTip( d.logLine ) ), d.statusLabel.text );
          // of other images: the one before stays
          const other = s_MLRTestRoot + "/tests/node/fixtures/wbpp-two-filters.log";
          const no = d.readWBPPLog( other );
@@ -9762,7 +9774,7 @@ function MLRTestSetUp( entry, logFolder )
       {
          MLRPersistenceClear( prefix );
          const d = Open( H );
-         MLRTestAssert( !d.surveysClearButton.enabled && /none now/.test( d.surveysClearButton.toolTip ), "nothing kept: " + d.surveysClearButton.toolTip );
+         MLRTestAssert( !d.surveysClearButton.enabled && /none now/.test( MLRTestTip( d.surveysClearButton ) ), "nothing kept: " + d.surveysClearButton.toolTip );
          const pictures = [ "survey_halpha_0123abcd", "survey_oiii_0123abcd" ];
          for ( const p of pictures )
          {
@@ -9774,7 +9786,7 @@ function MLRTestSetUp( entry, logFolder )
          const S = Take( at.S );
          const open = MLROpenPicture( folder + "/surveys/" + pictures[0] + ".fits", MLR_SURVEY_HINTS )[0].mainView.id;
          d.m_EnableControls( false );
-         MLRTestAssert( d.surveysClearButton.enabled && /\(2, [0-9.]+ MB\)/.test( d.surveysClearButton.toolTip ), "two kept: " + d.surveysClearButton.toolTip );
+         MLRTestAssert( d.surveysClearButton.enabled && /\(2, [0-9.]+ MB\)/.test( MLRTestTip( d.surveysClearButton ) ), "two kept: " + d.surveysClearButton.toolTip );
          d.chooseOthers( [ open, S.mainView.id ] );
          const box = d.surveysCheck.checked;
          // in the Choose images window: the ticks of the user's own stay
@@ -9870,7 +9882,7 @@ function MLRTestSetUp( entry, logFolder )
          const c = Open( N );
          const third = c.bringBack();
          const left = c.session.options.plan.others.views.map( id => MLRViewFilterName( View.viewById( id ) ) ).sort().join();
-         MLRTestAssert( third.others === 1 && left === "O" && third.left === 2 && /colour is too near this image's own/.test( c.backNote ) && /Left out, .*too near/.test( c.othersLine.toolTip ),
+         MLRTestAssert( third.others === 1 && left === "O" && third.left === 2 && /colour is too near this image's own/.test( c.backNote ) && /Left out, .*too near/.test( MLRTestTip( c.othersLine ) ),
                         left + "; " + c.backNote );
          Close( c );
          N.forceClose();
@@ -10017,7 +10029,7 @@ function MLRTestSetUp( entry, logFolder )
          const W = scene.width;
          const sky = MLRTestSkyWindow( scene.composite[0], W, scene.height, "MLRDlg_setUpSky", MLRTestKeywords( entry ), W/2, scene.height/2, 4e-4, 80 );
          const d = Open( sky, planOptions );
-         MLRTestAssert( d.solutionCheck.checked && d.solutionCheck.enabled && /plate solution/.test( d.solutionCheck.toolTip ), "the box: " + d.solutionCheck.toolTip );
+         MLRTestAssert( d.solutionCheck.checked && d.solutionCheck.enabled && /plate solution/.test( MLRTestTip( d.solutionCheck ) ), "the box: " + d.solutionCheck.toolTip );
          MLRTestAssert( d.runDetection(), "detected" );
          const At = w => [ [ 3, 5 ], [ W - 9, scene.height - 4 ] ].map( p => w.imageToCelestial( p[0], p[1] ) ).map( p => p.x.toFixed( 9 ) + " " + p.y.toFixed( 9 ) ).join();
          const New = () =>
@@ -10042,7 +10054,7 @@ function MLRTestSetUp( entry, logFolder )
          d.inPlaceRadio.checked = true;
          d.newWindowRadio.checked = false;
          d.inPlaceRadio.onCheck( true );
-         MLRTestAssert( !d.solutionCheck.enabled && /keeps its own/.test( d.solutionCheck.toolTip ), "overwritten: " + d.solutionCheck.toolTip );
+         MLRTestAssert( !d.solutionCheck.enabled && /keeps its own/.test( MLRTestTip( d.solutionCheck ) ), "overwritten: " + d.solutionCheck.toolTip );
          d.apply( "replace" );
          MLRTestAssert( sky.hasAstrometricSolution && At( sky ) === place, "the image overwritten" );
          Close( d );
@@ -10052,7 +10064,7 @@ function MLRTestSetUp( entry, logFolder )
          sky.forceClose();
          MLRPersistenceClear( prefix );
          const f = Open( H );
-         MLRTestAssert( f.solutionCheck.checked && !f.solutionCheck.enabled && /none to copy/.test( f.solutionCheck.toolTip ), "not solved: " + f.solutionCheck.toolTip );
+         MLRTestAssert( f.solutionCheck.checked && !f.solutionCheck.enabled && /none to copy/.test( MLRTestTip( f.solutionCheck ) ), "not solved: " + f.solutionCheck.toolTip );
          f.onClose();
          return place;
       } );

@@ -4,6 +4,20 @@ All notable changes to this project are documented here. The format follows [Kee
 
 Every copy that is handed out has the next number: 1.0.0, 1.0.1, 1.0.2. The number is in the title of the tool's window and beside the buttons at its bottom.
 
+## [1.0.34] - 2026-12-30
+
+### Added
+
+- **MLR Compare: Contrast for each frame** (D446), the same as in MicroLensReflection Removal: the background turns mid-grey, light that is still there shows lighter, and too much taken out shows darker. Select the frames before and after, tick **Contrast** under **2 Frames**, and set its strength with the slider beside it. Both are measured together, so they differ only by what was corrected. Together with **Starless** it shows the reflections most plainly. A correction can have it too: mid-grey is where nothing was changed.
+
+### Changed
+
+- **Tooltips are narrower** (D445), in all windows of the three scripts. PixInsight does not wrap them, so a long one reached across the whole screen in one line. Now a line has at most 75 characters, about 600 pixels on a 4K screen at 150 %.
+
+### Fixed
+
+- **MLR Compare:** PixInsight no longer warns that "GetDirectoryDialog.directory is deprecated" when you choose the folder.
+
 ## [1.0.33] - 2026-12-30
 
 ### Changed

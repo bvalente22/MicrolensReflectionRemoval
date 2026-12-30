@@ -53,6 +53,13 @@ var MLR_ANIM_STARLESS_TIP = "Show the selected frames without their stars, so th
 var MLR_ANIM_STARLESS_NONE_TIP = "Shows frames without their stars. It needs StarXTerminator, StarNet2 or MLStarExtraction, and none of them is installed in " +
    "this PixInsight.";
 
+var MLR_ANIM_CONTRAST_TIP = "Make faint reflections and small changes easy to see, as Contrast in MicroLensReflection Removal does. The sky, the nebula's glow and the " +
+   "star's glow are flattened to mid-grey and the grain is smoothed: light that is left shows lighter, light taken out in excess shows darker. Give it to the frame " +
+   "before and the frame after the correction alike: both are measured in the same way, so only what was corrected changes between them. It takes the place of the " +
+   "stretch and works best together with Starless.\n\nFor a correction: mid-grey where nothing was changed, lighter where light was taken away, darker where it was added.";
+var MLR_ANIM_STRENGTH_TIP = "How strong the contrast of the selected frames is, from gentle (left) to extreme (right). Double-click to return to " +
+   MLR_CONTRAST_STRENGTH + ".";
+
 var MLR_ANIM_HELP_TIP = "Open the documentation of this script: the steps in order, then every control. Close that window to go on here.";
 
 /*
@@ -62,6 +69,7 @@ var MLR_ANIM_STEP_TEXTS = {
    list: "looking at the open images",
    stars: "removing the stars",
    read: "reading the images",
+   contrast: "measuring the background",
    draw: "drawing the frames",
    colours: "choosing the colours",
    encode: "writing the frames"
@@ -211,7 +219,7 @@ var MLRAnimAmountControl = class
       this.combo = new ComboBox( parent );
       for ( const s of this.items )
          this.combo.addItem( s.text );
-      this.combo.toolTip = listTip;
+      this.combo.toolTip = MLRTip( listTip );
       this.combo.onItemSelected = index =>
       {
          if ( index < this.items.length )
@@ -220,7 +228,7 @@ var MLRAnimAmountControl = class
       this.slider = new HorizontalSlider( parent );
       this.slider.setRange( 0, MLR_ANIM_AMOUNT_MOST );
       this.slider.setScaledMinWidth( 100 );
-      this.slider.toolTip = sliderTip;
+      this.slider.toolTip = MLRTip( sliderTip );
       this.slider.onValueUpdated = value => this.set( value );
       this.slider.onMouseDoubleClick = () => this.set( this.reset );
    }
@@ -284,6 +292,7 @@ var MLRCompareDialog = class extends Dialog
       this.reading = false;      // it is being read
       this.pictures = [];
       this.amounts = [];         // each frame's stretch as it is drawn
+      this.contrastAmount = MLR_CONTRAST_STRENGTH;   // the strength of the next frame that gets a contrast: the last one set
       this.playing = false;
       this.busy = false;
       this.started = false;
@@ -337,7 +346,7 @@ var MLRCompareDialog = class extends Dialog
       const c = new CheckBox( parent );
       c.text = text;
       c.checked = checked;
-      c.toolTip = toolTip;
+      c.toolTip = MLRTip( toolTip );
       c.onCheck = onCheck;
       return c;
    }
@@ -346,7 +355,7 @@ var MLRCompareDialog = class extends Dialog
    {
       const b = new PushButton( parent );
       b.text = text;
-      b.toolTip = toolTip;
+      b.toolTip = MLRTip( toolTip );
       b.focusStyle = FocusStyle_NoFocus;
       b.onClick = onClick;
       MLRFitButtonWidth( b, texts );
@@ -358,7 +367,7 @@ var MLRCompareDialog = class extends Dialog
       const c = new ComboBox( parent );
       for ( const t of texts )
          c.addItem( t );
-      c.toolTip = toolTip;
+      c.toolTip = MLRTip( toolTip );
       c.onItemSelected = onItemSelected;
       return c;
    }
@@ -374,7 +383,7 @@ var MLRCompareDialog = class extends Dialog
       e.setPrecision( precision );
       e.setValue( value );
       e.edit.setFixedWidth( this.font.width( "0000.00M" ) );
-      e.toolTip = toolTip;
+      e.toolTip = MLRTip( toolTip );
       e.onValueUpdated = onChange;
       return e;
    }
@@ -389,7 +398,7 @@ var MLRCompareDialog = class extends Dialog
       t.multipleSelection = true;
       titles.forEach( ( text, k ) => t.setHeaderText( k, text ) );
       t.setScaledMinHeight( height );
-      t.toolTip = toolTip;
+      t.toolTip = MLRTip( toolTip );
       return t;
    }
 
@@ -415,8 +424,8 @@ var MLRCompareDialog = class extends Dialog
       this.preview = new MLRAnimPreview( this );
       this.preview.setScaledMinSize( 480, 320 );
       this.preview.message = "Click an image on the right to see it; press Add to make it a frame.";
-      this.preview.toolTip = "The selected frame as it will be written, or the open image you clicked. Drag a rectangle over a frame to keep only that part of the " +
-         "images, in every frame.";
+      this.preview.toolTip = MLRTip( "The selected frame as it will be written, or the open image you clicked. Drag a rectangle over a frame to keep only that part of the " +
+         "images, in every frame." );
       this.preview.onRegion = ( x0, y0, x1, y1 ) => this.setRegion( x0, y0, x1, y1 );
       this.playButton = this.m_Button( this, "Play", "Play the frames with their times, as the file will.", () => this.setPlaying( !this.playing ), [ "Stop" ] );
       this.playButton.icon = this.scaledResource( ":/icons/play.png" );
@@ -531,6 +540,19 @@ var MLRCompareDialog = class extends Dialog
          "Give the selected frames an amount of their own, from none (left) to the strongest (right). Double-click to have them as set in 3 Look again.",
          amount => this.setOwnStretch( amount ) );
       frames.sizer.add( this.m_Row( this.m_Label( frames, "Its stretch:", labelWidth ), [ this.ownStretch.combo, 50 ], [ this.ownStretch.slider, 50 ] ) );
+      this.contrastCheck = this.m_Check( frames, "Contrast", false, MLR_ANIM_CONTRAST_TIP, checked => this.setContrast( checked ) );
+      this.contrastSlider = new HorizontalSlider( frames );
+      this.contrastSlider.setRange( 0, 100 );
+      this.contrastSlider.setScaledMinWidth( 100 );
+      this.contrastSlider.value = this.contrastAmount;
+      this.contrastSlider.toolTip = MLRTip( MLR_ANIM_STRENGTH_TIP );
+      this.contrastSlider.onValueUpdated = value => this.setContrastAmount( value );
+      this.contrastSlider.onMouseDoubleClick = () =>
+      {
+         this.contrastSlider.value = MLR_CONTRAST_STRENGTH;
+         this.setContrastAmount( MLR_CONTRAST_STRENGTH );
+      };
+      frames.sizer.add( this.m_Row( this.m_Label( frames, "Its contrast:", labelWidth ), [ this.contrastCheck, 50 ], [ this.contrastSlider, 50 ] ) );
       this.starlessCheck = this.m_Check( frames, "Starless", false, (this.starTools.length > 0) ? MLR_ANIM_STARLESS_TIP : MLR_ANIM_STARLESS_NONE_TIP,
                                          checked => this.setStarless( checked ) );
       this.starToolCombo = this.m_Combo( frames, this.starTools, "The star removal tool that Starless uses, for all frames.",
@@ -538,7 +560,7 @@ var MLRCompareDialog = class extends Dialog
       this.starToolCombo.visible = this.starTools.length > 1;
       frames.sizer.add( this.m_Row( this.m_Label( frames, "Its stars:", labelWidth ), this.starlessCheck, null, this.starToolCombo ) );
       this.captionEdit = new Edit( frames );
-      this.captionEdit.toolTip = "The name shown in the selected frame. At first the image's name in PixInsight; type what you like, for example Before.";
+      this.captionEdit.toolTip = MLRTip( "The name shown in the selected frame. At first the image's name in PixInsight; type what you like, for example Before." );
       this.captionEdit.onTextUpdated = text => this.setCaption( text );
       frames.sizer.add( this.m_Row( this.m_Label( frames, "Its name:", labelWidth ), [ this.captionEdit, 100 ] ) );
 
@@ -594,11 +616,11 @@ var MLRCompareDialog = class extends Dialog
       const outRow = this.m_Row( this.m_Label( this, "4  Output:" ), this.formatCombo, this.qualityEdit, this.roundsEdit, this.longestEdit, [ this.sizeLabel, 100 ] );
       this.folderEdit = new Edit( this );
       this.folderEdit.readOnly = true;
-      this.folderEdit.toolTip = "The folder the file is written to.";
+      this.folderEdit.toolTip = MLRTip( "The folder the file is written to." );
       this.folderButton = this.m_Button( this, "Choose...", "Choose the folder the file is written to.", () => this.chooseFolder() );
       this.nameEdit = new Edit( this );
       this.nameEdit.setMinWidth( this.font.width( "a file name of ordinary length" ) );
-      this.nameEdit.toolTip = "The file's name, without its ending. A file that is there already is never replaced: the new one gets a number.";
+      this.nameEdit.toolTip = MLRTip( "The file's name, without its ending. A file that is there already is never replaced: the new one gets a number." );
       this.nameEdit.onTextUpdated = text =>
       {
          this.nameTyped = text.trim().length > 0;
@@ -616,7 +638,7 @@ var MLRCompareDialog = class extends Dialog
       this.pageButton = new ToolButton( this );
       this.pageButton.icon = this.scaledResource( ":/process-interface/browse-documentation.png" );
       this.pageButton.setScaledFixedSize( 24, 24 );
-      this.pageButton.toolTip = MLR_ANIM_HELP_TIP;
+      this.pageButton.toolTip = MLRTip( MLR_ANIM_HELP_TIP );
       this.pageButton.onClick = () => this.showHelp();
       this.versionLabel = this.m_Label( this, "Version " + VERSION );
       this.helpButton = this.m_Button( this, "Help", MLR_ANIM_HELP_TIP, () => this.showHelp() );
@@ -658,8 +680,11 @@ var MLRCompareDialog = class extends Dialog
       this.panel.enabled = ready;
       this.addButton.enabled = this.picked.length > 0;
       this.correctionButton.enabled = this.session.images.length > 1;
-      for ( const c of [ this.upButton, this.downButton, this.duplicateButton, this.removeButton, this.ownCheck, this.ownStretch ] )
+      for ( const c of [ this.upButton, this.downButton, this.duplicateButton, this.removeButton, this.ownCheck, this.contrastCheck ] )
          c.enabled = some;
+      // (the contrast takes the stretch's place)
+      this.ownStretch.enabled = some && !this.contrastCheck.checked;
+      this.contrastSlider.enabled = some && this.contrastCheck.checked;
       this.ownEdit.enabled = some && this.ownCheck.checked;
       this.captionEdit.enabled = some && this.selected.length === 1;
       this.starlessCheck.enabled = some && this.starTools.length > 0 && this.m_ImageFrames().length > 0;
@@ -735,9 +760,9 @@ var MLRCompareDialog = class extends Dialog
          const node = new TreeBoxNode( this.imageTree );
          node.at = k;
          [ "", q.id, q.width + " x " + q.height, ((q.channels > 1) ? "Colour" : "Grey") + (q.linear ? ", linear" : ", stretched") ].forEach( ( t, c ) => node.setText( c, t ) );
-         node.setToolTip( 1, (q.file !== q.id) ? q.id + "\n" + q.file : q.id );
-         node.setToolTip( 3, q.linear ? "Taken for linear: it is brightened as 3 Look says." :
-                                        "Taken for stretched already, by its history or its bright background: it is shown as it is. 2 Frames can change that for a frame." );
+         node.setToolTip( 1, MLRTip( (q.file !== q.id) ? q.id + "\n" + q.file : q.id ) );
+         node.setToolTip( 3, MLRTip( q.linear ? "Taken for linear: it is brightened as 3 Look says." :
+                                        "Taken for stretched already, by its history or its bright background: it is shown as it is. 2 Frames can change that for a frame." ) );
       } );
       this.imageTree.setColumnWidth( 0, this.font.width( "00M" ) );
       for ( let c = 1; c < 4; ++c )
@@ -962,11 +987,17 @@ var MLRCompareDialog = class extends Dialog
             tip = t.missing ? "PixInsight shows this image without a stretch, so it has this script's basic one." : (t.as !== k) ? "Brightened exactly as frame " + (t.as + 1) + ", which shows the same picture." :
                                  ((f.source.length > 1) ? "What the correction took away, from black (nothing) to white (the most)." : "");
          }
+         if ( f.contrast !== null )
+         {
+            how = "Contrast " + f.contrast;
+            tip = (f.source.length > 1) ? "Mid-grey where nothing was changed, lighter where light was taken away, darker where it was added." :
+                                          "The background is mid-grey: light that is left is lighter, light taken out in excess is darker.";
+         }
          [ String( k + 1 ), f.caption, s.secondsOf( f ).toFixed( 2 ) + " s", f.starless ? "yes" : "", how ].forEach( ( t, c ) => node.setText( c, t ) );
-         node.setToolTip( 1, (f.source.length > 1) ? f.source[0] + " minus " + f.source[1] : f.source[0] );
-         node.setToolTip( 2, (f.seconds !== null) ? "Its own time." : "The time of all frames." );
-         node.setToolTip( 3, f.starless ? "Shown without its stars." : ((f.source.length > 1) ? "A correction has no stars: they are the same before and after, and cancel." : "") );
-         node.setToolTip( 4, tip );
+         node.setToolTip( 1, MLRTip( (f.source.length > 1) ? f.source[0] + " minus " + f.source[1] : f.source[0] ) );
+         node.setToolTip( 2, MLRTip( (f.seconds !== null) ? "Its own time." : "The time of all frames." ) );
+         node.setToolTip( 3, MLRTip( f.starless ? "Shown without its stars." : ((f.source.length > 1) ? "A correction has no stars: they are the same before and after, and cancel." : "") ) );
+         node.setToolTip( 4, MLRTip( tip ) );
          node.selected = this.selected.indexOf( k ) >= 0;
       } );
       this.frameTree.setColumnWidth( 0, this.font.width( "00M" ) );
@@ -992,6 +1023,10 @@ var MLRCompareDialog = class extends Dialog
       this.ownEdit.setValue( (f !== null) ? this.session.secondsOf( f ) : this.session.seconds );
       const used = this.amounts[this.selected[0]];
       this.ownStretch.show( (f !== null) ? f.stretch : null, (used !== undefined) ? used : this.session.look.stretch );
+      this.contrastCheck.checked = f !== null && f.contrast !== null;
+      const strength = (f !== null && f.contrast !== null) ? f.contrast : this.contrastAmount;
+      if ( this.contrastSlider.value !== strength )
+         this.contrastSlider.value = strength;
       this.starlessCheck.checked = this.m_ImageFrames().slice( 0, 1 ).some( q => q.starless );
       if ( this.captionEdit.text !== ((f !== null) ? f.caption : "") )
          this.captionEdit.text = (f !== null) ? f.caption : "";
@@ -1146,6 +1181,28 @@ var MLRCompareDialog = class extends Dialog
    setOwnStretch( amount )
    {
       if ( this.m_SetOwn( "stretch", amount ) )
+         this.changed( true );
+   }
+
+   /*
+    * The main script's contrast for the selected frames, in place of a stretch
+    * (D446).
+    */
+   setContrast( on )
+   {
+      if ( !this.m_SetOwn( "contrast", on ? this.contrastAmount : null ) )
+         return;
+      this.m_ShowFrames();
+      this.m_EnableControls();
+      this.changed();
+   }
+
+   setContrastAmount( value )
+   {
+      if ( this.m_Showing || !this.contrastCheck.checked )
+         return;
+      this.contrastAmount = value;
+      if ( this.m_SetOwn( "contrast", value ) )
          this.changed( true );
    }
 
@@ -1319,7 +1376,7 @@ var MLRCompareDialog = class extends Dialog
       d.caption = TITLE + ": the folder for the animation";
       d.initialPath = this.folder;
       if ( d.execute() )
-         this.setFolder( d.directory );
+         this.setFolder( d.directoryPath );
    }
 
    /*

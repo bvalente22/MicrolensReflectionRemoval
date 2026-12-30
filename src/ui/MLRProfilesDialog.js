@@ -46,14 +46,14 @@ var MLRTextPromptDialog = class extends Dialog
       this.edit = new Edit( this );
       this.edit.text = text || "";
       this.edit.setScaledMinWidth( 280 );
-      this.edit.toolTip = tip || "";
+      this.edit.toolTip = MLRTip( tip || "" );
       row.add( this.edit, 100 );
       const buttons = new HorizontalSizer;
       buttons.spacing = 6;
       buttons.addStretch();
       const ok = new PushButton( this );
       ok.text = "OK";
-      ok.toolTip = "Use this name.";
+      ok.toolTip = MLRTip( "Use this name." );
       ok.onClick = function()
       {
          self.ok();
@@ -61,7 +61,7 @@ var MLRTextPromptDialog = class extends Dialog
       buttons.add( ok );
       const cancel = new PushButton( this );
       cancel.text = "Cancel";
-      cancel.toolTip = "Leave without changing anything.";
+      cancel.toolTip = MLRTip( "Leave without changing anything." );
       cancel.onClick = function()
       {
          self.cancel();
@@ -112,8 +112,8 @@ var MLRSaveProfileDialog = class extends Dialog
       this.trainCombo.addItem( "New telescope ..." );
       const k = info.trains.findIndex( t => t.id === info.matchedId );
       this.trainCombo.currentItem = (k >= 0) ? k : info.trains.length;
-      this.trainCombo.toolTip = "The saved telescope this pattern is kept under. The next image taken with it and the same " +
-                                "filter starts its search from this pattern.";
+      this.trainCombo.toolTip = MLRTip( "The saved telescope this pattern is kept under. The next image taken with it and the same " +
+                                "filter starts its search from this pattern." );
       this.trainCombo.onItemSelected = function()
       {
          self.m_Update();
@@ -129,8 +129,8 @@ var MLRSaveProfileDialog = class extends Dialog
       nameRow.add( nl );
       this.nameEdit = new Edit( this );
       this.nameEdit.text = info.suggestedName || "";
-      this.nameEdit.toolTip = "A name for this telescope. It is written into the file when you export profiles, so leave out " +
-                              "anything you would not share.";
+      this.nameEdit.toolTip = MLRTip( "A name for this telescope. It is written into the file when you export profiles, so leave out " +
+                              "anything you would not share." );
       this.nameEdit.onTextUpdated = function()
       {
          self.m_Update();
@@ -143,8 +143,8 @@ var MLRSaveProfileDialog = class extends Dialog
       vanesRow.spacing = 6;
       this.vanesCheck = new CheckBox( this );
       this.vanesCheck.text = "The telescope has vanes, at";
-      this.vanesCheck.toolTip = "Tick if the telescope has spider vanes holding its secondary mirror. The next image taken " +
-                                "with this profile then looks for their shadows. Unticked, the tool does not look for them.";
+      this.vanesCheck.toolTip = MLRTip( "Tick if the telescope has spider vanes holding its secondary mirror. The next image taken " +
+                                "with this profile then looks for their shadows. Unticked, the tool does not look for them." );
       this.vanesCheck.onCheck = function()
       {
          self.vanesByHand = true;
@@ -153,9 +153,9 @@ var MLRSaveProfileDialog = class extends Dialog
       vanesRow.add( this.vanesCheck );
       this.anglesEdit = new Edit( this );
       this.anglesEdit.setFixedWidth( this.font.width( "000.0, 000.0MM" ) );
-      this.anglesEdit.toolTip = "The angles of the vanes in degrees, as they lie on this camera's images: 0 is along the image's " +
+      this.anglesEdit.toolTip = MLRTip( "The angles of the vanes in degrees, as they lie on this camera's images: 0 is along the image's " +
                                 "width and angles grow clockwise, so 40, 129.5 is a cross of four vanes. Leave it empty when you do not know them; the tool then searches for them. " +
-                                "If you turn the camera on the telescope, save the profile again.";
+                                "If you turn the camera on the telescope, save the profile again." );
       this.anglesEdit.onTextUpdated = function()
       {
          self.vanesByHand = true;
@@ -170,13 +170,13 @@ var MLRSaveProfileDialog = class extends Dialog
 
       this.filterLabel = new Label( this );
       this.filterLabel.text = info.filterText;
-      this.filterLabel.toolTip = "Patterns are kept per filter and binning: the reflections of two filters of one wheel differ.";
+      this.filterLabel.toolTip = MLRTip( "Patterns are kept per filter and binning: the reflections of two filters of one wheel differ." );
       sizer.add( this.filterLabel );
 
       this.text = new TextBox( this );
       this.text.readOnly = true;
       this.text.setScaledMinSize( 560, 130 );
-      this.text.toolTip = "What will be written. Only the pattern's numbers are kept: no file name, date or position in the sky.";
+      this.text.toolTip = MLRTip( "What will be written. Only the pattern's numbers are kept: no file name, date or position in the sky." );
       sizer.add( this.text, 100 );
 
       const buttons = new HorizontalSizer;
@@ -184,7 +184,7 @@ var MLRSaveProfileDialog = class extends Dialog
       buttons.addStretch();
       this.saveButton = new PushButton( this );
       this.saveButton.text = "Save";
-      this.saveButton.toolTip = "Keep this pattern under the telescope and filter shown.";
+      this.saveButton.toolTip = MLRTip( "Keep this pattern under the telescope and filter shown." );
       this.saveButton.onClick = function()
       {
          self.choice = self.answer();
@@ -193,7 +193,7 @@ var MLRSaveProfileDialog = class extends Dialog
       buttons.add( this.saveButton );
       const cancel = new PushButton( this );
       cancel.text = "Cancel";
-      cancel.toolTip = "Leave without saving anything.";
+      cancel.toolTip = MLRTip( "Leave without saving anything." );
       cancel.onClick = function()
       {
          self.cancel();
@@ -303,8 +303,8 @@ var MLRProfilesDialog = class extends Dialog
       for ( const [ k, t ] of [ "Telescope", "Camera", "Focal length", "Focal ratio", "Saved patterns", "Kind" ].entries() )
          this.list.setHeaderText( k, t );
       this.list.setScaledMinSize( 640, 200 );
-      this.list.toolTip = "The telescopes the tool knows. 'Saved patterns' lists the filters and binnings with a pattern " +
-                          "kept by Save to profile. Shipped telescopes come with the tool; saved ones are yours.";
+      this.list.toolTip = MLRTip( "The telescopes the tool knows. 'Saved patterns' lists the filters and binnings with a pattern " +
+                          "kept by Save to profile. Shipped telescopes come with the tool; saved ones are yours." );
       this.list.onCurrentNodeUpdated = function()
       {
          self.m_Enable();
@@ -325,7 +325,7 @@ var MLRProfilesDialog = class extends Dialog
          const u = new Label( this );
          u.text = unit;
          e.sizer.add( u );
-         e.toolTip = tip;
+         e.toolTip = MLRTip( tip );
          e.onValueUpdated = function( value )
          {
             const t = self.m_Selected();
@@ -345,9 +345,9 @@ var MLRProfilesDialog = class extends Dialog
       this.vanesCheck = new CheckBox( this );
       this.vanesCheck.text = "Vanes (spider)";
       this.vanesCheck.tristate = true;
-      this.vanesCheck.toolTip = "Tick if the telescope has spider vanes holding its secondary mirror. Unticked, the tool " +
+      this.vanesCheck.toolTip = MLRTip( "Tick if the telescope has spider vanes holding its secondary mirror. Unticked, the tool " +
                                 "does not look for their straight shadows in the reflections. Grey: by the optic (yes " +
-                                "for a reflector, no for a refractor).";
+                                "for a reflector, no for a refractor)." );
       this.vanesCheck.onCheck = function()
       {
          self.vanesChanged();
@@ -359,9 +359,9 @@ var MLRProfilesDialog = class extends Dialog
       optic.add( al );
       this.anglesEdit = new Edit( this );
       this.anglesEdit.setFixedWidth( this.font.width( "000.0, 000.0MM" ) );
-      this.anglesEdit.toolTip = "The angles of the vanes in degrees, as they lie on this telescope's images: 0 is along the " +
+      this.anglesEdit.toolTip = MLRTip( "The angles of the vanes in degrees, as they lie on this telescope's images: 0 is along the " +
                                 "image's width and angles grow clockwise, so 40, 129.5 is a cross of four vanes. They change " +
-                                "when the camera is turned on the telescope. Empty: not known, the tool searches for them.";
+                                "when the camera is turned on the telescope. Empty: not known, the tool searches for them." );
       this.anglesEdit.onEditCompleted = function()
       {
          self.anglesTyped();
@@ -373,10 +373,10 @@ var MLRProfilesDialog = class extends Dialog
       optic.add( this.anglesEdit );
       this.onImageButton = new PushButton( this );
       this.onImageButton.text = "Set on image...";
-      this.onImageButton.toolTip = "Close this window and draw the vanes on the image: a cross with round grips lies on a " +
+      this.onImageButton.toolTip = MLRTip( "Close this window and draw the vanes on the image: a cross with round grips lies on a " +
                                    "reflection, and you turn it until it covers the dark lines. Keep angles in profile, in " +
                                    "the main window, then puts the angles here. Needs an image in which ring-shaped " +
-                                   "reflections were found.";
+                                   "reflections were found." );
       this.onImageButton.onClick = function()
       {
          self.setOnImage();
@@ -394,7 +394,7 @@ var MLRProfilesDialog = class extends Dialog
       sizer.add( optic );
       this.note = new Label( this );
       this.note.text = "";
-      this.note.toolTip = "Whether your changes are saved, and why a value was not taken.";
+      this.note.toolTip = MLRTip( "Whether your changes are saved, and why a value was not taken." );
       sizer.add( this.note );
       const buttons = new HorizontalSizer;
       buttons.spacing = 6;
@@ -402,7 +402,7 @@ var MLRProfilesDialog = class extends Dialog
       {
          const b = new PushButton( this );
          b.text = text;
-         b.toolTip = tip;
+         b.toolTip = MLRTip( tip );
          b.onClick = function()
          {
             fn();

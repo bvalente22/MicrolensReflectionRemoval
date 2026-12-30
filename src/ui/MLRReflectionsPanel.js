@@ -279,6 +279,7 @@ var MLRReflectionsPanel = class
       this.automaticColour = {};
       this.automaticState = "";
       this.automaticText = "";
+      this.told = "";            // the summary's text, all of it
       this.automaticLeft = {};
       this.m_Carried = {};
       this.undone = {};
@@ -301,7 +302,7 @@ var MLRReflectionsPanel = class
       {
          const b = new PushButton( this.section );
          b.text = text;
-         b.toolTip = tip;
+         b.toolTip = MLRTip( tip );
          b.onClick = function()
          {
             fn();
@@ -318,7 +319,7 @@ var MLRReflectionsPanel = class
       whole.add( this.allLabel );
       this.findStackedButton = new PushButton( this.section );
       this.findStackedButton.text = "Find stacked reflections";
-      this.findStackedButton.toolTip = MLR_REFLECTIONS_FIND_STACKED_TIP;
+      this.findStackedButton.toolTip = MLRTip( MLR_REFLECTIONS_FIND_STACKED_TIP );
       this.findStackedButton.onClick = function()
       {
          self.findStacked();
@@ -328,7 +329,7 @@ var MLRReflectionsPanel = class
       // D306 (design 7.45): the edges fitted, or taken away again
       this.fitEdgesButton = new PushButton( this.section );
       this.fitEdgesButton.text = "Fit edges";
-      this.fitEdgesButton.toolTip = MLR_REFLECTIONS_FIT_EDGES_TIP;
+      this.fitEdgesButton.toolTip = MLRTip( MLR_REFLECTIONS_FIT_EDGES_TIP );
       this.fitEdgesButton.onClick = function()
       {
          self.fitEdges();
@@ -344,9 +345,9 @@ var MLRReflectionsPanel = class
       top.spacing = 6;
       this.analyseButton = new PushButton( this.section );
       this.analyseButton.text = "Analyse";
-      this.analyseButton.toolTip = "Measure what each reflection leaves after the correction as shown, its edges and vane " +
+      this.analyseButton.toolTip = MLRTip( "Measure what each reflection leaves after the correction as shown, its edges and vane " +
                                    "shadows included, and set suggested values on the ones that clearly need it. Select a " +
-                                   "row to see and change them; values you set by hand are kept. Takes a few seconds.";
+                                   "row to see and change them; values you set by hand are kept. Takes a few seconds." );
       this.analyseButton.onClick = function()
       {
          self.analyse();
@@ -357,7 +358,7 @@ var MLRReflectionsPanel = class
       // measurement would take over a minute; it states the estimate
       this.fineButton = new PushButton( this.section );
       this.fineButton.text = "Analyse finely";
-      this.fineButton.toolTip = MLR_REFLECTIONS_FINE_TIP;
+      this.fineButton.toolTip = MLRTip( MLR_REFLECTIONS_FINE_TIP );
       this.fineButton.onClick = function()
       {
          self.analyse( true );
@@ -366,7 +367,7 @@ var MLRReflectionsPanel = class
       top.add( this.fineButton );
       this.clearSuggestionsButton = new PushButton( this.section );
       this.clearSuggestionsButton.text = "Clear suggested";
-      this.clearSuggestionsButton.toolTip = "Remove every value that Analyse set. Values you set by hand stay.";
+      this.clearSuggestionsButton.toolTip = MLRTip( "Remove every value that Analyse set. Values you set by hand stay." );
       this.clearSuggestionsButton.onClick = function()
       {
          self.clearSuggestions();
@@ -378,7 +379,7 @@ var MLRReflectionsPanel = class
       // one that is removed
       this.centreCheck = new CheckBox( this.section );
       this.centreCheck.text = "Ghost correction";
-      this.centreCheck.toolTip = MLR_REFLECTIONS_CENTRE_TIP;
+      this.centreCheck.toolTip = MLRTip( MLR_REFLECTIONS_CENTRE_TIP );
       this.centreCheck.onCheck = function( checked )
       {
          if ( !self.updating )
@@ -397,8 +398,8 @@ var MLRReflectionsPanel = class
                                     "added, and clear what Analyse found. The other settings are kept.", () => self.resetAll() );
       this.holdButton = new PushButton( this.section );
       this.holdButton.text = "Hold: automatic";
-      this.holdButton.toolTip = "Press and hold to see the correction as it was detected, without the changes made here " +
-                                "(by hand or by Analyse); release to see them again.";
+      this.holdButton.toolTip = MLRTip( "Press and hold to see the correction as it was detected, without the changes made here " +
+                                "(by hand or by Analyse); release to see them again." );
       this.holdButton.onMousePress = function()
       {
          self.dialog.holdAutomatic( true );
@@ -424,7 +425,7 @@ var MLRReflectionsPanel = class
       for ( const [ k, t ] of [ "Reflection", "Used", "Left", "Level", "Analysis", "Set" ].entries() )
          this.list.setHeaderText( k, t );
       this.list.setScaledFixedHeight( 22*(MLR_REFLECTIONS_LIST_ROWS + 1) );
-      this.list.toolTip = MLR_REFLECTIONS_LIST_TIP;
+      this.list.toolTip = MLRTip( MLR_REFLECTIONS_LIST_TIP );
       this.list.onCurrentNodeUpdated = function( node )
       {
          if ( !self.updating && node !== null && node.row !== undefined )
@@ -462,7 +463,7 @@ var MLRReflectionsPanel = class
       this.info = new TextBox( this.section );
       this.info.readOnly = true;
       this.info.setScaledFixedHeight( MLR_REFLECTIONS_INFO_HEIGHT );
-      this.info.toolTip = "What Analyse found for the selected reflection, and how to change it.";
+      this.info.toolTip = MLRTip( "What Analyse found for the selected reflection, and how to change it." );
       this.info.text = "Select a reflection in the list or click a disc in the preview.";
       sizer.add( this.info );
 
@@ -478,7 +479,7 @@ var MLRReflectionsPanel = class
          c.slider.setScaledMinWidth( 160 );
          c.edit.setFixedWidth( dialog.font.width( "-0.000M" ) );
          c.setValue( def );
-         c.toolTip = tip;
+         c.toolTip = MLRTip( tip );
          c.onValueUpdated = ( value ) =>
          {
             if ( !self.updating )
@@ -534,7 +535,7 @@ var MLRReflectionsPanel = class
       stackRow.spacing = 12;
       this.stackedCheck = new CheckBox( this.section );
       this.stackedCheck.text = "Stacked";
-      this.stackedCheck.toolTip = MLR_REFLECTIONS_STACKED_TIP;
+      this.stackedCheck.toolTip = MLRTip( MLR_REFLECTIONS_STACKED_TIP );
       this.stackedCheck.onCheck = function( checked )
       {
          if ( !self.updating )
@@ -574,7 +575,7 @@ var MLRReflectionsPanel = class
       this.shapeSection.sizer = shape;
       this.shapeBar = new SectionBar( this.section, "Shape" );
       this.shapeBar.setSection( this.shapeSection );
-      this.shapeBar.toolTip = "Smooth shape inside this reflection: use with care, it can take real sky with it.";
+      this.shapeBar.toolTip = MLRTip( "Smooth shape inside this reflection: use with care, it can take real sky with it." );
       this.shapeSection.hide();
       sizer.add( this.shapeBar );
       sizer.add( this.shapeSection );
@@ -601,9 +602,9 @@ var MLRReflectionsPanel = class
       this.edgesSection.sizer = edges;
       this.edgesBar = new SectionBar( this.section, "Edges" );
       this.edgesBar.setSection( this.edgesSection );
-      this.edgesBar.toolTip = "This reflection's edges: more or less removed along its outer edge (Rim), its outer edge " +
+      this.edgesBar.toolTip = MLRTip( "This reflection's edges: more or less removed along its outer edge (Rim), its outer edge " +
                               "or its hole made larger or smaller (Outer edge, Hole size), its edges made more gradual " +
-                              "(Soft edge). Hole moved is beside Moved.";
+                              "(Soft edge). Hole moved is beside Moved." );
       this.edgesSection.hide();
       sizer.add( this.edgesBar );
       sizer.add( this.edgesSection );
@@ -624,8 +625,8 @@ var MLRReflectionsPanel = class
          e.setPrecision( 2 );
          e.setRange( -MLR_REFLECTION_NUDGE_MAX, MLR_REFLECTION_NUDGE_MAX );
          e.setValue( 0 );
-         e.toolTip = "Moves this reflection alone, in image pixels (" + text + "). The arrow keys move the selected " +
-                     "reflection too: 1 px, Shift 10 px, Ctrl 0.1 px.";
+         e.toolTip = MLRTip( "Moves this reflection alone, in image pixels (" + text + "). The arrow keys move the selected " +
+                     "reflection too: 1 px, Shift 10 px, Ctrl 0.1 px." );
          e.onValueUpdated = function( value )
          {
             if ( self.updating || self.selected === null )
@@ -650,7 +651,7 @@ var MLRReflectionsPanel = class
       holeLabel.text = "Hole moved:";
       holeLabel.setFixedWidth( labelWidth );
       holeLabel.textAlignment = TextAlign_Right|TextAlign_VertCenter;
-      holeLabel.toolTip = MLR_REFLECTIONS_HOLE_TIP;
+      holeLabel.toolTip = MLRTip( MLR_REFLECTIONS_HOLE_TIP );
       holeRow.add( holeLabel );
       const HoleEdit = ( text, index ) =>
       {
@@ -660,7 +661,7 @@ var MLRReflectionsPanel = class
          e.setPrecision( 1 );
          e.setRange( -MLR_REFLECTION_HOLE_MAX, MLR_REFLECTION_HOLE_MAX );
          e.setValue( 0 );
-         e.toolTip = MLR_REFLECTIONS_HOLE_TIP;
+         e.toolTip = MLRTip( MLR_REFLECTIONS_HOLE_TIP );
          e.onValueUpdated = function( value )
          {
             if ( self.updating || self.selected === null )
@@ -692,13 +693,13 @@ var MLRReflectionsPanel = class
       arrowsLabel.text = "Arrow keys move:";
       arrowsLabel.setFixedWidth( labelWidth );
       arrowsLabel.textAlignment = TextAlign_Right|TextAlign_VertCenter;
-      arrowsLabel.toolTip = MLR_REFLECTIONS_ARROWS_TIP;
+      arrowsLabel.toolTip = MLRTip( MLR_REFLECTIONS_ARROWS_TIP );
       arrowsRow.add( arrowsLabel );
       this.arrows = new ComboBox( this.section );
       this.arrows.addItem( "reflection" );
       this.arrows.addItem( "hole" );
       this.arrows.currentItem = 0;
-      this.arrows.toolTip = MLR_REFLECTIONS_ARROWS_TIP;
+      this.arrows.toolTip = MLRTip( MLR_REFLECTIONS_ARROWS_TIP );
       this.arrows.onItemSelected = function()
       {
          // Escape no longer restores what the keys moved before
@@ -731,8 +732,8 @@ var MLRReflectionsPanel = class
       this.section.sizer = sizer;
       this.bar = new SectionBar( parent, "4  Adjust Individual Reflections" );
       this.bar.setSection( this.section );
-      this.bar.toolTip = "Adjust each reflection on its own: how much is removed, a slope across it, a smooth shape, its " +
-                         "edges, and its position. Open it to select a reflection by clicking its disc in the preview.";
+      this.bar.toolTip = MLRTip( "Adjust each reflection on its own: how much is removed, a slope across it, a smooth shape, its " +
+                         "edges, and its position. Open it to select a reflection by clicking its disc in the preview." );
       this.section.hide();
       this.enableControls( false );
    }
@@ -886,7 +887,7 @@ var MLRReflectionsPanel = class
          const off = this.isOff( r );
          node.off = off;
          node.setIcon( 1, this.dialog.scaledResource( off ? MLR_DIALOG_NOT_USED_ICON : MLR_DIALOG_USED_ICON ) );
-         node.setToolTip( 1, off ? r.label + " is disabled: it stays in the image as it is." : r.label + " is removed." );
+         node.setToolTip( 1, MLRTip( off ? r.label + " is disabled: it stays in the image as it is." : r.label + " is removed." ) );
          if ( off )
             node.setTextColor( 0, 0xff808080 );
          const a = off ? null : this.analysisRow( r );
@@ -1171,7 +1172,7 @@ var MLRReflectionsPanel = class
                 ((source.kind === "star") ? "look for reflections around it." : "remove its reflections.");
       else if ( this.selected === null )
          text = "Select a reflection in the list or click a disc in the preview (with this section open)." +
-                ((this.summary.toolTip.length > 0) ? "\n\n" + this.summary.toolTip : "");
+                ((this.told.length > 0) ? "\n\n" + this.told : "");
       else if ( this.isOff( this.selected ) )
          text = this.selected.label + " is disabled: it stays in the image as it is. Press Enable to remove it again" +
                 (MLRReflectionsHasValues( v ) ? ", with the values it had." : ".");
@@ -1565,12 +1566,14 @@ var MLRReflectionsPanel = class
    }
 
    /*
-    * Says text in the summary, in lines.
+    * Says text in the summary, in lines: all of it, or shown alone (then all in
+    * the tooltip and the info box).
     */
-   m_Tell( text )
+   m_Tell( text, shown )
    {
-      this.summary.text = MLRReflectionsWrapped( text, MLR_REFLECTIONS_SUMMARY_CHARS );
-      this.summary.toolTip = text;
+      this.told = text;
+      this.summary.text = (shown !== undefined) ? shown : MLRReflectionsWrapped( text, MLR_REFLECTIONS_SUMMARY_CHARS );
+      this.summary.toolTip = MLRTip( text );
    }
 
    /*
@@ -1739,7 +1742,7 @@ var MLRReflectionsPanel = class
          told.push( [ "", "The edges could not be fitted: the reflections are drawn as detected." ] );
       if ( told.length > 0 )
          this.m_Tell( told.map( q => ((told.length > 1 && q[0].length > 0) ? q[0] + ": " : "") + q[1] ).join( " " ) );
-      this.automaticText = this.summary.toolTip;
+      this.automaticText = this.told;
       if ( Object.keys( this.automatic ).length > 0 )
          d.model.setFitted( this.withAutomatic( MLRNewAdjust( {} ) ) );
       this.fill();
@@ -2115,9 +2118,8 @@ var MLRReflectionsPanel = class
       {
          if ( !MLRIsCancel( x ) )
             throw x;
-         this.summary.text = "The search for stacked reflections was cancelled: " +
-                             ((two === null) ? "nothing was changed." : "the pattern is now drawn at one place. Detect again goes back to two.");
-         this.summary.toolTip = "";
+         this.m_Tell( "", "The search for stacked reflections was cancelled: " +
+                      ((two === null) ? "nothing was changed." : "the pattern is now drawn at one place. Detect again goes back to two.") );
          return undefined;
       }
       if ( found === null )
@@ -2416,8 +2418,7 @@ var MLRReflectionsPanel = class
                    ": select a row to review or change them." : "Nothing was set.") +
                    ((edges !== undefined) ? "\n" + edges : "") + ((offer !== undefined) ? " " + offer : "") +
                    ((vanes !== undefined) ? "\n" + vanes : "");
-      this.summary.text = text;
-      this.summary.toolTip = [ text ].concat( this.analysis.summary.slice( 1 ) ).join( "\n" );
+      this.m_Tell( [ text ].concat( this.analysis.summary.slice( 1 ) ).join( "\n" ), text );
       this.refreshList();
       this.refreshControls();
       d.reflectionsChanged( "nudge" );

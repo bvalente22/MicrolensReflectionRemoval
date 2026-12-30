@@ -40,6 +40,44 @@ function MLRFitButtonWidth( button, texts )
 }
 
 /*
+ * D445: a tooltip in lines of at most MLR_TIP_COLUMNS characters, about 600
+ * pixels on the owner's screen. PixInsight does not break the lines of one, and
+ * a sentence or two reached across the whole monitor. Every tooltip is set
+ * through this (tips.test.js); its own line breaks stay. A word that is longer, as
+ * a path or an address, is cut after one of its marks. Lines that fit are left
+ * alone, so a text may come through twice.
+ */
+#define MLR_TIP_COLUMNS           75
+
+function MLRTip( text )
+{
+   const out = [];
+   for ( const line of ((text === undefined || text === null) ? "" : String( text )).split( "\n" ) )
+   {
+      let rest = line;
+      while ( rest.length > MLR_TIP_COLUMNS )
+      {
+         const space = rest.lastIndexOf( " ", MLR_TIP_COLUMNS );
+         let at = space;
+         if ( rest.substring( 0, Math.max( 0, space ) ).trim().length === 0 )
+         {
+            at = MLR_TIP_COLUMNS;
+            for ( let k = MLR_TIP_COLUMNS; k > MLR_TIP_COLUMNS/2; --k )
+               if ( "\x2f\\&?_-,;.".indexOf( rest.charAt( k - 1 ) ) >= 0 )
+               {
+                  at = k;
+                  break;
+               }
+         }
+         out.push( rest.substring( 0, at ).replace( / +$/, "" ) );
+         rest = rest.substring( at ).replace( /^ +/, "" );
+      }
+      out.push( rest );
+   }
+   return out.join( "\n" );
+}
+
+/*
  * The lines a word-wrapped text takes at a width (physical px).
  */
 function MLRWrappedLines( font, text, width )

@@ -104,7 +104,7 @@ var MLRMarking = class
       {
          const b = new PushButton( this.bar );
          b.text = text;
-         b.toolTip = tip;
+         b.toolTip = MLRTip( tip );
          b.onClick = function()
          {
             fn();
@@ -119,7 +119,7 @@ var MLRMarking = class
          const l = new Label( this.bar );
          l.text = text;
          l.textAlignment = TextAlign_Right | TextAlign_VertCenter;
-         l.toolTip = tip;
+         l.toolTip = MLRTip( tip );
          sizer.add( l );
          return l;
       };
@@ -131,7 +131,7 @@ var MLRMarking = class
       this.opticCombo.addItem( "Refractor" );
       this.opticCombo.addItem( "Reflector" );
       this.opticCombo.currentItem = 1;
-      this.opticCombo.toolTip = MLR_MARKING_OPTIC_TIP;
+      this.opticCombo.toolTip = MLRTip( MLR_MARKING_OPTIC_TIP );
       this.opticCombo.onItemSelected = function( index )
       {
          if ( !self.updating )
@@ -141,7 +141,7 @@ var MLRMarking = class
       this.profileLabel = LabelOf( top, "Profile", MLR_MARKING_PROFILE_TIP );
       this.profileCombo = new ComboBox( this.bar );
       this.profileCombo.addItem( "(none)" );
-      this.profileCombo.toolTip = MLR_MARKING_PROFILE_TIP;
+      this.profileCombo.toolTip = MLRTip( MLR_MARKING_PROFILE_TIP );
       this.profileCombo.onItemSelected = function( index )
       {
          if ( !self.updating )
@@ -150,7 +150,7 @@ var MLRMarking = class
       top.add( this.profileCombo );
       this.vanesCheck = new CheckBox( this.bar );
       this.vanesCheck.text = "Vanes";
-      this.vanesCheck.toolTip = MLR_MARKING_VANES_TIP;
+      this.vanesCheck.toolTip = MLRTip( MLR_MARKING_VANES_TIP );
       this.vanesCheck.onCheck = function( checked )
       {
          if ( !self.updating )
@@ -164,7 +164,7 @@ var MLRMarking = class
       for ( const item of [ "Auto", "1", "2", "3", "4" ] )
          this.ringCombo.addItem( item );
       this.ringCombo.currentItem = 0;
-      this.ringCombo.toolTip = MLR_MARKING_RING_TIP;
+      this.ringCombo.toolTip = MLRTip( MLR_MARKING_RING_TIP );
       this.ringCombo.onItemSelected = function( index )
       {
          if ( !self.updating )
@@ -755,7 +755,7 @@ var MLRMarking = class
                          this.clearButton, this.fitButton ] )
          c.visible = !star;
       this.stopButton.text = star ? "Cancel" : "Cancel manual lattice";
-      this.stopButton.toolTip = star ? "Leave without adding a star. The Escape key does the same." : MLR_MARKING_STOP_TIP;
+      this.stopButton.toolTip = MLRTip( star ? "Leave without adding a star. The Escape key does the same." : MLR_MARKING_STOP_TIP );
       this.fitButton.defaultButton = !star;
       if ( star )
       {
@@ -775,7 +775,7 @@ var MLRMarking = class
       // more to keep the old one
       const drawn = this.ghost !== null;
       this.ghostButton.text = drawn ? "Redraw Ghost" : "Add Ghost";
-      this.ghostButton.toolTip = drawn ? MLR_MARKING_GHOST_AGAIN_TIP : MLR_MARKING_GHOST_TIP;
+      this.ghostButton.toolTip = MLRTip( drawn ? MLR_MARKING_GHOST_AGAIN_TIP : MLR_MARKING_GHOST_TIP );
       this.ghostButton.enabled = !busy && this.star !== null && (drawn ? (!armed || this.armed === "ghost") : (!armed && !editing));
       this.removeGhostButton.enabled = !busy && drawn && !armed;
       this.doneButton.enabled = editing;
@@ -784,10 +784,10 @@ var MLRMarking = class
       this.undoButton.enabled = !armed && (n > 0 || this.ghost !== null);
       this.clearButton.enabled = !armed && (n > 0 || this.ghost !== null || this.middle !== null);
       this.fitButton.enabled = !busy && !armed && !editing && pr.canFit;
-      this.fitButton.toolTip = pr.canFit ? MLR_MARKING_FIT_TIP :
+      this.fitButton.toolTip = MLRTip( pr.canFit ? MLR_MARKING_FIT_TIP :
                                "Not yet: " + ((this.star === null) ? "click the star first." :
                                               ((n === 0) ? "draw at least one reflection." :
-                                               (editing ? "press Done first." : "a circle does not line up with the star.")));
+                                               (editing ? "press Done first." : "a circle does not line up with the star."))) );
       this.updating = true;
       try
       {

@@ -276,7 +276,8 @@ function MLRContrastGlow( plane, width, height, scale, x, y, r0, r1 )
 }
 
 /*
- * Glows (MLRContrastGlow()) added sign times to the samples of a tile.
+ * Glows (MLRContrastGlow()) added sign times to the samples of a tile (which
+ * may begin at a part of a sample).
  */
 function MLRContrastAddGlows( glows, tile, plane, sign )
 {
@@ -284,10 +285,10 @@ function MLRContrastAddGlows( glows, tile, plane, sign )
    {
       const n = g.level.length;
       const At = k => g.level[Math.max( 0, Math.min( n - 1, k ) )];
-      const j1 = Math.min( tile.height - 1, Math.ceil( (g.y + g.r1)/tile.scale ) - tile.y0 );
-      const i0 = Math.max( 0, Math.floor( (g.x - g.r1)/tile.scale ) - tile.x0 );
-      const i1 = Math.min( tile.width - 1, Math.ceil( (g.x + g.r1)/tile.scale ) - tile.x0 );
-      for ( let j = Math.max( 0, Math.floor( (g.y - g.r1)/tile.scale ) - tile.y0 ); j <= j1; ++j )
+      const j1 = Math.min( tile.height - 1, Math.ceil( (g.y + g.r1)/tile.scale - tile.y0 ) );
+      const i0 = Math.max( 0, Math.floor( (g.x - g.r1)/tile.scale - tile.x0 ) );
+      const i1 = Math.min( tile.width - 1, Math.ceil( (g.x + g.r1)/tile.scale - tile.x0 ) );
+      for ( let j = Math.max( 0, Math.floor( (g.y - g.r1)/tile.scale - tile.y0 ) ); j <= j1; ++j )
          for ( let i = i0; i <= i1; ++i )
          {
             const r = Math.hypot( (tile.x0 + i + 0.5)*tile.scale - 0.5 - g.x, (tile.y0 + j + 0.5)*tile.scale - 0.5 - g.y );

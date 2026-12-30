@@ -557,6 +557,21 @@ function MLRSetJSONProperty( view, id, object )
 }
 
 /*
+ * The object of such a property, or null.
+ */
+function MLRJSONProperty( view, id )
+{
+   try
+   {
+      return view.hasProperty( id ) ? JSON.parse( String( view.propertyValue( id ) ) ) : null;
+   }
+   catch ( x )
+   {
+      return null;
+   }
+}
+
+/*
  * Stores a number as a storable, permanent Float64 property.
  */
 function MLRSetNumberProperty( view, id, value )

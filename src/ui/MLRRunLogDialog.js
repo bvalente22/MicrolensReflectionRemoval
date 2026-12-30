@@ -115,21 +115,21 @@ var MLRRunLogDialog = class extends Dialog
       };
       this.folderEdit = new Edit( this );
       this.folderEdit.readOnly = true;
-      this.folderEdit.toolTip = "The folder where the logs are kept, one file per session. You can delete it at any time.";
+      this.folderEdit.toolTip = MLRTip( "The folder where the logs are kept, one file per session. You can delete it at any time." );
       this.fileEdit = new Edit( this );
       this.fileEdit.readOnly = true;
-      this.fileEdit.toolTip = "This session's log. The text is selected: press Ctrl+C to copy it, for example to paste " +
-                              "into a message.";
+      this.fileEdit.toolTip = MLRTip( "This session's log. The text is selected: press Ctrl+C to copy it, for example to paste " +
+                              "into a message." );
       this.statsLabel = new Label( this );
       this.statsLabel.wordWrapping = true;
-      this.statsLabel.toolTip = "How many logs the folder holds now. The oldest are deleted by the tool when there are " +
+      this.statsLabel.toolTip = MLRTip( "How many logs the folder holds now. The oldest are deleted by the tool when there are " +
                                 "more than " + MLR_RUNLOG_KEEP_FILES + " or they take more than " +
-                                MLRRunLogSizeText( MLR_RUNLOG_KEEP_BYTES ) + ".";
+                                MLRRunLogSizeText( MLR_RUNLOG_KEEP_BYTES ) + "." );
 
       this.keepCheck = new CheckBox( this );
       this.keepCheck.text = "Keep a run log of each session";
-      this.keepCheck.toolTip = "Tick to keep a log from the next session on. Untick to stop the log now and for later " +
-                               "sessions. It is off until you tick it.";
+      this.keepCheck.toolTip = MLRTip( "Tick to keep a log from the next session on. Untick to stop the log now and for later " +
+                               "sessions. It is off until you tick it." );
       this.keepCheck.checked = MLRRunLogEnabled();
       this.keepCheck.onCheck = function( checked )
       {
@@ -137,11 +137,11 @@ var MLRRunLogDialog = class extends Dialog
       };
 
       this.noteEdit = new Edit( this );
-      this.noteEdit.toolTip = "A few words of your own for the log, for example what still looks wrong in the result. " +
-                              "Press Add to write them.";
+      this.noteEdit.toolTip = MLRTip( "A few words of your own for the log, for example what still looks wrong in the result. " +
+                              "Press Add to write them." );
       this.noteButton = new PushButton( this );
       this.noteButton.text = "Add";
-      this.noteButton.toolTip = "Writes your note into this session's log, with the time.";
+      this.noteButton.toolTip = MLRTip( "Writes your note into this session's log, with the time." );
       this.noteButton.onClick = function()
       {
          self.addNote( self.noteEdit.text );
@@ -154,7 +154,7 @@ var MLRRunLogDialog = class extends Dialog
 
       const close = new PushButton( this );
       close.text = "Close";
-      close.toolTip = "Closes this window. The log goes on.";
+      close.toolTip = MLRTip( "Closes this window. The log goes on." );
       close.onClick = function()
       {
          self.ok();

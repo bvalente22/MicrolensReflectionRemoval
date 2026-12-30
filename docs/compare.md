@@ -14,6 +14,7 @@ The difference that a correction makes is hard to see in two pictures side by si
 - **It brightens linear images** for the animation only. Your images are not changed.
 - **It can make the correction frame itself:** what the first image has more than the second one.
 - **It can leave the stars out** of any frame, with a star removal tool installed in PixInsight.
+- **It can make faint reflections stand out** with the same Contrast as in MicroLensReflection Removal, frame by frame.
 
 ## Step by step
 
@@ -35,7 +36,8 @@ Open the images you want to compare: for a correction, the original and the corr
 2. **Change the order** with **Up** and **Down**. **Duplicate** shows an image once more, for example the image before again at the end. **Remove** takes a frame out.
 3. **Set the time.** **Seconds per frame** is for all frames. To hold one frame longer, select it, tick **This one** and give its own time.
 4. **Tick Starless** for a frame that you want to see without its stars. Faint reflections are much easier to see then. Tick it for the image before and the image after alike, or show each of them twice, with its stars and without. The frame's name then ends in "starless". The first time, the star removal tool takes a few seconds for each image with a graphics card, and some minutes without one.
-5. **Give the frames short names** if you like: select a frame and type under **Its name**, for example Before and After instead of the images' names in PixInsight.
+5. **Tick Contrast** to make the reflections stand out. Do it for the image before and the image after alike: select both with Ctrl, then tick the box. The background turns mid-grey, light that is still there is lighter, and too much taken out is darker. Together with **Starless** this shows most plainly what the correction did. The slider beside it makes it gentler or stronger.
+6. **Give the frames short names** if you like: select a frame and type under **Its name**, for example Before and After instead of the images' names in PixInsight.
 
 ### 3. Look
 
@@ -81,8 +83,18 @@ The list shows the images that are open in PixInsight, with their size and kind.
 - **This one:** a time of its own for the selected frames. Untick it to give them the time of all frames again.
 - **Its stretch:** how the selected frames are brightened, whatever step 3 says. Choose from the list, or move the slider for an amount of its own. **PI Stretch** works here for a stretched image too. For a correction, **None** shows its light evenly from black to white, and the more you give, the more its faint parts are lifted. **As set in 3 Look**, or a double-click on the slider, takes the frame's own stretch away again.
 - **Starless:** shows the selected frames without their stars. The script uses the same tools as MicroLensReflection Removal: StarXTerminator, StarNet2 or MLStarExtraction. When more than one of them is installed, a list beside the box offers the choice, for all frames. The tool works on a copy of the image, once for each image, and your images keep their stars. The brightness stays as it was, so only the stars go. What a tool leaves of a very bright star stays in the picture. A correction needs no star removal, because the stars are the same before and after and cancel: the box does nothing for it.
+- **Contrast:** makes faint reflections stand out in the selected frames, as **Contrast** does in MicroLensReflection Removal. The slider beside it goes from gentle to extreme; a double-click returns it to 50.
+  - The sky, the nebula's glow and the star's glow become mid-grey, and the grain is smoothed. **Lighter** than that is light that is still there, **darker** means that too much was taken out. A reflection that was corrected well is gone in the frame after the correction.
+  - Images that show the same picture are measured together, on the corrected one, as long as **Same stretch for images alike** is ticked in step 3. So before and after differ only by what was corrected. For that, put both into the animation, also when only one of them has the contrast. An image alone works too, but its own reflections then count as background in part, and stand out less.
+  - **For a correction,** mid-grey is where nothing was changed, lighter where light was taken away and darker where it was added, as strong as the same change is in the frames before and after.
+  - It takes the place of the stretch, so **Its stretch** is greyed while it is on.
+  - In a field full of stars, tick **Starless** too: otherwise the stars fill the picture.
+  - A faint ring close around the bright star that looks the same before and after is left of the star's own glow. It is no reflection.
+
+![Above: before and after a correction with Boosted STF. Below: the same two frames with Contrast.](figures/compare-contrast.jpg)
+
 - **Its name:** the text shown in the frame. At first it is the name the image has in PixInsight, as in the list of open images. **Starless** puts "starless" after it, and unticking it takes that away again. You can change the name afterwards.
-- **The column Stretch** says how each frame is brightened. "Basic STF, as 1" means: exactly as frame 1. "STF 37" is an amount set with the slider. "Basic STF (none in PI)" means that you chose **PI Stretch**, but PixInsight shows that image without a stretch.
+- **The column Stretch** says how each frame is brightened. "Contrast 50" is a frame with Contrast and its strength. "Basic STF, as 1" means: exactly as frame 1. "STF 37" is an amount set with the slider. "Basic STF (none in PI)" means that you chose **PI Stretch**, but PixInsight shows that image without a stretch.
 
 ### The look
 
@@ -91,7 +103,7 @@ The list shows the images that are open in PixInsight, with their size and kind.
   - between None and Basic STF the sky brightens evenly. Beyond Boosted STF the sky gets no brighter, but the contrast grows: the faintest reflections stand out, and so does the noise;
   - the picture follows while you move the slider. A double-click on it returns to Basic STF.
 - **PI Stretch,** the last item of the same list, takes PixInsight's screen stretch instead: each image looks as it does on PixInsight's screen, with whatever you set there, by its automatic stretch or by hand. A linear image without a stretch there gets **Basic STF**, and so does a correction, which is on no screen. The script reads the stretch when its window opens.
-- **Same stretch for images alike:** images that show the same picture, as before and after a correction, are brightened in exactly the same way, so only what was corrected changes between them. With **PI Stretch**, they all take the stretch of the first of them that has one in PixInsight. Images through different filters are not alike. Untick it to brighten every image on its own.
+- **Same stretch for images alike:** images that show the same picture, as before and after a correction, are brightened in exactly the same way, so only what was corrected changes between them. **Contrast** follows it too. With **PI Stretch**, they all take the stretch of the first of them that has one in PixInsight. Images through different filters are not alike. Untick it to brighten every image on its own.
 - **Link the colour channels:** brightens red, green and blue alike. Leave it off for images whose colour is not calibrated yet: their background then turns grey instead of red or green.
 - **Show the name in the frames** writes each frame's name in the picture. The list beside it says where: **Top left**, **Top centre**, **Top right**, **Bottom left**, **Bottom centre** or **Bottom right**, the same in every frame.
 

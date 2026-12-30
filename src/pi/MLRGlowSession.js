@@ -54,21 +54,6 @@
 #define MLR_GLOW_SAME_COLOUR        0.03        // an icon's star colour holds while the glow's is within this share of what it was
 
 /*
- * The JSON value of a view's property, or null.
- */
-function MLRGlowJSONProperty( view, id )
-{
-   try
-   {
-      return view.hasProperty( id ) ? JSON.parse( String( view.propertyValue( id ) ) ) : null;
-   }
-   catch ( x )
-   {
-      return null;
-   }
-}
-
-/*
  * The text of a view's keyword ("" when it has none).
  */
 function MLRGlowKeyword( view, name )
@@ -86,8 +71,8 @@ function MLRGlowViewNote( view )
       return null;
    return MLRGlowNoteFromProperties(
       { id: view.id, width: view.image.width, height: view.image.height, filter: MLRGlowKeyword( view, "FILTER" ), object: MLRGlowKeyword( view, "OBJECT" ) },
-      { sources: MLRGlowJSONProperty( view, "MLR:Sources" ), ghosts: MLRGlowJSONProperty( view, "MLR:Ghost" ),
-        adjust: MLRGlowJSONProperty( view, "MLR:Adjust" ) } );
+      { sources: MLRJSONProperty( view, "MLR:Sources" ), ghosts: MLRJSONProperty( view, "MLR:Ghost" ),
+        adjust: MLRJSONProperty( view, "MLR:Adjust" ) } );
 }
 
 /*

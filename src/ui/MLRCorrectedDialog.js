@@ -70,7 +70,7 @@ var MLRCorrectedDialog = class extends Dialog
       {
          const b = new PushButton( this );
          b.text = text;
-         b.toolTip = tip;
+         b.toolTip = MLRTip( tip );
          b.onClick = function()
          {
             self.answer = answer;

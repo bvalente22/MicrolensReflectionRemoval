@@ -98,7 +98,7 @@ var MLRSurveysDialog = class extends Dialog
       this.status = MLRSurveysLabel( this, "" );
       this.sourceButton = new PushButton( this );
       this.sourceButton.text = "Source...";
-      this.sourceButton.toolTip = "Where the pictures come from. Set it when the service has moved to another address or a survey has got another name.";
+      this.sourceButton.toolTip = MLRTip( "Where the pictures come from. Set it when the service has moved to another address or a survey has got another name." );
       this.sourceButton.onClick = function()
       {
          const w = new MLRSurveySourceDialog( self.source );
@@ -106,14 +106,14 @@ var MLRSurveysDialog = class extends Dialog
             self.setSource( w.source() );
       };
       this.getButton = new PushButton( this );
-      this.getButton.toolTip = "Download the ticked pictures and open them.";
+      this.getButton.toolTip = MLRTip( "Download the ticked pictures and open them." );
       this.getButton.onClick = function()
       {
          self.getPictures();
       };
       this.useButton = new PushButton( this );
       this.useButton.text = "Use these";
-      this.useButton.toolTip = "Go on with the pictures that have come.";
+      this.useButton.toolTip = MLRTip( "Go on with the pictures that have come." );
       this.useButton.onClick = function()
       {
          self.m_Finish();
@@ -171,7 +171,7 @@ var MLRSurveysDialog = class extends Dialog
       this.note.text = MLRSurveysPrivacyText( this.source );
       this.list.forEach( ( q, i ) =>
       {
-         this.boxes[i].toolTip = q.url;
+         this.boxes[i].toolTip = MLRTip( q.url );
       } );
    }
 
@@ -209,7 +209,7 @@ var MLRSurveysDialog = class extends Dialog
       this.useButton.visible = Object.keys( this.m_Got ).length > 0;
       this.sourceButton.enabled = !this.busy;
       this.cancelButton.text = this.busy ? "Stop" : "Cancel";
-      this.cancelButton.toolTip = this.busy ? "Stop the download. The pictures that have come stay." : "Close this window and open nothing.";
+      this.cancelButton.toolTip = MLRTip( this.busy ? "Stop the download. The pictures that have come stay." : "Close this window and open nothing." );
       for ( const b of this.boxes )
          b.enabled = !this.busy;
    }
@@ -357,7 +357,7 @@ var MLRSurveySourceDialog = class extends Dialog
          l.textAlignment = TextAlign_Right|TextAlign_VertCenter;
          l.setFixedWidth( width );
          const e = new Edit( this );
-         e.toolTip = toolTip;
+         e.toolTip = MLRTip( toolTip );
          e.onTextUpdated = function()
          {
             self.m_Update();
@@ -376,21 +376,21 @@ var MLRSurveySourceDialog = class extends Dialog
       this.status = MLRSurveysLabel( this, "" );
       this.shippedButton = new PushButton( this );
       this.shippedButton.text = "As shipped";
-      this.shippedButton.toolTip = "Put back the address and the names that came with the tool.";
+      this.shippedButton.toolTip = MLRTip( "Put back the address and the names that came with the tool." );
       this.shippedButton.onClick = function()
       {
          self.set( MLRSurveySourceShipped() );
       };
       this.okButton = new PushButton( this );
       this.okButton.text = "OK";
-      this.okButton.toolTip = "Keep this for the next downloads too.";
+      this.okButton.toolTip = MLRTip( "Keep this for the next downloads too." );
       this.okButton.onClick = function()
       {
          self.ok();
       };
       const cancel = new PushButton( this );
       cancel.text = "Cancel";
-      cancel.toolTip = "Close this window and change nothing.";
+      cancel.toolTip = MLRTip( "Close this window and change nothing." );
       cancel.onClick = function()
       {
          self.cancel();

@@ -477,14 +477,14 @@ var MLRFocalRatioPrompt = class extends Dialog
       MLREmptyWhenZero( this.edit );
       this.edit.setValue( 0 );
       this.edit.edit.setScaledFixedWidth( 60 );
-      this.edit.toolTip = "The telescope's focal length divided by its aperture, for example 7.95. It is remembered for " +
-                          "this telescope.";
+      this.edit.toolTip = MLRTip( "The telescope's focal length divided by its aperture, for example 7.95. It is remembered for " +
+                          "this telescope." );
       this.note = new Label( this );
       this.note.text = "";
       const search = new PushButton( this );
       search.text = (chosen === true) ? "OK" : "Search";
       search.defaultButton = true;
-      search.toolTip = (chosen === true) ? "Use this focal ratio in the next search." : "Search with this focal ratio.";
+      search.toolTip = MLRTip( (chosen === true) ? "Use this focal ratio in the next search." : "Search with this focal ratio." );
       search.onClick = function()
       {
          const v = self.edit.value;
@@ -498,8 +498,8 @@ var MLRFocalRatioPrompt = class extends Dialog
       };
       const without = new PushButton( this );
       without.text = (chosen === true) ? "Not now" : "Search without it";
-      without.toolTip = "Without it the size of the reflections is guessed from the pattern." +
-                        ((chosen === true) ? " You can type it later in the f/ field." : "");
+      without.toolTip = MLRTip( "Without it the size of the reflections is guessed from the pattern." +
+                        ((chosen === true) ? " You can type it later in the f/ field." : "") );
       without.onClick = function()
       {
          self.value = 0;
@@ -729,7 +729,7 @@ var MLRDialog = class extends Dialog
       c.slider.setScaledMinWidth( 160 );
       c.edit.setFixedWidth( this.font.width( "-0.000M" ) );
       c.setValue( this.adjust[key] );
-      c.toolTip = tip;
+      c.toolTip = MLRTip( tip );
       c.onValueUpdated = ( value ) =>
       {
          this.setControl( key, value );
@@ -783,7 +783,7 @@ var MLRDialog = class extends Dialog
       {
          const b = new RadioButton( this.viewBox );
          b.text = name;
-         b.toolTip = MLR_DIALOG_VIEW_TIPS[name];
+         b.toolTip = MLRTip( MLR_DIALOG_VIEW_TIPS[name] );
          b.checked = name === "After";
          b.onClick = function( checked )
          {
@@ -799,7 +799,7 @@ var MLRDialog = class extends Dialog
       for ( const t of [ "RGB", "R", "G", "B" ] )
          this.channelCombo.addItem( t );
       this.channelCombo.currentItem = 0;
-      this.channelCombo.toolTip = "Choose which colour channel to look at. This changes only the display.";
+      this.channelCombo.toolTip = MLRTip( "Choose which colour channel to look at. This changes only the display." );
       this.channelCombo.onItemSelected = function( index )
       {
          self.preview.display.channel = index - 1;
@@ -810,8 +810,8 @@ var MLRDialog = class extends Dialog
       this.overlayCheck = new CheckBox( this );
       this.overlayCheck.text = "Markers";
       this.overlayCheck.checked = true;
-      this.overlayCheck.toolTip = "Show the markers you can drag: the star (cross), the centre of the pattern (+) " +
-                                  "and the ghost (x), and the rings of the ghosts that were measured.";
+      this.overlayCheck.toolTip = MLRTip( "Show the markers you can drag: the star (cross), the centre of the pattern (+) " +
+                                  "and the ghost (x), and the rings of the ghosts that were measured." );
       this.overlayCheck.onCheck = function( checked )
       {
          self.preview.overlay = checked;
@@ -822,10 +822,10 @@ var MLRDialog = class extends Dialog
       this.outlineCheck = new CheckBox( this );
       this.outlineCheck.text = "Pattern overlay";
       this.outlineCheck.checked = true;
-      this.outlineCheck.toolTip = "Outline every reflection that was found: the discs of the pattern and their holes (cyan), " +
+      this.outlineCheck.toolTip = MLRTip( "Outline every reflection that was found: the discs of the pattern and their holes (cyan), " +
                                   "the shadows of the support vanes across them (yellow-green), any second copy of the " +
                                   "pattern (magenta) and the ghost (orange), joined by a grid that bends with the distortion. " +
-                                  "The outlines follow the size, position, distortion and vane settings.";
+                                  "The outlines follow the size, position, distortion and vane settings." );
       this.outlineCheck.onCheck = function( checked )
       {
          self.setOutlines( checked );
@@ -835,8 +835,8 @@ var MLRDialog = class extends Dialog
       this.opacitySlider.setRange( 0, 100 );
       this.opacitySlider.value = MLR_DIALOG_OUTLINE_OPACITY;
       this.opacitySlider.setScaledFixedWidth( 90 );
-      this.opacitySlider.toolTip = "How strongly the outlines are drawn. Double-click to return to " +
-                                   MLR_DIALOG_OUTLINE_OPACITY + " %.";
+      this.opacitySlider.toolTip = MLRTip( "How strongly the outlines are drawn. Double-click to return to " +
+                                   MLR_DIALOG_OUTLINE_OPACITY + " %." );
       this.opacitySlider.onValueUpdated = function( value )
       {
          self.setOutlineOpacity( value );
@@ -855,7 +855,7 @@ var MLRDialog = class extends Dialog
       {
          const b = new PushButton( this );
          b.text = z[0];
-         b.toolTip = z[2];
+         b.toolTip = MLRTip( z[2] );
          b.setScaledFixedWidth( 44 );
          b.onClick = function()
          {
@@ -887,7 +887,7 @@ var MLRDialog = class extends Dialog
       {
          const b = new PushButton( this );
          b.text = p.name;
-         b.toolTip = MLR_DIALOG_PRESET_TIPS[p.name] || "";
+         b.toolTip = MLRTip( MLR_DIALOG_PRESET_TIPS[p.name] || "" );
          b.onClick = function()
          {
             self.setPreset( p.name );
@@ -900,8 +900,8 @@ var MLRDialog = class extends Dialog
       this.stretchSlider.setRange( 0, 100 );
       this.stretchSlider.value = 25;
       this.stretchSlider.setScaledMinWidth( 160 );
-      this.stretchSlider.toolTip = "Brighten the preview, from none (left) to extreme (right), so faint reflections show. " +
-                                   "This changes only the display, never the image. Double-click to return to Auto.";
+      this.stretchSlider.toolTip = MLRTip( "Brighten the preview, from none (left) to extreme (right), so faint reflections show. " +
+                                   "This changes only the display, never the image. Double-click to return to Auto." );
       this.stretchSlider.onValueUpdated = function( value )
       {
          self.setStretchSlider( value, true );
@@ -916,8 +916,8 @@ var MLRDialog = class extends Dialog
       this.linkedCheck.text = "Linked channels";
       this.linkedCheck.checked = false;
       this.linkedCheck.visible = this.isColor;
-      this.linkedCheck.toolTip = "Brighten the colour channels together, keeping the image's colour balance. Off: each " +
-                                 "channel on its own, which makes a reflection of one colour stand out.";
+      this.linkedCheck.toolTip = MLRTip( "Brighten the colour channels together, keeping the image's colour balance. Off: each " +
+                                 "channel on its own, which makes a reflection of one colour stand out." );
       this.linkedCheck.onCheck = function( checked )
       {
          self.setLinked( checked );
@@ -925,7 +925,7 @@ var MLRDialog = class extends Dialog
       stretchSizer.add( this.linkedCheck );
       this.fineCheck = new CheckBox( this );
       this.fineCheck.text = "Fine";
-      this.fineCheck.toolTip = "Show the detailed brightening settings.";
+      this.fineCheck.toolTip = MLRTip( "Show the detailed brightening settings." );
       this.fineCheck.onCheck = function( checked )
       {
          self.fineControl.visible = checked;
@@ -948,7 +948,7 @@ var MLRDialog = class extends Dialog
       this.starlessCheck = new CheckBox( this );
       this.starlessCheck.text = "Starless";
       this.starlessCheck.checked = false;
-      this.starlessCheck.toolTip = (this.starTools.length > 0) ? MLR_DIALOG_STARLESS_TIP : MLR_DIALOG_STARLESS_NONE_TIP;
+      this.starlessCheck.toolTip = MLRTip( (this.starTools.length > 0) ? MLR_DIALOG_STARLESS_TIP : MLR_DIALOG_STARLESS_NONE_TIP );
       this.starlessCheck.onCheck = function( checked )
       {
          self.setStarless( checked );
@@ -957,7 +957,7 @@ var MLRDialog = class extends Dialog
       this.starToolCombo = new ComboBox( this );
       for ( const name of this.starTools )
          this.starToolCombo.addItem( name );
-      this.starToolCombo.toolTip = MLR_DIALOG_STARTOOL_TIP;
+      this.starToolCombo.toolTip = MLRTip( MLR_DIALOG_STARTOOL_TIP );
       this.starToolCombo.visible = this.starTools.length > 1;
       this.starToolCombo.onItemSelected = function( index )
       {
@@ -971,7 +971,7 @@ var MLRDialog = class extends Dialog
       this.nebulaCheck = new CheckBox( this );
       this.nebulaCheck.text = "No nebula";
       this.nebulaCheck.checked = false;
-      this.nebulaCheck.toolTip = MLR_DIALOG_NEBULA_TIP;
+      this.nebulaCheck.toolTip = MLRTip( MLR_DIALOG_NEBULA_TIP );
       this.nebulaCheck.onCheck = function( checked )
       {
          self.setNebulaHidden( checked );
@@ -981,7 +981,7 @@ var MLRDialog = class extends Dialog
       this.contrastCheck = new CheckBox( this );
       this.contrastCheck.text = "Contrast";
       this.contrastCheck.checked = false;
-      this.contrastCheck.toolTip = MLR_DIALOG_CONTRAST_TIP;
+      this.contrastCheck.toolTip = MLRTip( MLR_DIALOG_CONTRAST_TIP );
       this.contrastCheck.onCheck = function( checked )
       {
          self.setContrast( checked );
@@ -991,7 +991,7 @@ var MLRDialog = class extends Dialog
       this.contrastSlider.setRange( 0, 100 );
       this.contrastSlider.value = MLR_CONTRAST_STRENGTH;
       this.contrastSlider.setScaledMinWidth( 160 );
-      this.contrastSlider.toolTip = MLR_DIALOG_STRENGTH_TIP;
+      this.contrastSlider.toolTip = MLRTip( MLR_DIALOG_STRENGTH_TIP );
       this.contrastSlider.enabled = false;
       this.contrastSlider.onValueUpdated = function( value )
       {
@@ -1024,7 +1024,7 @@ var MLRDialog = class extends Dialog
          c.setReal( true );
          c.slider.setRange( 0, f[5] );
          c.slider.setScaledMinWidth( 100 );
-         c.toolTip = f[6] + " Display only. Double-click the slider to return to the Auto value.";
+         c.toolTip = MLRTip( f[6] + " Display only. Double-click the slider to return to the Auto value." );
          c.onValueUpdated = function( value )
          {
             self.m_FineChanged();
@@ -1061,7 +1061,7 @@ var MLRDialog = class extends Dialog
       this.panelScroll.focusStyle = FocusStyle_NoFocus;
       this.panelScroll.viewport.focusStyle = FocusStyle_NoFocus;
       this.panelScroll.horizontalScrollBarVisible = false;
-      this.panelScroll.toolTip = MLR_DIALOG_PANEL_TIP;
+      this.panelScroll.toolTip = MLRTip( MLR_DIALOG_PANEL_TIP );
       this.panel = new Control( this.panelScroll.viewport );
       this.panel.setScaledFixedWidth( MLR_DIALOG_PANEL_WIDTH );
       const panelSizer = new VerticalSizer;
@@ -1078,7 +1078,7 @@ var MLRDialog = class extends Dialog
          section.sizer.spacing = 6;
          const bar = new SectionBar( parent, title );
          bar.setSection( section );
-         bar.toolTip = toolTip;
+         bar.toolTip = MLRTip( toolTip );
          this.folds[key] = { bar, section, open: true };
          return section;
       };
@@ -1101,13 +1101,13 @@ var MLRDialog = class extends Dialog
       for ( const t of MLR_DIALOG_SCOPES )
          this.scopeCombo.addItem( t.text );
       this.scopeCombo.currentItem = 0;
-      this.scopeCombo.toolTip = "The kind of telescope, which sets the shape of the reflections. Auto: taken from the " +
+      this.scopeCombo.toolTip = MLRTip( "The kind of telescope, which sets the shape of the reflections. Auto: taken from the " +
                                 "image's information, or found from the image when it is not known (ring-shaped " +
                                 "reflections for a reflector with a central obstruction, filled ones for a refractor). " +
                                 "Refractor: filled reflections. Reflector: ring-shaped reflections, with the size of the " +
                                 "central obstruction as a share of the aperture. Profile: a telescope the tool knows, chosen " +
                                 "in the line below, with its obstruction (which you can change here), vanes and saved " +
-                                "patterns. Press Detect again after a change.";
+                                "patterns. Press Detect again after a change." );
       this.scopeCombo.onItemSelected = function( index )
       {
          self.m_ScopeChanged();
@@ -1124,11 +1124,11 @@ var MLRDialog = class extends Dialog
       const pct = new Label( setUp );
       pct.text = "%";
       this.obstructionEdit.sizer.add( pct );
-      this.obstructionEdit.toolTip = "The central obstruction's diameter as a share of the aperture (a reflector): " +
+      this.obstructionEdit.toolTip = MLRTip( "The central obstruction's diameter as a share of the aperture (a reflector): " +
                                      "the size of the hole in each reflection. With a profile it shows the profile's; a value " +
                                      "you type counts for this image, and Save... keeps it in the profile. Empty for a " +
                                      "telescope without an obstruction, or while it is not known. Press Detect again after a " +
-                                     "change.";
+                                     "change." );
       this.obstructionEdit.enabled = false;
       this.obstructionEdit.onValueUpdated = function( value )
       {
@@ -1150,14 +1150,14 @@ var MLRDialog = class extends Dialog
       MLREmptyWhenZero( this.focalEdit );
       this.focalEdit.setValue( 0 );
       this.focalEdit.edit.setScaledFixedWidth( 44 );
-      this.focalEdit.toolTip = "The telescope's focal ratio (focal length divided by aperture), which sets the size of " +
+      this.focalEdit.toolTip = MLRTip( "The telescope's focal ratio (focal length divided by aperture), which sets the size of " +
                                "the reflections. It is filled in from the image's information, or from the telescope " +
                                "profile (\"profile\"). When it is empty and says \"needed\", type it and press Detect " +
                                "again: without it the size of the reflections is guessed from the pattern alone, and the " +
                                "correction is less exact. A value you type counts for this image, and is remembered for " +
                                "this telescope (by the telescope name and focal length in the image's information) for " +
                                "images where nothing else gives it. Empty the field to go back to the image's or the " +
-                               "profile's.";
+                               "profile's." );
       this.focalEdit.onValueUpdated = function( value )
       {
          self.m_FocalChanged( value );
@@ -1179,9 +1179,9 @@ var MLRDialog = class extends Dialog
       profileRow.add( profileLabel );
       this.trainIds = [];
       this.trainCombo = new ComboBox( setUp );
-      this.trainCombo.toolTip = "The telescope whose obstruction, vanes and saved patterns the search starts from. On Auto " +
+      this.trainCombo.toolTip = MLRTip( "The telescope whose obstruction, vanes and saved patterns the search starts from. On Auto " +
                                 "the tool picks it by the camera and the focal length in the image's information. Choose " +
-                                "another here, or None, and press Detect again; the choice is remembered for this telescope.";
+                                "another here, or None, and press Detect again; the choice is remembered for this telescope." );
       this.trainCombo.onItemSelected = function( k )
       {
          if ( !self.m_ScopeUpdating )
@@ -1206,8 +1206,8 @@ var MLRDialog = class extends Dialog
       profileButtons.add( buttonsLabel );
       this.profilesButton = new PushButton( setUp );
       this.profilesButton.text = "Edit...";
-      this.profilesButton.toolTip = "Look at this telescope and change it: its obstruction, its vanes and their angles, its " +
-                                    "aperture and focal length. Also: rename, delete, export and import the saved telescopes.";
+      this.profilesButton.toolTip = MLRTip( "Look at this telescope and change it: its obstruction, its vanes and their angles, its " +
+                                    "aperture and focal length. Also: rename, delete, export and import the saved telescopes." );
       this.profilesButton.onClick = function()
       {
          self.openProfiles();
@@ -1217,8 +1217,8 @@ var MLRDialog = class extends Dialog
       // D364 (the owner, 2026-12-27)
       this.newProfileButton = new PushButton( setUp );
       this.newProfileButton.text = "New...";
-      this.newProfileButton.toolTip = "Make a profile for a telescope the tool does not know yet. It starts from what this image says " +
-                                      "of its camera and focal length; you give it a name, check the values and press Save.";
+      this.newProfileButton.toolTip = MLRTip( "Make a profile for a telescope the tool does not know yet. It starts from what this image says " +
+                                      "of its camera and focal length; you give it a name, check the values and press Save." );
       this.newProfileButton.onClick = function()
       {
          self.newProfile();
@@ -1227,9 +1227,9 @@ var MLRDialog = class extends Dialog
       profileButtons.add( this.newProfileButton );
       this.saveProfileButton = new PushButton( setUp );
       this.saveProfileButton.text = "Save...";
-      this.saveProfileButton.toolTip = "Keep this pattern and the telescope's vanes for the next image taken with the same " +
+      this.saveProfileButton.toolTip = MLRTip( "Keep this pattern and the telescope's vanes for the next image taken with the same " +
                                        "telescope and filter, so that the search starts from them. You see what will be " +
-                                       "written first; nothing is saved unless you press Save there.";
+                                       "written first; nothing is saved unless you press Save there." );
       this.saveProfileButton.enabled = false;
       this.saveProfileButton.onClick = function()
       {
@@ -1255,12 +1255,12 @@ var MLRDialog = class extends Dialog
       logRow.add( logLabel );
       this.logButton = new PushButton( setUp );
       this.logButton.text = "Read WBPP log...";
-      this.logButton.toolTip = "Read the log that WBPP wrote when it made this image. It tells the tool which exposures " +
+      this.logButton.toolTip = MLRTip( "Read the log that WBPP wrote when it made this image. It tells the tool which exposures " +
                                "were turned upside down by the registration (after a meridian flip or a camera " +
                                "rotation), how much each one counts, and whether the registration bent the frames. " +
                                "You are told when the log is of another image. WBPP's process log (ProcessLogger.txt) is " +
                                "read too, but says less. The log is read again the next time you start the tool. Press " +
-                               "Detect again afterwards.";
+                               "Detect again afterwards." );
       this.logButton.onClick = function()
       {
          self.m_ChooseWBPPLog();
@@ -1270,12 +1270,12 @@ var MLRDialog = class extends Dialog
       this.logLine = new Label( setUp );
       this.logLine.text = "";
       this.logLine.textAlignment = TextAlign_Left|TextAlign_VertCenter;
-      this.logLine.toolTip = "What the log says about this image. Shares are by integration weight.";
+      this.logLine.toolTip = MLRTip( "What the log says about this image. Shares are by integration weight." );
       this.logLine.setMinWidth( 1 ); // (a long line never pushes the buttons together)
       logRow.add( this.logLine, 100 );
       this.logForgetButton = new PushButton( setUp );
       this.logForgetButton.text = "Forget";
-      this.logForgetButton.toolTip = "Stop using the stacking log. Press Detect again afterwards.";
+      this.logForgetButton.toolTip = MLRTip( "Stop using the stacking log. Press Detect again afterwards." );
       this.logForgetButton.enabled = false;
       this.logForgetButton.onClick = function()
       {
@@ -1295,7 +1295,7 @@ var MLRDialog = class extends Dialog
       othersRow.add( othersLabel );
       this.othersButton = new PushButton( setUp );
       this.othersButton.text = "Choose images...";
-      this.othersButton.toolTip = MLR_DIALOG_OTHERS_TIP;
+      this.othersButton.toolTip = MLRTip( MLR_DIALOG_OTHERS_TIP );
       this.othersButton.onClick = function()
       {
          self.chooseOthers();
@@ -1305,12 +1305,12 @@ var MLRDialog = class extends Dialog
       this.othersLine = new Label( setUp );
       this.othersLine.text = "";
       this.othersLine.textAlignment = TextAlign_Left|TextAlign_VertCenter;
-      this.othersLine.toolTip = "The images the nebula is worked out from.";
+      this.othersLine.toolTip = MLRTip( "The images the nebula is worked out from." );
       this.othersLine.setMinWidth( 1 );
       othersRow.add( this.othersLine, 100 );
       this.othersForgetButton = new PushButton( setUp );
       this.othersForgetButton.text = "Forget";
-      this.othersForgetButton.toolTip = "Stop using the other filters. Press Detect again afterwards.";
+      this.othersForgetButton.toolTip = MLRTip( "Stop using the other filters. Press Detect again afterwards." );
       this.othersForgetButton.enabled = false;
       this.othersForgetButton.onClick = function()
       {
@@ -1323,7 +1323,7 @@ var MLRDialog = class extends Dialog
       surveysRow.addUnscaledSpacing( rowLabelWidth + this.logicalPixelsToPhysical( 6 ) );
       this.surveysCheck = new CheckBox( setUp );
       this.surveysCheck.text = "Use survey pictures automatically";
-      this.surveysCheck.toolTip = MLRDialogSurveysTip( MLRSurveyReceiver( MLRSurveySource() ) );
+      this.surveysCheck.toolTip = MLRTip( MLRDialogSurveysTip( MLRSurveyReceiver( MLRSurveySource() ) ) );
       this.surveysCheck.checked = MLRSurveysAuto();
       this.surveysCheck.onCheck = function( checked )
       {
@@ -1349,7 +1349,7 @@ var MLRDialog = class extends Dialog
       again.spacing = 6;
       this.detectButton = new PushButton( detect );
       this.detectButton.text = "Detect again";
-      this.detectButton.toolTip = "Search the image for reflections again, from the start. Your adjustments are kept.";
+      this.detectButton.toolTip = MLRTip( "Search the image for reflections again, from the start. Your adjustments are kept." );
       this.detectButton.onClick = function()
       {
          self.runDetection();
@@ -1359,7 +1359,7 @@ var MLRDialog = class extends Dialog
       // at the bottom; it stops every run that can be stopped
       this.cancelButton = new PushButton( detect );
       this.cancelButton.text = "Cancel detection";
-      this.cancelButton.toolTip = MLR_DIALOG_CANCEL_TIP;
+      this.cancelButton.toolTip = MLRTip( MLR_DIALOG_CANCEL_TIP );
       this.cancelButton.enabled = false;
       this.cancelButton.onClick = function()
       {
@@ -1381,7 +1381,7 @@ var MLRDialog = class extends Dialog
       for ( const [ k, t ] of [ "Source", "Used", "x", "y", "Found by", "z", "Ghost" ].entries() )
          this.sourceTree.setHeaderText( k, t );
       this.sourceTree.setScaledFixedHeight( 104 );
-      this.sourceTree.toolTip = MLR_DIALOG_SOURCES_TIP;
+      this.sourceTree.toolTip = MLRTip( MLR_DIALOG_SOURCES_TIP );
       // D357 (design 7.69): the rows (MLRPipelineListedSources()), the id of
       // the one whose reflections are listed, and whether the user chose it
       this.sourceRows = [];
@@ -1405,7 +1405,7 @@ var MLRDialog = class extends Dialog
       one.spacing = 6;
       this.sourceButton = new PushButton( detect );
       this.sourceButton.text = "Disable S1";
-      this.sourceButton.toolTip = MLR_DIALOG_SOURCE_USE_TIP;
+      this.sourceButton.toolTip = MLRTip( MLR_DIALOG_SOURCE_USE_TIP );
       this.sourceButton.onClick = function()
       {
          self.toggleSource();
@@ -1420,7 +1420,7 @@ var MLRDialog = class extends Dialog
       one.add( this.sourceWhyLabel );
       this.editMarksButton = new PushButton( detect );
       this.editMarksButton.text = "Edit manual lattice";
-      this.editMarksButton.toolTip = "Change the circles of the selected star's pattern and fit it again.";
+      this.editMarksButton.toolTip = MLRTip( "Change the circles of the selected star's pattern and fit it again." );
       this.editMarksButton.onClick = function()
       {
          self.editMarks();
@@ -1430,8 +1430,8 @@ var MLRDialog = class extends Dialog
       one.add( this.editMarksButton );
       this.removeMarksButton = new PushButton( detect );
       this.removeMarksButton.text = "Remove manual lattice";
-      this.removeMarksButton.toolTip = "Forget the pattern drawn by hand for the selected star. What the tool found for " +
-                                       "that star by itself comes back.";
+      this.removeMarksButton.toolTip = MLRTip( "Forget the pattern drawn by hand for the selected star. What the tool found for " +
+                                       "that star by itself comes back." );
       this.removeMarksButton.onClick = function()
       {
          self.removeMarks();
@@ -1441,8 +1441,8 @@ var MLRDialog = class extends Dialog
       one.add( this.removeMarksButton );
       this.removeStarButton = new PushButton( detect );
       this.removeStarButton.text = "Remove star";
-      this.removeStarButton.toolTip = "Forget the star you added (the selected one): the result goes back to what the tool " +
-                                      "found by itself.";
+      this.removeStarButton.toolTip = MLRTip( "Forget the star you added (the selected one): the result goes back to what the tool " +
+                                      "found by itself." );
       this.removeStarButton.onClick = function()
       {
          self.removeStar();
@@ -1496,7 +1496,7 @@ var MLRDialog = class extends Dialog
       leave.spacing = 6;
       this.excludeButton = new PushButton( missing );
       this.excludeButton.text = "Leave out area";
-      this.excludeButton.toolTip = MLR_DIALOG_EXCLUDE_TIP;
+      this.excludeButton.toolTip = MLRTip( MLR_DIALOG_EXCLUDE_TIP );
       this.excludeButton.onClick = function()
       {
          self.startLeaveOut();
@@ -1504,7 +1504,7 @@ var MLRDialog = class extends Dialog
       this.excludeButton.enabled = false;
       this.excludeClearButton = new PushButton( missing );
       this.excludeClearButton.text = "Clear";
-      this.excludeClearButton.toolTip = MLR_DIALOG_EXCLUDE_CLEAR_TIP;
+      this.excludeClearButton.toolTip = MLRTip( MLR_DIALOG_EXCLUDE_CLEAR_TIP );
       this.excludeClearButton.onClick = function()
       {
          self.clearExcludeAreas();
@@ -1514,7 +1514,7 @@ var MLRDialog = class extends Dialog
       // suggestion
       this.excludeSuggestedButton = new PushButton( missing );
       this.excludeSuggestedButton.text = "Use suggested area";
-      this.excludeSuggestedButton.toolTip = MLR_DIALOG_EXCLUDE_SUGGESTED_TIP;
+      this.excludeSuggestedButton.toolTip = MLRTip( MLR_DIALOG_EXCLUDE_SUGGESTED_TIP );
       this.excludeSuggestedButton.onClick = function()
       {
          self.useSuggestedArea();
@@ -1532,12 +1532,12 @@ var MLRDialog = class extends Dialog
       this.excludeLabel.text = "Left out of the search: nothing";
       this.excludeLabel.textAlignment = TextAlign_Left|TextAlign_VertCenter;
       this.excludeLabel.wordWrapping = true;
-      this.excludeLabel.toolTip = MLR_DIALOG_EXCLUDE_TIP;
+      this.excludeLabel.toolTip = MLRTip( MLR_DIALOG_EXCLUDE_TIP );
       Under( this.excludeLabel );
       // (there is no Expert fold yet: the tick box has its own row)
       this.nebulaAutoCheck = new CheckBox( missing );
       this.nebulaAutoCheck.text = "Suggest bright nebula to leave out";
-      this.nebulaAutoCheck.toolTip = MLR_DIALOG_NEBULA_AUTO_TIP;
+      this.nebulaAutoCheck.toolTip = MLRTip( MLR_DIALOG_NEBULA_AUTO_TIP );
       this.nebulaAutoCheck.checked = this.session.options.plan.nebulaRetry !== false;
       this.nebulaAutoCheck.onCheck = function( checked )
       {
@@ -1548,11 +1548,11 @@ var MLRDialog = class extends Dialog
       // what is not in the list: a finer search, a star, a pattern drawn by hand
       this.searchHarderButton = new PushButton( missing );
       this.searchHarderButton.text = "Search harder";
-      this.searchHarderButton.toolTip = "Search again with a finer, slower pass for patterns too faint for the normal " +
+      this.searchHarderButton.toolTip = MLRTip( "Search again with a finer, slower pass for patterns too faint for the normal " +
                                         "search; when that finds nothing, also the longer search that fits a sky under each " +
                                         "reflection, however long it takes; what that finds is added to the list for you to " +
                                         "enable, never removed by itself. It can take several minutes on a large image. " +
-                                        "Your adjustments are kept.";
+                                        "Your adjustments are kept." );
       this.searchHarderButton.onClick = function()
       {
          self.searchHarder();
@@ -1563,7 +1563,7 @@ var MLRDialog = class extends Dialog
       // M11a (D73): a star the search did not try
       this.addStarButton = new PushButton( missing );
       this.addStarButton.text = "Add star";
-      this.addStarButton.toolTip = MLR_DIALOG_ADD_STAR_TIP;
+      this.addStarButton.toolTip = MLRTip( MLR_DIALOG_ADD_STAR_TIP );
       this.addStarButton.onClick = function()
       {
          self.startAddStar();
@@ -1573,7 +1573,7 @@ var MLRDialog = class extends Dialog
       // M10e (design 7.21, D44): marking the pattern by hand
       this.markButton = new PushButton( missing );
       this.markButton.text = "Manual lattice";
-      this.markButton.toolTip = MLR_DIALOG_MARK_TIP;
+      this.markButton.toolTip = MLRTip( MLR_DIALOG_MARK_TIP );
       this.markButton.onClick = function()
       {
          self.startMarking();
@@ -1623,13 +1623,13 @@ var MLRDialog = class extends Dialog
       handRow.spacing = 6;
       this.handVanesCheck = new CheckBox( vanes );
       this.handVanesCheck.text = "Draw vanes by hand, at";
-      this.handVanesCheck.toolTip = "Draw the shadows of the telescope's vanes yourself when the tool did not find them, or " +
+      this.handVanesCheck.toolTip = MLRTip( "Draw the shadows of the telescope's vanes yourself when the tool did not find them, or " +
                                     "found them at the wrong angles. A cross with round grips appears on a reflection: drag a " +
                                     "grip to turn it until it covers the dark lines (they run along the bright star's " +
                                     "spikes). With Shift only that line turns. Click another reflection to see the cross " +
                                     "there. If the lines pass beside the middle, use Vanes left/right and up/down. Then " +
                                     "lower or raise Vane shadows until no dark or bright line is left, and press Refit " +
-                                    "amplitudes.";
+                                    "amplitudes." );
       this.handVanesCheck.enabled = false;
       this.handVanesCheck.onCheck = function( checked )
       {
@@ -1638,9 +1638,9 @@ var MLRDialog = class extends Dialog
       handRow.add( this.handVanesCheck );
       this.handVanesEdit = new Edit( vanes );
       this.handVanesEdit.setFixedWidth( this.font.width( "000.0, 000.0MM" ) );
-      this.handVanesEdit.toolTip = "The angles of the vanes in degrees, one for each straight line through the middle of a " +
+      this.handVanesEdit.toolTip = MLRTip( "The angles of the vanes in degrees, one for each straight line through the middle of a " +
                                    "reflection: 40, 129.5 draws a cross of four vanes. 0 is along the image's width, and " +
-                                   "angles grow clockwise. Press Enter to use them; Vane angle turns both together.";
+                                   "angles grow clockwise. Press Enter to use them; Vane angle turns both together." );
       this.handVanesEdit.enabled = false;
       this.handVanesEdit.onEditCompleted = function()
       {
@@ -1659,8 +1659,8 @@ var MLRDialog = class extends Dialog
       keepRow.spacing = 6;
       this.vaneRefitButton = new PushButton( vanes );
       this.vaneRefitButton.text = "Refit amplitudes";
-      this.vaneRefitButton.toolTip = "Measure again how bright each reflection is, with the shadows as they are drawn now. Takes a few " +
-                                     "seconds. Press it after you drew the vanes by hand.";
+      this.vaneRefitButton.toolTip = MLRTip( "Measure again how bright each reflection is, with the shadows as they are drawn now. Takes a few " +
+                                     "seconds. Press it after you drew the vanes by hand." );
       this.vaneRefitButton.onClick = function()
       {
          self.refitAmplitudes();
@@ -1668,9 +1668,9 @@ var MLRDialog = class extends Dialog
       keepRow.add( this.vaneRefitButton );
       this.keepVanesButton = new PushButton( vanes );
       this.keepVanesButton.text = "Keep angles in profile";
-      this.keepVanesButton.toolTip = "Put the angles of the vanes as they are drawn now into the telescope profile, so that the " +
+      this.keepVanesButton.toolTip = MLRTip( "Put the angles of the vanes as they are drawn now into the telescope profile, so that the " +
                                      "next images from this telescope start with them. Needs a telescope profile: Save... " +
-                                     "under Telescope makes one.";
+                                     "under Telescope makes one." );
       this.keepVanesButton.enabled = false;
       this.keepVanesButton.onClick = function()
       {
@@ -1691,7 +1691,7 @@ var MLRDialog = class extends Dialog
       this.floorCheck.text = "Use background floor";
       this.floorCheck.checked = false;
       this.floorCheck.enabled = false;
-      this.floorCheck.toolTip = MLR_DIALOG_FLOOR_TIP;
+      this.floorCheck.toolTip = MLRTip( MLR_DIALOG_FLOOR_TIP );
       this.floorCheck.onCheck = function( checked )
       {
          self.setFloorOn( checked );
@@ -1701,7 +1701,7 @@ var MLRDialog = class extends Dialog
       this.floorFollowCheck.text = "Follow the background";
       this.floorFollowCheck.checked = true;
       this.floorFollowCheck.enabled = false;
-      this.floorFollowCheck.toolTip = MLR_DIALOG_FLOOR_FOLLOW_TIP;
+      this.floorFollowCheck.toolTip = MLRTip( MLR_DIALOG_FLOOR_FOLLOW_TIP );
       this.floorFollowCheck.onCheck = function( checked )
       {
          self.setFloorFollow( checked );
@@ -1713,7 +1713,7 @@ var MLRDialog = class extends Dialog
       floorButtons.spacing = 6;
       this.floorDrawButton = new PushButton( floor );
       this.floorDrawButton.text = "Draw area";
-      this.floorDrawButton.toolTip = MLR_DIALOG_FLOOR_DRAW_TIP;
+      this.floorDrawButton.toolTip = MLRTip( MLR_DIALOG_FLOOR_DRAW_TIP );
       this.floorDrawButton.enabled = false;
       this.floorDrawButton.onClick = function()
       {
@@ -1722,7 +1722,7 @@ var MLRDialog = class extends Dialog
       floorButtons.add( this.floorDrawButton );
       this.floorResetButton = new PushButton( floor );
       this.floorResetButton.text = "Reset";
-      this.floorResetButton.toolTip = MLR_DIALOG_FLOOR_RESET_TIP;
+      this.floorResetButton.toolTip = MLRTip( MLR_DIALOG_FLOOR_RESET_TIP );
       this.floorResetButton.enabled = false;
       this.floorResetButton.onClick = function()
       {
@@ -1735,7 +1735,7 @@ var MLRDialog = class extends Dialog
       this.floorReadout.wordWrapping = true;
       this.floorReadout.useRichText = false;
       this.floorReadout.text = "Alt-drag a rectangle of clean sky in the preview.";
-      this.floorReadout.toolTip = MLR_DIALOG_FLOOR_READOUT_TIP;
+      this.floorReadout.toolTip = MLRTip( MLR_DIALOG_FLOOR_READOUT_TIP );
       floor.sizer.add( this.floorReadout );
       this.floorLevel = new NumericControl( floor );
       this.floorLevel.label.text = "Floor level:";
@@ -1747,7 +1747,7 @@ var MLRDialog = class extends Dialog
       this.floorLevel.slider.setScaledMinWidth( 160 );
       this.floorLevel.edit.setFixedWidth( this.font.width( "-0.000M" ) );
       this.floorLevel.setValue( MLR_ADJUST_FLOOR_FIELDS.offset[2] );
-      this.floorLevel.toolTip = MLR_DIALOG_FLOOR_LEVEL_TIP;
+      this.floorLevel.toolTip = MLRTip( MLR_DIALOG_FLOOR_LEVEL_TIP );
       this.floorLevel.enabled = false;
       this.floorLevel.onValueUpdated = function( value )
       {
@@ -1823,12 +1823,12 @@ var MLRDialog = class extends Dialog
       this.interiorCombo.addItem( "fitted pattern" );
       this.interiorCombo.addItem( "ramp" );
       this.interiorCombo.currentItem = 0;
-      this.interiorCombo.toolTip = "How the brightness inside each reflection disc is drawn. Fitted pattern: learned " +
+      this.interiorCombo.toolTip = MLRTip( "How the brightness inside each reflection disc is drawn. Fitted pattern: learned " +
                                    "from the image, from the other discs of the same kind, so it follows the uneven " +
                                    "light inside the discs; for the centre ghost, its brightness from the middle to " +
                                    "the rim (used only where it proved better); the faint light just beyond each disc's " +
                                    "edges is drawn with it. Ramp: one brightness with a simple slope across each disc " +
-                                   "and the ghost, as before.";
+                                   "and the ghost, as before." );
       this.interiorCombo.onItemSelected = function( index )
       {
          self.setControl( "interior", (index === 0) ? 1 : 0 );
@@ -1845,13 +1845,13 @@ var MLRDialog = class extends Dialog
       this.ringsCheck.text = "Rings: each reflection's own";
       this.ringsCheck.checked = this.adjust.ownRings === 1;
       this.ringsCheck.enabled = false;
-      this.ringsCheck.toolTip = "Also removes the fine rings measured inside each reflection, where a check on half of " +
+      this.ringsCheck.toolTip = MLRTip( "Also removes the fine rings measured inside each reflection, where a check on half of " +
                                 "that reflection confirmed them. Off by default. Risk: a thin arc of real sky that happens " +
                                 "to curve round a reflection's centre, such as part of a shell, looks the same as one of " +
                                 "its rings, and a third to more than half of it would be removed with them. A straight " +
                                 "filament can lose up to about a tenth, other sky a few per cent. Leave it off when your " +
                                 "target has thin curved structure under the reflections; if unsure, compare Before and " +
-                                "After with it on and off.";
+                                "After with it on and off." );
       this.ringsCheck.onCheck = function( checked )
       {
          self.setControl( "ownRings", checked ? 1 : 0 );
@@ -1889,8 +1889,8 @@ var MLRDialog = class extends Dialog
       this.moveCombo = new ComboBox( position );
       this.moveCombo.addItem( "everything (source, lattice, ghost)" );
       this.moveCombo.addItem( "the source marker only" );
-      this.moveCombo.toolTip = "What dragging the star's marker moves: everything together, or only the marker (to say " +
-                               "where the star really is without moving the reflections).";
+      this.moveCombo.toolTip = MLRTip( "What dragging the star's marker moves: everything together, or only the marker (to say " +
+                               "where the star really is without moving the reflections)." );
       this.moveCombo.onItemSelected = function( index )
       {
          self.sourcePart = (index === 1) ? "source" : "all";
@@ -1906,7 +1906,7 @@ var MLRDialog = class extends Dialog
       posButtons.spacing = 6;
       this.resetPositionButton = new PushButton( position );
       this.resetPositionButton.text = "Reset position";
-      this.resetPositionButton.toolTip = "Undo every marker move: the pattern and the ghost go back to where they were found.";
+      this.resetPositionButton.toolTip = MLRTip( "Undo every marker move: the pattern and the ghost go back to where they were found." );
       this.resetPositionButton.onClick = function()
       {
          self.resetPosition();
@@ -1914,8 +1914,8 @@ var MLRDialog = class extends Dialog
       posButtons.add( this.resetPositionButton );
       this.refitButton = new PushButton( position );
       this.refitButton.text = "Refit amplitudes";
-      this.refitButton.toolTip = "After moving or resizing, measure again how bright each reflection is at its new " +
-                                 "place and size. Takes a few seconds; the positions and sizes stay as you set them.";
+      this.refitButton.toolTip = MLRTip( "After moving or resizing, measure again how bright each reflection is at its new " +
+                                 "place and size. Takes a few seconds; the positions and sizes stay as you set them." );
       this.refitButton.onClick = function()
       {
          self.refitAmplitudes();
@@ -1931,7 +1931,7 @@ var MLRDialog = class extends Dialog
       const resetSizer = new HorizontalSizer;
       this.resetButton = new PushButton( all );
       this.resetButton.text = "Reset all controls";
-      this.resetButton.toolTip = "Put every setting back to what was measured. The display brightening is not changed.";
+      this.resetButton.toolTip = MLRTip( "Put every setting back to what was measured. The display brightening is not changed." );
       this.resetButton.onClick = function()
       {
          self.resetControls();
@@ -2009,8 +2009,8 @@ var MLRDialog = class extends Dialog
          self.geometry.drag = null;
          self.geometry.refresh();
          self.preview.select( null );
-         self.preview.toolTip = self.geometry.open ? MLR_DIALOG_GEOMETRY_PREVIEW_TIP :
-                                ((self.previewTip !== undefined) ? self.previewTip : self.preview.toolTip);
+         self.preview.toolTip = MLRTip( self.geometry.open ? MLR_DIALOG_GEOMETRY_PREVIEW_TIP :
+                                ((self.previewTip !== undefined) ? self.previewTip : self.preview.toolTip) );
          self.preview.update();
       };
       // the owner's request (2026-12-02): no button in the panel is shrunk
@@ -2053,22 +2053,22 @@ var MLRDialog = class extends Dialog
       outSizer.spacing = 6;
       const outLabel = new Label( this );
       outLabel.text = "6  Output:";
-      outLabel.toolTip = MLR_DIALOG_STEP_TIPS.output;
+      outLabel.toolTip = MLRTip( MLR_DIALOG_STEP_TIPS.output );
       outSizer.add( outLabel );
       this.outBox = new Control( this );
       this.outBox.sizer = new HorizontalSizer;
       this.outBox.sizer.spacing = 6;
       this.newWindowRadio = new RadioButton( this.outBox );
       this.newWindowRadio.text = "Create a new image";
-      this.newWindowRadio.toolTip = "Apply writes the corrected image to a new window (" + this.session.view.id +
-                                    "_mlr); " + view.id + " is left as it is.";
+      this.newWindowRadio.toolTip = MLRTip( "Apply writes the corrected image to a new window (" + this.session.view.id +
+                                    "_mlr); " + view.id + " is left as it is." );
       this.newWindowRadio.checked = true;
       this.outBox.sizer.add( this.newWindowRadio );
       this.inPlaceRadio = new RadioButton( this.outBox );
       this.inPlaceRadio.text = view.isPreview ? "Overwrite the preview " + view.id : "Overwrite " + view.id;
-      this.inPlaceRadio.toolTip = "Apply corrects " + view.id + " itself, as one step in its history: " +
+      this.inPlaceRadio.toolTip = MLRTip( "Apply corrects " + view.id + " itself, as one step in its history: " +
                                   "Undo in PixInsight restores it." +
-                                  (view.isPreview ? " Only the preview's rectangle is written." : "");
+                                  (view.isPreview ? " Only the preview's rectangle is written." : "") );
       this.outBox.sizer.add( this.inPlaceRadio );
       outSizer.add( this.outBox );
       // D367 (the owner, 2026-12-27)
@@ -2084,26 +2084,26 @@ var MLRDialog = class extends Dialog
       outSizer.addSpacing( 16 );
       this.maskCheck = new CheckBox( this );
       this.maskCheck.text = "Mask";
-      this.maskCheck.toolTip = "Also make a greyscale image of where the reflections are, for use as a mask in later " +
-                               "processing.";
+      this.maskCheck.toolTip = MLRTip( "Also make a greyscale image of where the reflections are, for use as a mask in later " +
+                               "processing." );
       outSizer.add( this.maskCheck );
       this.maskCombo = new ComboBox( this );
-      this.maskCombo.toolTip = "How the mask is scaled. normalised: the reflections from 0 to 1, brightest = 1. " +
+      this.maskCombo.toolTip = MLRTip( "How the mask is scaled. normalised: the reflections from 0 to 1, brightest = 1. " +
                                "absolute: exactly what Apply takes out, in the image's own units. geometry: every " +
-                               "reflection at full strength, showing only where they are.";
+                               "reflection at full strength, showing only where they are." );
       for ( const m of MLR_MASK_MODES )
          this.maskCombo.addItem( m );
       outSizer.add( this.maskCombo );
       outSizer.addSpacing( 16 );
       this.gridCheck = new CheckBox( this );
       this.gridCheck.text = "Pattern-offset grid";
-      this.gridCheck.toolTip = "Also make an image showing how far the reflection pattern is shifted across the frame " +
-                               "(a picture of its distortion).";
+      this.gridCheck.toolTip = MLRTip( "Also make an image showing how far the reflection pattern is shifted across the frame " +
+                               "(a picture of its distortion)." );
       outSizer.add( this.gridCheck );
       outSizer.addSpacing( 16 );
       this.keepOpenCheck = new CheckBox( this );
       this.keepOpenCheck.text = "Keep open after Apply";
-      this.keepOpenCheck.toolTip = MLR_DIALOG_KEEP_OPEN_TIP;
+      this.keepOpenCheck.toolTip = MLRTip( MLR_DIALOG_KEEP_OPEN_TIP );
       this.keepOpenCheck.onCheck = function( checked )
       {
          self.m_UpdateApplyState();
@@ -2117,8 +2117,8 @@ var MLRDialog = class extends Dialog
       this.newInstanceButton = new ToolButton( this );
       this.newInstanceButton.icon = this.scaledResource( ":/process-interface/new-instance.png" );
       this.newInstanceButton.setScaledFixedSize( 24, 24 );
-      this.newInstanceButton.toolTip = "Drag this onto the workspace to keep these settings as a process icon. Dropping " +
-                                       "the icon on an image corrects it with the same settings, without the dialog.";
+      this.newInstanceButton.toolTip = MLRTip( "Drag this onto the workspace to keep these settings as a process icon. Dropping " +
+                                       "the icon on an image corrects it with the same settings, without the dialog." );
       this.newInstanceButton.onMousePress = function()
       {
          this.hasFocus = true;
@@ -2132,7 +2132,7 @@ var MLRDialog = class extends Dialog
       this.helpButton = new ToolButton( this );
       this.helpButton.icon = this.scaledResource( ":/process-interface/browse-documentation.png" );
       this.helpButton.setScaledFixedSize( 24, 24 );
-      this.helpButton.toolTip = MLR_DIALOG_HELP_TIP;
+      this.helpButton.toolTip = MLRTip( MLR_DIALOG_HELP_TIP );
       this.helpButton.onClick = function()
       {
          self.showHelp();
@@ -2141,7 +2141,7 @@ var MLRDialog = class extends Dialog
       // M12 (design 7.38, D262): the last session's or an icon's adjustments
       this.loadSettingsButton = new PushButton( this );
       this.loadSettingsButton.text = "Load settings...";
-      this.loadSettingsButton.toolTip = MLR_DIALOG_LOAD_TIP;
+      this.loadSettingsButton.toolTip = MLRTip( MLR_DIALOG_LOAD_TIP );
       this.loadSettingsButton.onClick = function()
       {
          self.loadSettings();
@@ -2150,7 +2150,7 @@ var MLRDialog = class extends Dialog
       // D366 (the owner, 2026-12-27)
       this.defaultsButton = new PushButton( this );
       this.defaultsButton.text = "Reset to defaults";
-      this.defaultsButton.toolTip = MLR_DIALOG_DEFAULTS_TIP;
+      this.defaultsButton.toolTip = MLRTip( MLR_DIALOG_DEFAULTS_TIP );
       this.defaultsButton.onClick = function()
       {
          self.resetToDefaults();
@@ -2160,7 +2160,7 @@ var MLRDialog = class extends Dialog
       // control is runLogButton: logButton is the stacking log's)
       this.runLogButton = new PushButton( this );
       this.runLogButton.text = "Run log...";
-      this.runLogButton.toolTip = MLR_RUNLOG_BUTTON_TIP;
+      this.runLogButton.toolTip = MLRTip( MLR_RUNLOG_BUTTON_TIP );
       this.runLogButton.onClick = function()
       {
          self.showRunLog();
@@ -2170,7 +2170,7 @@ var MLRDialog = class extends Dialog
       this.versionLabel = new Label( this );
       this.versionLabel.text = "Version " + VERSION;
       this.versionLabel.textAlignment = TextAlign_Left|TextAlign_VertCenter;
-      this.versionLabel.toolTip = MLR_DIALOG_VERSION_TIP + ((MLR_BUILD.length > 0) ? " Build " + MLR_BUILD + "." : "");
+      this.versionLabel.toolTip = MLRTip( MLR_DIALOG_VERSION_TIP + ((MLR_BUILD.length > 0) ? " Build " + MLR_BUILD + "." : "") );
       buttons.add( this.versionLabel );
       // (D354, the owner, 2026-12-27: no progress line here; the box over the
       // preview and the title bar say what is running)
@@ -2180,7 +2180,7 @@ var MLRDialog = class extends Dialog
       this.quickStart = null;
       this.quickStartButton = new PushButton( this );
       this.quickStartButton.text = "Help";
-      this.quickStartButton.toolTip = MLR_DIALOG_QUICK_START_TIP;
+      this.quickStartButton.toolTip = MLRTip( MLR_DIALOG_QUICK_START_TIP );
       this.quickStartButton.onClick = function()
       {
          self.showHelp();
@@ -2189,7 +2189,7 @@ var MLRDialog = class extends Dialog
       // M12 (design 7.38, D267): greyed unless an Apply stands
       this.undoApplyButton = new PushButton( this );
       this.undoApplyButton.text = "Undo Apply";
-      this.undoApplyButton.toolTip = MLR_DIALOG_UNDO_APPLY_TIP;
+      this.undoApplyButton.toolTip = MLRTip( MLR_DIALOG_UNDO_APPLY_TIP );
       this.undoApplyButton.enabled = false;
       this.undoApplyButton.onClick = function()
       {
@@ -2198,7 +2198,7 @@ var MLRDialog = class extends Dialog
       buttons.add( this.undoApplyButton );
       this.applyButton = new PushButton( this );
       this.applyButton.text = "Apply";
-      this.applyButton.toolTip = MLR_DIALOG_APPLY_TIP;
+      this.applyButton.toolTip = MLRTip( MLR_DIALOG_APPLY_TIP );
       this.applyButton.icon = this.scaledResource( ":/icons/ok.png" );
       this.applyButton.enabled = false;
       this.applyButton.onClick = function()
@@ -2208,7 +2208,7 @@ var MLRDialog = class extends Dialog
       buttons.add( this.applyButton );
       this.closeButton = new PushButton( this );
       this.closeButton.text = "Close";
-      this.closeButton.toolTip = MLR_DIALOG_CLOSE_TIP;
+      this.closeButton.toolTip = MLRTip( MLR_DIALOG_CLOSE_TIP );
       this.closeButton.icon = this.scaledResource( ":/icons/close.png" );
       this.closeButton.onClick = function()
       {
@@ -2233,7 +2233,7 @@ var MLRDialog = class extends Dialog
       this.maskLine = new Label( this );
       this.maskLine.wordWrapping = true;
       this.maskLine.text = MLRMaskNote( view );
-      this.maskLine.toolTip = MLR_DIALOG_MASK_TIP;
+      this.maskLine.toolTip = MLRTip( MLR_DIALOG_MASK_TIP );
       this.maskLine.visible = this.maskLine.text.length > 0;
       this.sizer.add( this.maskLine );
       this.sizer.add( buttons );
@@ -2684,12 +2684,12 @@ var MLRDialog = class extends Dialog
       this.searchHarderButton.enabled = ready && (candidate !== null || this.session.result.sources.length === 0);
       this.markButton.enabled = free;
       // M11h (D148): the greyed button says why
-      this.markButton.toolTip = (!ready && !this.markingOn) ? MLR_DIALOG_MARK_OFF_TIP : MLR_DIALOG_MARK_TIP;
+      this.markButton.toolTip = MLRTip( (!ready && !this.markingOn) ? MLR_DIALOG_MARK_OFF_TIP : MLR_DIALOG_MARK_TIP );
       this.addStarButton.enabled = free && ((this.adjust.added || []).length < MLR_ADDED_MAX || this.m_IdleStar() >= 0);
       const row = ready ? this.sourceRow() : null;
       this.sourceButton.enabled = free && row !== null;
       this.sourceButton.text = ((row !== null && !row.used) ? "Enable " : "Disable ") + ((row !== null) ? row.id : "source");
-      this.sourceButton.toolTip = ((row !== null) ? row.id + ": " + MLRDialogSourceUse( row ).reason + "\n\n" : "") + MLR_DIALOG_SOURCE_USE_TIP;
+      this.sourceButton.toolTip = MLRTip( ((row !== null) ? row.id + ": " + MLRDialogSourceUse( row ).reason + "\n\n" : "") + MLR_DIALOG_SOURCE_USE_TIP );
       const marked = ready ? this.m_SelectedMarked() : null;
       const added = ready ? this.m_SelectedAdded() : null;
       for ( const b of [ this.editMarksButton, this.removeMarksButton ] )
@@ -2699,7 +2699,7 @@ var MLRDialog = class extends Dialog
       }
       // D359: why it is not used, where no other button needs the room
       this.sourceWhyLabel.text = (row !== null && !row.used) ? MLRDialogSourceUse( row ).text : "";
-      this.sourceWhyLabel.toolTip = (row !== null) ? row.id + ": " + MLRDialogSourceUse( row ).reason : "";
+      this.sourceWhyLabel.toolTip = MLRTip( (row !== null) ? row.id + ": " + MLRDialogSourceUse( row ).reason : "" );
       this.sourceWhyLabel.visible = row !== null && !row.used && marked === null && added === null;
       this.removeStarButton.visible = marked === null && added !== null;
       this.removeStarButton.enabled = free && added !== null;
@@ -3443,10 +3443,10 @@ var MLRDialog = class extends Dialog
       const refused = !has && this.processLog === null && this.logRefused !== "";
       this.logLine.text = has ? MLRDialogStackingLine( s ) : ((this.processLog !== null) ? MLRDialogProcessLogLine( this.processLog ) :
                                                               (refused ? "not this image" : ""));
-      this.logLine.toolTip = has ? "What the log says about this image. Shares are by integration weight." +
+      this.logLine.toolTip = MLRTip( has ? "What the log says about this image. Shares are by integration weight." +
                                    (this.exposuresThere() ? " Its exposures are on this computer: Find stacked reflections reads them to see where the reflections were in each." : "") :
                              ((this.processLog !== null) ? MLRProcessLogText( this.processLog ) + " " + MLR_DIALOG_PROCESS_LOG :
-                              (refused ? "The log is not used: " + this.logRefused + "." : "No stacking log is in use."));
+                              (refused ? "The log is not used: " + this.logRefused + "." : "No stacking log is in use.")) );
       this.logLine.styleSheet = (refused || (has && s.mixed)) ? "QLabel { color: #c06000; }" : "";
       this.logForgetButton.enabled = (has || this.processLog !== null || refused) && !this.busy;
    }
@@ -3518,14 +3518,14 @@ var MLRDialog = class extends Dialog
     */
    m_ShowSurveys()
    {
-      this.surveysCheck.toolTip = MLRDialogSurveysTip( MLRSurveyReceiver( MLRSurveySource() ) );
+      this.surveysCheck.toolTip = MLRTip( MLRDialogSurveysTip( MLRSurveyReceiver( MLRSurveySource() ) ) );
       const kept = MLRKeptPictures();
       const bytes = kept.reduce( ( sum, q ) => sum + q.size, 0 );
       this.surveysClearButton.enabled = kept.length > 0 && !this.busy;
-      this.surveysClearButton.toolTip = (kept.length > 0) ?
+      this.surveysClearButton.toolTip = MLRTip( (kept.length > 0) ?
          "Delete the survey pictures kept on this computer (" + kept.length + ", " + MLRDialogMegabytes( bytes ) + "), close those that are open and stop " +
          "using them. New ones are downloaded when a detection needs them and the box is ticked." :
-         "Deletes the survey pictures kept on this computer. There are none now.";
+         "Deletes the survey pictures kept on this computer. There are none now." );
    }
 
    /*
@@ -3565,13 +3565,13 @@ var MLRDialog = class extends Dialog
       if ( has )
       {
          this.othersLine.text = MLRDialogOthersLine( o.views );
-         this.othersLine.toolTip = "The nebula is worked out from " + o.views.join( ", " ) + "." + out;
+         this.othersLine.toolTip = MLRTip( "The nebula is worked out from " + o.views.join( ", " ) + "." + out );
          return;
       }
       const n = this.othersOpen();
       this.othersLine.text = (n > 0) ? n + " can be used" : "";
-      this.othersLine.toolTip = ((n > 0) ? n + " open image" + ((n > 1) ? "s" : "") + " can be used here. " : "") +
-                                "Nothing is chosen: the pattern is measured on the image as it is." + out;
+      this.othersLine.toolTip = MLRTip( ((n > 0) ? n + " open image" + ((n > 1) ? "s" : "") + " can be used here. " : "") +
+                                "Nothing is chosen: the pattern is measured on the image as it is." + out );
    }
 
    /*
@@ -3816,14 +3816,14 @@ var MLRDialog = class extends Dialog
       this.trainNote.text = pending ? "Detect again" :
                             ((made === null) ? ((this.trainBefore !== null) ? "remembered" : "") : ((how === "focalLength") ? "matched" : ((how === "only") ? "the only one" :
                              ((how === "user") ? "chosen" : "no match"))));
-      this.trainNote.toolTip = pending ? "Press Detect again to search with this telescope." :
+      this.trainNote.toolTip = MLRTip( pending ? "Press Detect again to search with this telescope." :
                                (made === null) ? ((this.trainBefore !== null) ? "You chose it before for this telescope: the search starts from it." :
                                                   "No search has been made yet: choose a telescope in the list, or let the search pick one.") :
                                ((how === "focalLength") ? "Picked by the camera and the focal length in the image's information." :
                                 ((how === "user") ? "You chose it, now or before: a choice is remembered for this telescope. Auto " +
                                                     "in the line above lets the tool pick again." :
                                  ((how === "only") ? "The only telescope known for this camera." :
-                                                     "No known telescope has this image's camera and focal length.")));
+                                                     "No known telescope has this image's camera and focal length."))) );
       // D384: the obstruction is the shown profile's
       this.m_ShowObstruction();
    }
@@ -4021,7 +4021,7 @@ var MLRDialog = class extends Dialog
            (ghosts.length > 0) ? ghosts.map( g => g.R0.toFixed( 0 ) ).join( ", " ) + " px" : (q.used ? "none" : "-") ].forEach( ( t, k ) =>
          {
             node.setText( k, t );
-            node.setToolTip( k, q.id + ": " + use.reason );
+            node.setToolTip( k, MLRTip( q.id + ": " + use.reason ) );
             if ( !q.used )
                node.setTextColor( k, 0xff808080 );
          } );
@@ -5036,7 +5036,7 @@ var MLRDialog = class extends Dialog
          this.vaneControls.forEach( ( c, k ) =>
          {
             c.enabled = offer;
-            c.toolTip = this.vaneTips[k];
+            c.toolTip = MLRTip( this.vaneTips[k] );
          } );
          const turn = this.adjust.vaneAngle || 0;
          // D299: each stacked donut's own
@@ -5070,15 +5070,15 @@ var MLRDialog = class extends Dialog
                           "dark lines, then press Keep angles in profile." : "") +
                       MLRStackingVaneText( this.session.options.plan.stacking, W );
          this.m_VaneText( text );
-         this.vaneLabel.toolTip = text;
+         this.vaneLabel.toolTip = MLRTip( text );
          for ( const c of this.vaneControls )
-            c.toolTip = text;
+            c.toolTip = MLRTip( text );
          return;
       }
       this.vaneLabel.toolTip = "";
       this.vaneControls.forEach( ( c, k ) =>
       {
-         c.toolTip = this.vaneTips[k];
+         c.toolTip = MLRTip( this.vaneTips[k] );
       } );
       const trim = this.adjust.vaneAngle || 0;
       const angles = MLRStackVaneAngles( L, this.adjust ).map( a => a.toFixed( 1 ) + "°" );
@@ -6415,8 +6415,8 @@ var MLRDialog = class extends Dialog
          this.readoutLabel.show();
       if ( this.previewTip === undefined )
          this.previewTip = this.preview.toolTip;
-      this.preview.toolTip = on ? ((this.marking.mode === "star") ? MLR_DIALOG_ADD_STAR_PREVIEW_TIP : MLR_DIALOG_MARKING_PREVIEW_TIP) :
-                             this.previewTip;
+      this.preview.toolTip = MLRTip( on ? ((this.marking.mode === "star") ? MLR_DIALOG_ADD_STAR_PREVIEW_TIP : MLR_DIALOG_MARKING_PREVIEW_TIP) :
+                             this.previewTip );
       this.preview.update();
    }
 
@@ -6808,10 +6808,10 @@ var MLRDialog = class extends Dialog
    {
       const solved = this.session.view.window.hasAstrometricSolution;
       this.solutionCheck.enabled = solved && !this.inPlaceRadio.checked;
-      this.solutionCheck.toolTip = !solved ? "This image has no astrometric solution, so there is none to copy." :
+      this.solutionCheck.toolTip = MLRTip( !solved ? "This image has no astrometric solution, so there is none to copy." :
                                    (this.inPlaceRadio.checked ? "An image that is overwritten keeps its own astrometric solution." :
                                     "The new image gets the astrometric solution (the plate solution) of " + this.session.view.id +
-                                    ", so that it need not be solved again. The correction does not move the stars.");
+                                    ", so that it need not be solved again. The correction does not move the stars.") );
    }
 
    /*
@@ -6935,8 +6935,8 @@ var MLRDialog = class extends Dialog
    {
       const standing = this.m_Applied !== null;
       this.undoApplyButton.enabled = standing && !this.busy && !this.markingOn && this.model !== null;
-      this.applyButton.toolTip = this.keepOpenCheck.checked ? MLR_DIALOG_APPLY_KEEP_TIP : MLR_DIALOG_APPLY_TIP;
-      this.closeButton.toolTip = standing ? MLR_DIALOG_CLOSE_APPLIED_TIP : MLR_DIALOG_CLOSE_TIP;
+      this.applyButton.toolTip = MLRTip( this.keepOpenCheck.checked ? MLR_DIALOG_APPLY_KEEP_TIP : MLR_DIALOG_APPLY_TIP );
+      this.closeButton.toolTip = MLRTip( standing ? MLR_DIALOG_CLOSE_APPLIED_TIP : MLR_DIALOG_CLOSE_TIP );
       this.m_UpdateLoadButton();
    }
 
@@ -7312,7 +7312,7 @@ var MLRDialog = class extends Dialog
       const src = this.m_LoadSources();
       const any = src.last !== null || src.icons.length > 0;
       this.loadSettingsButton.enabled = any && !this.busy && this.markingOn !== true;
-      this.loadSettingsButton.toolTip = any ? MLR_DIALOG_LOAD_TIP : MLR_LOAD_NOTHING_TEXT;
+      this.loadSettingsButton.toolTip = MLRTip( any ? MLR_DIALOG_LOAD_TIP : MLR_LOAD_NOTHING_TEXT );
       this.defaultsButton.enabled = !this.busy && this.markingOn !== true;
    }
 

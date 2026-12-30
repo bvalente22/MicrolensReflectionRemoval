@@ -121,7 +121,7 @@ var MLRPreviewControl = class extends Control
       // D385: Cancel in the busy display, for what can be stopped
       this.stopButton = new PushButton( this );
       this.stopButton.text = "Cancel";
-      this.stopButton.toolTip = "Stop what is running. The image is not changed.";
+      this.stopButton.toolTip = MLRTip( "Stop what is running. The image is not changed." );
       this.stopButton.focusStyle = FocusStyle_NoFocus;
       this.stopButton.adjustToContents();
       this.stopButton.hide();
@@ -169,12 +169,12 @@ var MLRPreviewControl = class extends Control
       this.focusStyle = FocusStyle_Click | FocusStyle_Wheel | FocusStyle_Tab;
       this.mouseTracking = true;
       this.setScaledMinSize( 640, 430 );
-      this.toolTip = "The mouse wheel zooms, a double-click shows the whole image and dragging moves the view. Click a " +
+      this.toolTip = MLRTip( "The mouse wheel zooms, a double-click shows the whole image and dragging moves the view. Click a " +
                      "marker, then drag it or use the arrow keys to move it (1 px, Shift 10 px, Ctrl 0.1 px). Press and hold on " +
                      "the image to see it before correction, or hold Ctrl and press to see only what is removed; release to " +
                      "return. Hold Alt and drag a rectangle over clean sky " +
                      "to set the background floor (step 5). The pointer's position in image pixels shows in the lower left " +
-                     "corner.";
+                     "corner." );
 
       this.tileTimer = new Timer;
       this.tileTimer.interval = MLR_PREVIEW_TILE_DELAY;

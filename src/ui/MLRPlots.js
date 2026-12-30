@@ -386,12 +386,12 @@ var MLRPlotsDialog = class extends Dialog
       const plotLabel = new Label( this );
       plotLabel.text = "Plot:";
       plotLabel.textAlignment = TextAlign_Right|TextAlign_VertCenter;
-      plotLabel.toolTip = MLR_PLOTS_TIPS.plot;
+      plotLabel.toolTip = MLRTip( MLR_PLOTS_TIPS.plot );
       top.add( plotLabel );
       this.plotCombo = new ComboBox( this );
       this.plotCombo.addItem( "Search curve" );
       this.plotCombo.addItem( "Reflection profile" );
-      this.plotCombo.toolTip = MLR_PLOTS_TIPS.plot;
+      this.plotCombo.toolTip = MLRTip( MLR_PLOTS_TIPS.plot );
       this.plotCombo.onItemSelected = function( k )
       {
          if ( !self.updating )
@@ -402,14 +402,14 @@ var MLRPlotsDialog = class extends Dialog
       this.classLabel = new Label( this );
       this.classLabel.text = "Reflections:";
       this.classLabel.textAlignment = TextAlign_Right|TextAlign_VertCenter;
-      this.classLabel.toolTip = MLR_PLOTS_TIPS.classes;
+      this.classLabel.toolTip = MLRTip( MLR_PLOTS_TIPS.classes );
       top.add( this.classLabel );
       this.classCombo = new ComboBox( this );
       for ( const c of classes )
          this.classCombo.addItem( c.label );
       if ( classes.length === 0 )
          this.classCombo.addItem( "none" );
-      this.classCombo.toolTip = MLR_PLOTS_TIPS.classes;
+      this.classCombo.toolTip = MLRTip( MLR_PLOTS_TIPS.classes );
       this.classCombo.onItemSelected = function( k )
       {
          if ( !self.updating )
@@ -419,18 +419,18 @@ var MLRPlotsDialog = class extends Dialog
       top.addStretch();
 
       this.canvas = new MLRPlotsCanvas( this );
-      this.canvas.toolTip = MLR_PLOTS_TIPS.scan;
+      this.canvas.toolTip = MLRTip( MLR_PLOTS_TIPS.scan );
 
       this.note = new Label( this );
       this.note.wordWrapping = true;
       this.note.text = "";
-      this.note.toolTip = MLR_PLOTS_TIPS.note;
+      this.note.toolTip = MLRTip( MLR_PLOTS_TIPS.note );
 
       const buttons = new HorizontalSizer;
       buttons.spacing = 6;
       this.writeButton = new PushButton( this );
       this.writeButton.text = "Write values to the console";
-      this.writeButton.toolTip = MLR_PLOTS_TIPS.write;
+      this.writeButton.toolTip = MLRTip( MLR_PLOTS_TIPS.write );
       this.writeButton.onClick = function()
       {
          self.writeValues();
@@ -439,7 +439,7 @@ var MLRPlotsDialog = class extends Dialog
       buttons.addStretch();
       this.closeButton = new PushButton( this );
       this.closeButton.text = "Close";
-      this.closeButton.toolTip = MLR_PLOTS_TIPS.close;
+      this.closeButton.toolTip = MLRTip( MLR_PLOTS_TIPS.close );
       this.closeButton.defaultButton = true;
       this.closeButton.onClick = function()
       {
@@ -519,7 +519,7 @@ var MLRPlotsDialog = class extends Dialog
                     ((this.data.scan !== undefined && this.data.scan !== null) ? this.data.scan :
                                                                                  { kind: "scan", none: "There is no search curve." });
       this.canvas.series = this.series;
-      this.canvas.toolTip = profile ? MLR_PLOTS_TIPS.profile : MLR_PLOTS_TIPS.scan;
+      this.canvas.toolTip = MLRTip( profile ? MLR_PLOTS_TIPS.profile : MLR_PLOTS_TIPS.scan );
       this.note.text = MLRPlotsNote( this.series );
       this.writeButton.enabled = this.series.none === undefined;
       this.canvas.update();

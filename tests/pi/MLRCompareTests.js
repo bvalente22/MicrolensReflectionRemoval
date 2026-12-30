@@ -182,7 +182,7 @@ function Synthetic()
       const d = new MLRCompareDialog( { auto: false } );
       d.start();
       d.addImages( [ "ba_before", "ba_after" ] );
-      Assert( !d.starlessCheck.enabled && d.starToolCombo.numberOfItems === 0 && d.starlessCheck.toolTip === MLR_ANIM_STARLESS_NONE_TIP, "without a tool" );
+      Assert( !d.starlessCheck.enabled && d.starToolCombo.numberOfItems === 0 && d.starlessCheck.toolTip === MLRTip( MLR_ANIM_STARLESS_NONE_TIP ), "without a tool" );
       d.refresh();
       Assert( d.pictures.length === 2, "the pictures" );
       d.m_Closing();
@@ -668,6 +668,115 @@ function Synthetic()
       Tick( false );
       Assert( dlg.session.frames.every( f => !f.starless ) && dlg.statusLabel.text.indexOf( "3 frames" ) === 0 && Star( 0 ) === before[0], dlg.statusLabel.text );
       return note + "; " + said;
+   } );
+   Check( "Contrast: the reflection stands out on mid-grey, before and after alike elsewhere; its slider; a correction; a part; it takes the stretch's place (D446)", () =>
+   {
+      const Sky = k => Mean( dlg.pictures[k], 130, 130, 0 );
+      const Ring = k => Mean( dlg.pictures[k], BX + 300, BY - 60, 0 );
+      const stretched = dlg.pictures.slice();
+      const steps = [ Ring( 0 ) - Ring( 1 ) ];
+      const Tick = on =>
+      {
+         dlg.contrastCheck.checked = on;
+         dlg.contrastCheck.onCheck( on );
+         dlg.refresh();
+      };
+      const Move = v =>
+      {
+         dlg.contrastSlider.value = v;
+         dlg.contrastSlider.onValueUpdated( v );
+         dlg.refresh();
+      };
+      PickFrames( [ 0 ] );
+      Assert( dlg.contrastCheck.enabled && !dlg.contrastCheck.checked && !dlg.contrastSlider.enabled && dlg.contrastSlider.value === 50 && dlg.ownStretch.combo.enabled, "at first" );
+      const T = new ElapsedTime;
+      Tick( true );
+      const first = T.value;
+      const alone = dlg.pictures[0];
+      Assert( dlg.contrastSlider.enabled && !dlg.ownStretch.combo.enabled && dlg.pictures[1] === stretched[1] && dlg.frameTree.child( 0 ).text( 4 ) === "Contrast 50" &&
+              dlg.frameTree.child( 1 ).text( 4 ).indexOf( "Basic STF" ) === 0, "one frame: " + dlg.frameTree.child( 0 ).text( 4 ) + ", " + dlg.frameTree.child( 1 ).text( 4 ) );
+      PickFrames( [ 1, 2 ] );
+      Tick( true );
+      // the second frame does not change how the first one is seen
+      Assert( dlg.pictures[0] === alone, "the first frame was drawn again" );
+      const seen = [ 0, 1, 2 ].map( k => [ Sky( k ), Ring( k ) ] );
+      const note = seen.map( v => v.map( u => u.toFixed( 1 ) ).join( "/" ) ).join( ", " );
+      Assert( seen[0][0] === seen[1][0] && Math.abs( seen[0][0] - 128 ) < 12 && seen[0][1] > seen[1][1] + 60 && Math.abs( seen[1][1] - 128 ) < 16 &&
+              seen[2][0] === 128 && seen[2][1] > 190, note );
+      steps.push( seen[0][1] - seen[1][1] );
+      Shot( dlg, "compare-contrast" );
+      dlg.pictures.forEach( ( p, k ) => p.save( s_OutDir + "/contrast-" + (k + 1) + ".png" ) );
+      // the strength, of all that are selected; a double-click; the stretch of all plays no part
+      PickFrames( [ 0, 1 ] );
+      Move( 0 );
+      const gentle = Ring( 0 ) - Ring( 1 );
+      Move( 100 );
+      const extreme = Ring( 0 ) - Ring( 1 );
+      Assert( gentle < steps[1] - 10 && extreme > steps[1] && dlg.frameTree.child( 1 ).text( 4 ) === "Contrast 100", gentle + " " + steps[1] + " " + extreme );
+      dlg.contrastSlider.onMouseDoubleClick();
+      dlg.refresh();
+      Assert( dlg.contrastSlider.value === 50 && Ring( 0 ) === seen[0][1] && dlg.session.frames[0].contrast === 50, "after the double-click" );
+      const kept = dlg.pictures[0];
+      dlg.setLook( "stretch", 50 );
+      dlg.refresh();
+      Assert( dlg.pictures[0] === kept, "the stretch changed it" );
+      dlg.setLook( "stretch", MLR_ANIM_BASIC );
+      // a part looks as it does in the whole
+      dlg.setRegion( BX + 100, BY - 260, BX + 460, BY + 140 );
+      dlg.refresh();
+      const part = [ 0, 1 ].map( k => Mean( dlg.pictures[k], 200, 200, 0 ) );
+      Assert( dlg.pictures[0].width === 360 && Math.abs( part[0] - seen[0][1] ) < 2 && Math.abs( part[1] - seen[1][1] ) < 2, "a part: " + part.join() );
+      dlg.setWhole();
+      // without its stars too: the star is gone, the reflection as plain
+      dlg.setStarless( true );
+      dlg.refresh();
+      const star = [ Mean( dlg.pictures[0], BX, BY, 0 ), Ring( 0 ) - Ring( 1 ), Sky( 0 ) ];
+      Assert( star[0] < 200 && star[1] > 60 && Math.abs( star[2] - 128 ) < 12 && dlg.session.frames.map( f => f.contrast ).join() === "50,50,50", "starless: " + star.join() );
+      Shot( dlg, "compare-contrast-starless" );
+      dlg.setStarless( false );
+      PickFrames( [ 0, 1, 2 ] );
+      Tick( false );
+      Assert( Sky( 0 ) === Mean( stretched[0], 130, 130, 0 ) && dlg.ownStretch.combo.enabled && dlg.session.frames.every( f => f.contrast === null ), "off again" );
+      return note + "; the step " + steps.map( v => v.toFixed( 0 ) ).join( " to " ) + " of 255, gentle " + gentle.toFixed( 0 ) + ", extreme " + extreme.toFixed( 0 ) + "; " + first.toFixed( 2 ) + " s the first time";
+   } );
+   Check( "Contrast in colour, of an image alone and of one that is smaller than the frame; each on its own with the box off (D446)", () =>
+   {
+      const d = new MLRCompareDialog( { auto: false } );
+      d.start();
+      d.setLook( "names", false );
+      d.addImages( [ "ba_rgb_before", "ba_rgb_after", "ba_small" ] );
+      d.selected = [ 0, 1, 2 ];
+      d.setContrast( true );
+      d.refresh();
+      const [ a, b, small ] = d.pictures;
+      const of = p => [ 0, 1, 2 ].map( c => Mean( p, BX + 300, BY - 60, c ) );
+      const note = of( a ).concat( of( b ) ).map( v => v.toFixed( 0 ) ).join();
+      Assert( of( a )[1] > of( b )[1] + 60 && Math.abs( of( a )[0] - of( b )[0] ) < 1 && Math.abs( of( a )[2] - of( b )[2] ) < 1, note );
+      Assert( At( small, 199, 350 ).join() === "0,0,0" && At( small, 700, 350 ).join() === "0,0,0" && Math.abs( Mean( small, 300, 200, 0 ) - 128 ) < 20, "the small one: " + Mean( small, 300, 200, 0 ) );
+      Shot( d, "compare-contrast-colour" );
+      const fields = Object.keys( d.session.m_Fields ).length;
+      d.setLook( "alike", false );
+      d.refresh();
+      Assert( fields === 2 && Object.keys( d.session.m_Fields ).length === 4, fields + " and " + Object.keys( d.session.m_Fields ).length + " backgrounds" );
+      // what a corrected image says of itself
+      const v = d.session.image( "ba_after" ).view;
+      Assert( MLRAnimKnown( v ) === null, "it says nothing" );
+      MLRSetJSONProperty( v, "MLR:Sources", [ { id: "S1", x: BX, y: BY, lattices: [ { accepted: true, discRadius: BR } ] } ] );
+      Assert( JSON.stringify( MLRAnimKnown( v ) ) === JSON.stringify( { radius: BR, centres: [ { x: BX, y: BY } ] } ), JSON.stringify( MLRAnimKnown( v ) ) );
+      v.deleteProperty( "MLR:Sources" );
+      d.m_Closing();
+      Settings.remove( MLRPersistenceKey( "Compare/State" ) );
+      return note;
+   } );
+   Check( "no tooltip is wider than about 600 pixels (D445)", () =>
+   {
+      const All = c => [ c.toolTip ];
+      const list = [].concat( ...Object.keys( dlg ).map( k => dlg[k] ).filter( c => c instanceof Control && typeof c.toolTip === "string" ).map( All ),
+                              ...[ dlg.stretch, dlg.ownStretch, dlg.openStretch ].map( c => [ c.combo.toolTip, c.slider.toolTip ] ) );
+      const lines = [].concat( ...list.map( t => t.split( "\n" ) ) );
+      const widest = lines.reduce( ( m, t ) => Math.max( m, dlg.font.width( t ) ), 0 );
+      Assert( list.length > 30 && lines.every( t => t.length <= MLR_TIP_COLUMNS ), list.length + " tooltips, " + widest + " px" );
+      return list.length + " tooltips, the widest line " + widest + " px of " + dlg.availableScreenRect.width;
    } );
    Check( "names: at each of the six places, inside the picture", () =>
    {

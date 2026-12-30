@@ -44,6 +44,7 @@ A correction is hard to judge in two pictures side by side. This script shows th
 
 - **It takes any open images,** linear or stretched, grey or in colour, of different sizes. Linear images are brightened for the picture only.
 - **It can make a frame of the correction alone,** and can leave the stars out with a star removal tool you have installed in PixInsight.
+- **It can make faint reflections stand out** in any frame, with the same contrast as MicroLensReflection Removal has.
 - **Each frame** has its own time, name and stretch.
 
 ![The window of MLR Compare: the first frame of an animation on the left, and on the right the open images, the frames and their look.](docs/figures/compare-window.jpg)

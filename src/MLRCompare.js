@@ -33,6 +33,7 @@ CoreApplication.ensureMinimumVersion( 1, 9, 6 );
 #include <pjsr/StdButton.jsh>
 #include <pjsr/StdIcon.jsh>
 
+#include "core/MLRAnimContrast.js"
 #include "core/MLRAnimFrames.js"
 #include "core/MLRAnimGif.js"
 #include "core/MLRAnimWebM.js"

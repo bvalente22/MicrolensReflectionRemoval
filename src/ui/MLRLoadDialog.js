@@ -86,8 +86,8 @@ var MLRLoadDialog = class extends Dialog
 
       this.loadButton = new PushButton( this );
       this.loadButton.text = "Load";
-      this.loadButton.toolTip = "Replace this session's adjustments with the chosen ones. The image is not changed until " +
-                                "you press Apply.";
+      this.loadButton.toolTip = MLRTip( "Replace this session's adjustments with the chosen ones. The image is not changed until " +
+                                "you press Apply." );
       this.loadButton.enabled = this.radios.length > 0;
       this.loadButton.onClick = function()
       {
@@ -95,7 +95,7 @@ var MLRLoadDialog = class extends Dialog
       };
       const cancel = new PushButton( this );
       cancel.text = "Cancel";
-      cancel.toolTip = "Close this window without loading anything.";
+      cancel.toolTip = MLRTip( "Close this window without loading anything." );
       cancel.onClick = function()
       {
          self.cancel();
@@ -120,7 +120,7 @@ var MLRLoadDialog = class extends Dialog
    {
       const r = new RadioButton( this );
       r.text = text;
-      r.toolTip = tip;
+      r.toolTip = MLRTip( tip );
       this.radios.push( r );
    }
 

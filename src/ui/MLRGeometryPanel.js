@@ -51,7 +51,7 @@ var MLRGeometryPanel = class
       pl.textAlignment = TextAlign_Right|TextAlign_VertCenter;
       top.add( pl );
       this.patternCombo = new ComboBox( this.section );
-      this.patternCombo.toolTip = "Which star's pattern the numbers and the markers belong to.";
+      this.patternCombo.toolTip = MLRTip( "Which star's pattern the numbers and the markers belong to." );
       this.patternCombo.onItemSelected = function( k )
       {
          if ( !self.updating )
@@ -78,7 +78,7 @@ var MLRGeometryPanel = class
          e.setPrecision( precision );
          e.setRange( -1e7, 1e7 );
          e.edit.setFixedWidth( dialog.font.width( "-000000.000M" ) );
-         e.toolTip = tip;
+         e.toolTip = MLRTip( tip );
          e.onValueUpdated = function( v )
          {
             if ( !self.updating )
@@ -126,7 +126,7 @@ var MLRGeometryPanel = class
       {
          const b = new PushButton( this.section );
          b.text = text;
-         b.toolTip = tip;
+         b.toolTip = MLRTip( tip );
          b.onClick = function()
          {
             fn();
@@ -150,9 +150,9 @@ var MLRGeometryPanel = class
       this.text = new TextBox( this.section );
       this.text.readOnly = true;
       this.text.setScaledFixedHeight( MLR_GEOMETRY_TEXT_HEIGHT );
-      this.text.toolTip = "What the tool measured for this pattern. Rings: how far the reflections lie from the middle. " +
+      this.text.toolTip = MLRTip( "What the tool measured for this pattern. Rings: how far the reflections lie from the middle. " +
                           "Brightness: how strong each ring is, with its uncertainty; a ring whose brightness is only a few " +
-                          "times its uncertainty is barely there.";
+                          "times its uncertainty is barely there." );
       sizer.add( this.text );
 
       // M11b (design 7.23): Plots (the telescope profile's row and its
@@ -163,7 +163,7 @@ var MLRGeometryPanel = class
       {
          const b = new PushButton( this.section );
          b.text = text;
-         b.toolTip = tip;
+         b.toolTip = MLRTip( tip );
          b.onClick = function()
          {
             fn();
@@ -180,8 +180,8 @@ var MLRGeometryPanel = class
       this.section.sizer = sizer;
       this.bar = new SectionBar( parent, "Geometry" );
       this.bar.setSection( this.section );
-      this.bar.toolTip = "The numbers of the pattern that was found. Correct the pattern here by typing, or by dragging a " +
-                         "reflection in the preview. Also: two diagrams of the pattern.";
+      this.bar.toolTip = MLRTip( "The numbers of the pattern that was found. Correct the pattern here by typing, or by dragging a " +
+                         "reflection in the preview. Also: two diagrams of the pattern." );
       this.section.hide();
    }
 

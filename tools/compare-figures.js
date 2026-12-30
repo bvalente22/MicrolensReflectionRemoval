@@ -183,6 +183,24 @@ function Main()
       p.forEach( ( b, k ) => out.copy( new Point( k*(b.width + 6), 0 ), b ) );
       return Save( out, "compare-frames.jpg" );
    } );
+   Check( "compare-contrast.jpg", () =>
+   {
+      dlg.longestEdit.onValueUpdated( 420 );
+      dlg.session.region = { x: X - 540, y: Y - 380, width: 1080, height: 760 };
+      dlg.setLook( "stretch", 50 );
+      dlg.refresh();
+      const p = dlg.pictures.slice( 0, 2 );
+      dlg.selected = [ 0, 1 ];
+      dlg.setContrast( true );
+      dlg.refresh();
+      p.push( dlg.pictures[0], dlg.pictures[1] );
+      const w = p[0].width;
+      const h = p[0].height;
+      const out = new Bitmap( 2*w + 6, 2*h + 6 );
+      out.fill( 0xffffffff );
+      p.forEach( ( b, k ) => out.copy( new Point( (k % 2)*(w + 6), Math.floor( k/2 )*(h + 6) ), b ) );
+      return Save( out, "compare-contrast.jpg" );
+   } );
    dlg.hide();
    dlg.m_Closing();
    for ( const w of windows )

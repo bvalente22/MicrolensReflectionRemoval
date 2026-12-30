@@ -64,11 +64,11 @@ var MLRQuickStartWindow = class extends Dialog
       };
       this.note = new Label( this );
       this.note.text = "Close this window to go on with the tool.";
-      this.note.toolTip = "The guide to every control comes with the tool from its update repository: Help then opens it in PixInsight's documentation.";
+      this.note.toolTip = MLRTip( "The guide to every control comes with the tool from its update repository: Help then opens it in PixInsight's documentation." );
       this.note.textAlignment = TextAlign_Left|TextAlign_VertCenter;
       this.closeButton = new PushButton( this );
       this.closeButton.text = "Close";
-      this.closeButton.toolTip = "Close this window. Help opens it again at this place.";
+      this.closeButton.toolTip = MLRTip( "Close this window. Help opens it again at this place." );
       this.closeButton.icon = this.scaledResource( ":/icons/close.png" );
       this.closeButton.defaultButton = true;
       this.closeButton.onClick = () =>

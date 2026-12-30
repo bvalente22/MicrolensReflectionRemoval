@@ -79,11 +79,11 @@ var MLRFiltersDialog = class extends Dialog
          b.text = MLRFiltersRowText( q );
          b.enabled = q.usable;
          b.checked = q.usable && ((ticked.length > 0) ? ticked.indexOf( q.id ) >= 0 : (q.other || (q.known && !q.close)));
-         b.toolTip = q.usable ? (q.close ? "Its reflections lie almost where this image's do, so they would be taken for nebula. " +
+         b.toolTip = MLRTip( q.usable ? (q.close ? "Its reflections lie almost where this image's do, so they would be taken for nebula. " +
                                            "Tick it only when it has been corrected already." :
                                            "Use " + q.id + " to tell nebula from reflections.") :
                                 "This image cannot be used: it is not registered to this one. A picture of another size can be used when it " +
-                                "and this image are plate solved and it shows the whole field.";
+                                "and this image are plate solved and it shows the whole field." );
          b.onCheck = function()
          {
             self.m_Update();
@@ -97,21 +97,21 @@ var MLRFiltersDialog = class extends Dialog
 
       this.useButton = new PushButton( this );
       this.useButton.text = "Use";
-      this.useButton.toolTip = "Use the ticked images from the next detection on.";
+      this.useButton.toolTip = MLRTip( "Use the ticked images from the next detection on." );
       this.useButton.onClick = function()
       {
          self.ok();
       };
       const cancel = new PushButton( this );
       cancel.text = "Cancel";
-      cancel.toolTip = "Close this window and change nothing.";
+      cancel.toolTip = MLRTip( "Close this window and change nothing." );
       cancel.onClick = function()
       {
          self.cancel();
       };
       this.filesButton = new PushButton( this );
       this.filesButton.text = "Open files...";
-      this.filesButton.toolTip = "Open images of this target from disk, to choose them here.";
+      this.filesButton.toolTip = MLRTip( "Open images of this target from disk, to choose them here." );
       this.filesButton.onClick = function()
       {
          self.m_OpenFiles();
@@ -128,9 +128,9 @@ var MLRFiltersDialog = class extends Dialog
          this.surveysNote.text = (field === null || field === undefined) ? MLR_FILTERS_NOT_SOLVED_TEXT : MLR_FILTERS_NO_SURVEY_TEXT;
          this.surveysNote.setScaledMinWidth( 520 );
       }
-      this.surveysButton.toolTip = this.surveysButton.enabled ?
+      this.surveysButton.toolTip = MLRTip( this.surveysButton.enabled ?
          "Downloads pictures of this field from public sky surveys, to tell nebula from reflections. They are ticked here when they have come." :
-         this.surveysNote.text;
+         this.surveysNote.text );
       this.surveysButton.onClick = function()
       {
          self.m_SurveyPictures( new MLRSurveysDialog( field ) );
@@ -139,7 +139,7 @@ var MLRFiltersDialog = class extends Dialog
       this.clearButton = new PushButton( this );
       this.clearButton.text = "Clear survey pictures";
       this.clearButton.enabled = typeof clear === "function" && MLRKeptPictures().length > 0;
-      this.clearButton.toolTip = "Close the survey pictures that are open and delete the ones kept on this computer. Your own images stay.";
+      this.clearButton.toolTip = MLRTip( "Close the survey pictures that are open and delete the ones kept on this computer. Your own images stay." );
       this.clearButton.onClick = function()
       {
          self.m_Clear( clear );

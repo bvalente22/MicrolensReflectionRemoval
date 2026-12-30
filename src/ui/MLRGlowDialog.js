@@ -141,7 +141,7 @@ var MLRGlowDialog = class extends Dialog
       const c = new CheckBox( parent );
       c.text = text;
       c.checked = checked;
-      c.toolTip = toolTip;
+      c.toolTip = MLRTip( toolTip );
       c.onCheck = onCheck;
       return c;
    }
@@ -150,7 +150,7 @@ var MLRGlowDialog = class extends Dialog
    {
       const b = new PushButton( parent );
       b.text = text;
-      b.toolTip = toolTip;
+      b.toolTip = MLRTip( toolTip );
       b.onClick = onClick;
       MLRFitButtonWidth( b, texts );
       return b;
@@ -171,7 +171,7 @@ var MLRGlowDialog = class extends Dialog
       c.slider.setRange( 0, 200 );
       c.slider.setScaledMinWidth( 140 );
       c.edit.setFixedWidth( this.font.width( "00000M" ) );
-      c.toolTip = toolTip;
+      c.toolTip = MLRTip( toolTip );
       c.onValueUpdated = value => this.setValue( key, value/scale );
       c.slider.onMouseDoubleClick = () => this.setValue( key, MLRGlowSettings( {} )[key] );
       this.controls[key] = { control: c, scale };
@@ -198,7 +198,7 @@ var MLRGlowDialog = class extends Dialog
       {
          const b = new RadioButton( this.viewBox );
          b.text = MLR_GLOW_VIEW_TEXTS[name];
-         b.toolTip = MLR_GLOW_VIEW_TIPS[name];
+         b.toolTip = MLRTip( MLR_GLOW_VIEW_TIPS[name] );
          b.checked = name === "After";
          b.onClick = checked =>
          {
@@ -213,7 +213,7 @@ var MLRGlowDialog = class extends Dialog
       this.channelCombo = new ComboBox( this );
       for ( const t of [ "RGB", "R", "G", "B" ] )
          this.channelCombo.addItem( t );
-      this.channelCombo.toolTip = "Which colour to look at. This changes only the display.";
+      this.channelCombo.toolTip = MLRTip( "Which colour to look at. This changes only the display." );
       this.channelCombo.onItemSelected = index =>
       {
          this.preview.display.channel = index - 1;
@@ -232,7 +232,7 @@ var MLRGlowDialog = class extends Dialog
       {
          const b = new PushButton( this );
          b.text = text;
-         b.toolTip = tip;
+         b.toolTip = MLRTip( tip );
          b.setScaledFixedWidth( 50 );
          b.onClick = () =>
          {
@@ -263,7 +263,7 @@ var MLRGlowDialog = class extends Dialog
          const b = new PushButton( this );
          b.text = p.name;
          b.setScaledFixedWidth( 70 );
-         b.toolTip = "Brighten the preview (" + p.name + "). The image is not changed.";
+         b.toolTip = MLRTip( "Brighten the preview (" + p.name + "). The image is not changed." );
          b.onClick = () => this.setStretch( p.slider );
          stretchRow.add( b );
       }
@@ -271,7 +271,7 @@ var MLRGlowDialog = class extends Dialog
       this.stretchSlider.setRange( 0, 100 );
       this.stretchSlider.value = 25;
       this.stretchSlider.setScaledMinWidth( 140 );
-      this.stretchSlider.toolTip = "How much the preview is brightened. Double-click to return to Auto.";
+      this.stretchSlider.toolTip = MLRTip( "How much the preview is brightened. Double-click to return to Auto." );
       this.stretchSlider.onValueUpdated = value => this.setStretch( value );
       this.stretchSlider.onMouseDoubleClick = () => this.setStretch( 25 );
       stretchRow.add( this.stretchSlider, 100 );
@@ -279,10 +279,10 @@ var MLRGlowDialog = class extends Dialog
       this.balanceCombo = new ComboBox( this );
       for ( const b of MLR_GLOW_BALANCES )
          this.balanceCombo.addItem( b.text );
-      this.balanceCombo.toolTip = "How the preview balances the colours. The image is not changed.\n\n" +
+      this.balanceCombo.toolTip = MLRTip( "How the preview balances the colours. The image is not changed.\n\n" +
                                   "Star white: the selected star's own colour is shown as white. An even glow is then white or grey, and any cast in it is easy to see.\n" +
                                   "Channels apart: each colour is brightened on its own, as PixInsight's unlinked auto-stretch does. A blue star, and an even glow about it, can look teal.\n" +
-                                  "As they are: the three colours are brightened alike.";
+                                  "As they are: the three colours are brightened alike." );
       this.balanceCombo.onItemSelected = index =>
       {
          this.preview.display.balance = MLR_GLOW_BALANCES[index].key;
@@ -332,8 +332,8 @@ var MLRGlowDialog = class extends Dialog
       for ( const [ k, t ] of [ "Star", "Used", "x", "y", "Colour by", "Found by" ].entries() )
          this.starTree.setHeaderText( k, t );
       this.starTree.setScaledFixedHeight( 100 );
-      this.starTree.toolTip = "The stars whose glow can be evened out. A green check: it is evened out; a red X: it is left alone. Click a star to " +
-                              "see its values below and its mark in the image.";
+      this.starTree.toolTip = MLRTip( "The stars whose glow can be evened out. A green check: it is evened out; a red X: it is left alone. Click a star to " +
+                              "see its values below and its mark in the image." );
       this.starTree.onCurrentNodeUpdated = node =>
       {
          if ( !this.m_Filling && node !== null && node.starId !== undefined )
@@ -381,8 +381,8 @@ var MLRGlowDialog = class extends Dialog
       this.followCombo = new ComboBox( colour );
       for ( const f of MLR_GLOW_FOLLOW )
          this.followCombo.addItem( f.text );
-      this.followCombo.toolTip = "Which colour keeps its brightness while the others are moved to it. Automatic: each by how surely its ghost was " +
-                                 "measured, so the colour with the worst correction moves most.";
+      this.followCombo.toolTip = MLRTip( "Which colour keeps its brightness while the others are moved to it. Automatic: each by how surely its ghost was " +
+                                 "measured, so the colour with the worst correction moves most." );
       this.followCombo.onItemSelected = index => this.setValue( "follow", MLR_GLOW_FOLLOW[index].key );
       byRow.add( this.followCombo, 100 );
       colour.sizer.add( byRow );
@@ -403,12 +403,12 @@ var MLRGlowDialog = class extends Dialog
       this.starColourCombo = new ComboBox( star );
       for ( const f of MLR_GLOW_STAR )
          this.starColourCombo.addItem( f.text );
-      this.starColourCombo.toolTip = "Which colour the glow is brought to.\n\n" +
+      this.starColourCombo.toolTip = MLRTip( "Which colour the glow is brought to.\n\n" +
          "Automatic: the star's own colour by photometry, from PixInsight's Gaia databases; the colour of the glow where that is not known or not sure.\n" +
          "Photometry (Gaia): the same, also where it is less sure, for example for a very red star.\n" +
          "From the glow: the colour the glow has close to the star. Filters and optics scatter each colour differently, so it is often not the star's.\n\n" +
          "Photometry needs an image with an astrometric solution, and a Gaia database with spectra set up in PixInsight's Gaia process, as " +
-         "SpectrophotometricColorCalibration does.";
+         "SpectrophotometricColorCalibration does." );
       this.starColourCombo.onItemSelected = index => this.setValue( "star", MLR_GLOW_STAR[index].key );
       starColourRow.add( this.starColourCombo, 100 );
       star.sizer.add( starColourRow );
@@ -419,9 +419,9 @@ var MLRGlowDialog = class extends Dialog
       this.colourLine.wordWrapping = true;
       this.colourLine.setMinHeight( 3*this.font.lineSpacing );
       this.colourLine.textAlignment = TextAlign_Left|TextAlign_Top;
-      this.colourLine.toolTip = "The colour the glow is brought to, and where it comes from. By photometry: from Gaia's measurement of the star, seen through this " +
+      this.colourLine.toolTip = MLRTip( "The colour the glow is brought to, and where it comes from. By photometry: from Gaia's measurement of the star, seen through this " +
                                 "image's filters, which are worked out from the other stars of the image. G is the star's brightness, BP-RP its colour index: " +
-                                "below 0 a blue star, 0.8 one like the sun, above 1.5 a red one.";
+                                "below 0 a blue star, 0.8 one like the sun, above 1.5 a red one." );
       star.sizer.add( this.colourLine );
 
       const fade = Section( "4  Fade the Glow" );
@@ -446,11 +446,11 @@ var MLRGlowDialog = class extends Dialog
       this.newWindowRadio = new RadioButton( this.outBox );
       this.newWindowRadio.text = "Create a new image";
       this.newWindowRadio.checked = true;
-      this.newWindowRadio.toolTip = "Apply writes a new image (" + view.id + "_glow); " + view.id + " is left as it is.";
+      this.newWindowRadio.toolTip = MLRTip( "Apply writes a new image (" + view.id + "_glow); " + view.id + " is left as it is." );
       this.outBox.sizer.add( this.newWindowRadio );
       this.inPlaceRadio = new RadioButton( this.outBox );
       this.inPlaceRadio.text = "Overwrite " + view.id;
-      this.inPlaceRadio.toolTip = "Apply changes " + view.id + " itself, as one step in its history. Undo in PixInsight takes it back.";
+      this.inPlaceRadio.toolTip = MLRTip( "Apply changes " + view.id + " itself, as one step in its history. Undo in PixInsight takes it back." );
       this.outBox.sizer.add( this.inPlaceRadio );
       outRow.add( this.outBox );
       const solved = view.window.hasAstrometricSolution;
@@ -469,8 +469,8 @@ var MLRGlowDialog = class extends Dialog
       this.newInstanceButton = new ToolButton( this );
       this.newInstanceButton.icon = this.scaledResource( ":/process-interface/new-instance.png" );
       this.newInstanceButton.setScaledFixedSize( 24, 24 );
-      this.newInstanceButton.toolTip = "Drag this onto the workspace to keep the stars and their values as a process icon. Dropping the icon on the " +
-                                       "same image applies them without this window.";
+      this.newInstanceButton.toolTip = MLRTip( "Drag this onto the workspace to keep the stars and their values as a process icon. Dropping the icon on the " +
+                                       "same image applies them without this window." );
       this.newInstanceButton.onMousePress = function()
       {
          this.hasFocus = true;
@@ -482,7 +482,7 @@ var MLRGlowDialog = class extends Dialog
       this.pageButton = new ToolButton( this );
       this.pageButton.icon = this.scaledResource( ":/process-interface/browse-documentation.png" );
       this.pageButton.setScaledFixedSize( 24, 24 );
-      this.pageButton.toolTip = MLR_GLOW_HELP_TIP;
+      this.pageButton.toolTip = MLRTip( MLR_GLOW_HELP_TIP );
       this.pageButton.onClick = () => this.showHelp();
       buttons.add( this.pageButton );
       this.resetButton = this.m_Button( this, "Reset to defaults", "Put every value of every star back to how it was at first.", () => this.resetValues() );
@@ -657,7 +657,7 @@ var MLRGlowDialog = class extends Dialog
          [ r.id, "", r.x.toFixed( 1 ), r.y.toFixed( 1 ), MLR_GLOW_COLOUR_TEXTS[by] || "", MLR_GLOW_FROM_TEXTS[r.from] ].forEach( ( t, k ) =>
          {
             node.setText( k, t );
-            node.setToolTip( k, r.id + ": " + ((k === 4 && by.length > 0) ? MLR_GLOW_COLOUR_TIPS[by] : MLR_GLOW_FROM_TIPS[r.from]) );
+            node.setToolTip( k, MLRTip( r.id + ": " + ((k === 4 && by.length > 0) ? MLR_GLOW_COLOUR_TIPS[by] : MLR_GLOW_FROM_TIPS[r.from]) ) );
             if ( !r.used )
                node.setTextColor( k, 0xff808080 );
          } );
