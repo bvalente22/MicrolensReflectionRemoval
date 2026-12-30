@@ -1,10 +1,10 @@
 // ----------------------------------------------------------------------------
 // MicrolensReflectionRemoval - PixInsight JavaScript Runtime (PJSR) script
 // ----------------------------------------------------------------------------
-// MLRAdjust.js - Released 2026-12-29
+// MLRAdjust.js - Released 2026-12-30
 // ----------------------------------------------------------------------------
 //
-// This file is part of MicrolensReflectionRemoval script version 1.0.29
+// This file is part of MicrolensReflectionRemoval script version 1.0.30
 //
 // Copyright (c) 2026 Brian Valente
 //
@@ -3366,4 +3366,4 @@ function MLRAdjustDistortionShift( lattice, adjust )
 #endif   // __MLRAdjust_js
 
 // ----------------------------------------------------------------------------
-// EOF MLRAdjust.js - Released 2026-12-29
+// EOF MLRAdjust.js - Released 2026-12-30

@@ -1,10 +1,10 @@
 // ----------------------------------------------------------------------------
 // MicrolensReflectionRemoval - PixInsight JavaScript Runtime (PJSR) script
 // ----------------------------------------------------------------------------
-// MLRStatusLine.js - Released 2026-12-29
+// MLRStatusLine.js - Released 2026-12-30
 // ----------------------------------------------------------------------------
 //
-// This file is part of MicrolensReflectionRemoval script version 1.0.29
+// This file is part of MicrolensReflectionRemoval script version 1.0.30
 //
 // Copyright (c) 2026 Brian Valente
 //
@@ -158,5 +158,5 @@ var MLRStatusLine = class extends Control
 #endif   // __MLRStatusLine_js
 
 // ----------------------------------------------------------------------------
-// EOF MLRStatusLine.js - Released 2026-12-29
+// EOF MLRStatusLine.js - Released 2026-12-30
 // ----------------------------------------------------------------------------

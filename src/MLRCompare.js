@@ -1,10 +1,10 @@
 // ----------------------------------------------------------------------------
 // MicrolensReflectionRemoval - PixInsight JavaScript Runtime (PJSR) script
 // ----------------------------------------------------------------------------
-// MLRCompare.js - Released 2026-12-29
+// MLRCompare.js - Released 2026-12-30
 // ----------------------------------------------------------------------------
 //
-// This file is part of MicrolensReflectionRemoval script version 1.0.29
+// This file is part of MicrolensReflectionRemoval script version 1.0.30
 //
 // Copyright (c) 2026 Brian Valente
 //
@@ -24,7 +24,7 @@
    sizes. Each frame has its own time, can show the name of its file, and can \
    be shown without its stars.<br/>
 
-#define VERSION "1.0.29"
+#define VERSION "1.0.30"
 #define TITLE   "MLR Compare"
 #define MLR_BUILD ""
 
@@ -65,5 +65,5 @@ main();
 #endif
 
 // ----------------------------------------------------------------------------
-// EOF MLRCompare.js - Released 2026-12-29
+// EOF MLRCompare.js - Released 2026-12-30
 // ----------------------------------------------------------------------------

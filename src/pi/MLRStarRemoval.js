@@ -1,10 +1,10 @@
 // ----------------------------------------------------------------------------
 // MicrolensReflectionRemoval - PixInsight JavaScript Runtime (PJSR) script
 // ----------------------------------------------------------------------------
-// MLRStarRemoval.js - Released 2026-12-29
+// MLRStarRemoval.js - Released 2026-12-30
 // ----------------------------------------------------------------------------
 //
-// This file is part of MicrolensReflectionRemoval script version 1.0.29
+// This file is part of MicrolensReflectionRemoval script version 1.0.30
 //
 // Copyright (c) 2026 Brian Valente
 //
@@ -204,5 +204,5 @@ function MLRWithStarModel( name, ask, run )
 #endif   // __MLRStarRemoval_js
 
 // ----------------------------------------------------------------------------
-// EOF MLRStarRemoval.js - Released 2026-12-29
+// EOF MLRStarRemoval.js - Released 2026-12-30
 // ----------------------------------------------------------------------------

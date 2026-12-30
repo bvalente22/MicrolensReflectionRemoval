@@ -1,10 +1,10 @@
 // ----------------------------------------------------------------------------
 // MicrolensReflectionRemoval - release tool (not shipped)
 // ----------------------------------------------------------------------------
-// guide-figures.js - Released 2026-12-29
+// guide-figures.js - Released 2026-12-30
 // ----------------------------------------------------------------------------
 //
-// This file is part of MicrolensReflectionRemoval script version 1.0.29
+// This file is part of MicrolensReflectionRemoval script version 1.0.30
 //
 // Copyright (c) 2026 Brian Valente
 //
@@ -324,4 +324,4 @@ function MLRFigMain()
 MLRFigMain();
 
 // ----------------------------------------------------------------------------
-// EOF guide-figures.js - Released 2026-12-29
+// EOF guide-figures.js - Released 2026-12-30

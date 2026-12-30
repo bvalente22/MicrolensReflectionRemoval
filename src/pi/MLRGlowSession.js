@@ -1,10 +1,10 @@
 // ----------------------------------------------------------------------------
 // MicrolensReflectionRemoval - PixInsight JavaScript Runtime (PJSR) script
 // ----------------------------------------------------------------------------
-// MLRGlowSession.js - Released 2026-12-29
+// MLRGlowSession.js - Released 2026-12-30
 // ----------------------------------------------------------------------------
 //
-// This file is part of MicrolensReflectionRemoval script version 1.0.29
+// This file is part of MicrolensReflectionRemoval script version 1.0.30
 //
 // Copyright (c) 2026 Brian Valente
 //
@@ -332,5 +332,5 @@ function MLRGlowReport( row )
 #endif   // __MLRGlowSession_js
 
 // ----------------------------------------------------------------------------
-// EOF MLRGlowSession.js - Released 2026-12-29
+// EOF MLRGlowSession.js - Released 2026-12-30
 // ----------------------------------------------------------------------------

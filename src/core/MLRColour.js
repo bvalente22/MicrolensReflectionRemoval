@@ -1,10 +1,10 @@
 // ----------------------------------------------------------------------------
 // MicrolensReflectionRemoval - PixInsight script
 // ----------------------------------------------------------------------------
-// MLRColour.js - Released 2026-12-29
+// MLRColour.js - Released 2026-12-30
 // ----------------------------------------------------------------------------
 //
-// This file is part of MicrolensReflectionRemoval script version 1.0.29
+// This file is part of MicrolensReflectionRemoval script version 1.0.30
 //
 // Copyright (c) 2026 Brian Valente
 //
@@ -467,4 +467,4 @@ function MLRColourText( found )
 #endif   // __MLRColour_js
 
 // ----------------------------------------------------------------------------
-// EOF MLRColour.js - Released 2026-12-29
+// EOF MLRColour.js - Released 2026-12-30

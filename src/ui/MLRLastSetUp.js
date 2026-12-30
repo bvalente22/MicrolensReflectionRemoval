@@ -1,10 +1,10 @@
 // ----------------------------------------------------------------------------
 // MicrolensReflectionRemoval - PixInsight JavaScript Runtime (PJSR) script
 // ----------------------------------------------------------------------------
-// MLRLastSetUp.js - Released 2026-12-29
+// MLRLastSetUp.js - Released 2026-12-30
 // ----------------------------------------------------------------------------
 //
-// This file is part of MicrolensReflectionRemoval script version 1.0.29
+// This file is part of MicrolensReflectionRemoval script version 1.0.30
 //
 // Copyright (c) 2026 Brian Valente
 //
@@ -390,5 +390,5 @@ var MLRLastSetUp = class
 #endif   // __MLRLastSetUp_js
 
 // ----------------------------------------------------------------------------
-// EOF MLRLastSetUp.js - Released 2026-12-29
+// EOF MLRLastSetUp.js - Released 2026-12-30
 // ----------------------------------------------------------------------------

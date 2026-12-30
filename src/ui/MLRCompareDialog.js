@@ -1,10 +1,10 @@
 // ----------------------------------------------------------------------------
 // MicrolensReflectionRemoval - PixInsight JavaScript Runtime (PJSR) script
 // ----------------------------------------------------------------------------
-// MLRCompareDialog.js - Released 2026-12-29
+// MLRCompareDialog.js - Released 2026-12-30
 // ----------------------------------------------------------------------------
 //
-// This file is part of MicrolensReflectionRemoval script version 1.0.29
+// This file is part of MicrolensReflectionRemoval script version 1.0.30
 //
 // Copyright (c) 2026 Brian Valente
 //
@@ -1509,5 +1509,5 @@ var MLRCompareDialog = class extends Dialog
 #endif   // __MLRCompareDialog_js
 
 // ----------------------------------------------------------------------------
-// EOF MLRCompareDialog.js - Released 2026-12-29
+// EOF MLRCompareDialog.js - Released 2026-12-30
 // ----------------------------------------------------------------------------

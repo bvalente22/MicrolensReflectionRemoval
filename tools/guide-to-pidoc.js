@@ -1,10 +1,10 @@
 // ----------------------------------------------------------------------------
 // MicrolensReflectionRemoval - release tool (not shipped)
 // ----------------------------------------------------------------------------
-// guide-to-pidoc.js - Released 2026-12-29
+// guide-to-pidoc.js - Released 2026-12-30
 // ----------------------------------------------------------------------------
 //
-// This file is part of MicrolensReflectionRemoval script version 1.0.29
+// This file is part of MicrolensReflectionRemoval script version 1.0.30
 //
 // Copyright (c) 2026 Brian Valente
 //
@@ -860,4 +860,4 @@ if ( require.main === module )
    process.exitCode = Main( process.argv.slice( 2 ) );
 
 // ----------------------------------------------------------------------------
-// EOF guide-to-pidoc.js - Released 2026-12-29
+// EOF guide-to-pidoc.js - Released 2026-12-30

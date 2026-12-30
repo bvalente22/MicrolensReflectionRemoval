@@ -1,10 +1,10 @@
 // ----------------------------------------------------------------------------
 // MicrolensReflectionRemoval - PixInsight JavaScript Runtime (PJSR) script
 // ----------------------------------------------------------------------------
-// MLRGhostDisc.js - Released 2026-12-29
+// MLRGhostDisc.js - Released 2026-12-30
 // ----------------------------------------------------------------------------
 //
-// This file is part of MicrolensReflectionRemoval script version 1.0.29
+// This file is part of MicrolensReflectionRemoval script version 1.0.30
 //
 // Copyright (c) 2026 Brian Valente
 //
@@ -1947,4 +1947,4 @@ function MLRMeasureSourceGhost( channels, width, height, star, options )
 #endif   // __MLRGhostDisc_js
 
 // ----------------------------------------------------------------------------
-// EOF MLRGhostDisc.js - Released 2026-12-29
+// EOF MLRGhostDisc.js - Released 2026-12-30

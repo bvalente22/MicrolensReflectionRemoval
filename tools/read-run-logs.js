@@ -1,10 +1,10 @@
 // ----------------------------------------------------------------------------
 // MicrolensReflectionRemoval - run log reader (not shipped)
 // ----------------------------------------------------------------------------
-// read-run-logs.js - Released 2026-12-29
+// read-run-logs.js - Released 2026-12-30
 // ----------------------------------------------------------------------------
 //
-// This file is part of MicrolensReflectionRemoval script version 1.0.29
+// This file is part of MicrolensReflectionRemoval script version 1.0.30
 //
 // Copyright (c) 2026 Brian Valente
 //
@@ -795,5 +795,5 @@ if ( require.main === module )
    Main();
 
 // ----------------------------------------------------------------------------
-// EOF read-run-logs.js - Released 2026-12-29
+// EOF read-run-logs.js - Released 2026-12-30
 // ----------------------------------------------------------------------------

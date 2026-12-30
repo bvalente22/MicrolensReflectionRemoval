@@ -1,10 +1,10 @@
 // ----------------------------------------------------------------------------
 // MicrolensReflectionRemoval - Node.js development tooling (not shipped)
 // ----------------------------------------------------------------------------
-// refl-vane-scenes.js - Released 2026-12-29
+// refl-vane-scenes.js - Released 2026-12-30
 // ----------------------------------------------------------------------------
 //
-// This file is part of MicrolensReflectionRemoval script version 1.0.29
+// This file is part of MicrolensReflectionRemoval script version 1.0.30
 //
 // Copyright (c) 2026 Brian Valente
 //
@@ -226,4 +226,4 @@ function PlantedBySeed( seed, depth )
 module.exports = { DrawnScene, AnalyseScene, PlantedBySeed, KEYS, AMP };
 
 // ----------------------------------------------------------------------------
-// EOF refl-vane-scenes.js - Released 2026-12-29
+// EOF refl-vane-scenes.js - Released 2026-12-30

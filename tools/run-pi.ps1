@@ -1,10 +1,10 @@
 # ----------------------------------------------------------------------------
 # MicrolensReflectionRemoval - PixInsight test driver (not shipped)
 # ----------------------------------------------------------------------------
-# run-pi.ps1 - Released 2026-12-29
+# run-pi.ps1 - Released 2026-12-30
 # ----------------------------------------------------------------------------
 #
-# This file is part of MicrolensReflectionRemoval script version 1.0.29
+# This file is part of MicrolensReflectionRemoval script version 1.0.30
 #
 # Copyright (c) 2026 Brian Valente
 #
@@ -154,4 +154,4 @@ if ( $fail -gt 0 -or $done -eq 0 ) { exit 1 }
 exit 0
 
 # ----------------------------------------------------------------------------
-# EOF run-pi.ps1 - Released 2026-12-29
+# EOF run-pi.ps1 - Released 2026-12-30
