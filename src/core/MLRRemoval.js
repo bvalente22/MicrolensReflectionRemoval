@@ -4,7 +4,7 @@
 // MLRRemoval.js - Released 2026-12-30
 // ----------------------------------------------------------------------------
 //
-// This file is part of MicrolensReflectionRemoval script version 1.0.31
+// This file is part of MicrolensReflectionRemoval script version 1.0.32
 //
 // Copyright (c) 2026 Brian Valente
 //
