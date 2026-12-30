@@ -5057,7 +5057,7 @@ function MLRTestLookText( dlg )
 function MLRTestLastStep( view )
 {
    const pc = view.processing;
-   const e = pc.at( pc.length - 1 );
+   const e = pc[pc.length - 1];
    MLRTestAssert( e.processId() === "Script", "the last step is " + e.processId() );
    const p = {};
    for ( const q of e.parameters )
@@ -5754,10 +5754,12 @@ function MLRTestMaskLine( entry )
 
 /*
  * The cases of -ScriptArgs persistOnly (and of the whole suite) on the
- * colour scene (ghostEntry) and the mono one (monoEntry).
+ * colour scene (ghostEntry) and the mono one (monoEntry). part: 1 to 3 for a
+ * third of them (persist1Only to persist3Only, side by side), else all.
  */
-function MLRTestPersist( ghostEntry, monoEntry, logFolder )
+function MLRTestPersist( ghostEntry, monoEntry, logFolder, part )
 {
+   const Has = k => part === undefined || part === k;
    const prefix = MLR_PROFILE_SETTINGS_PREFIX;
    MLRTestAssert( prefix.indexOf( "_Test/" ) > 0, "the test prefix: " + prefix );
    const scene = MLRTestScene( ghostEntry );
@@ -5766,6 +5768,7 @@ function MLRTestPersist( ghostEntry, monoEntry, logFolder )
    const planOptions = MLRTestPlanOptions( ghostEntry, scene );
    const Open = () => new MLRDialog( view, { plan: Object.assign( {}, planOptions ), autoDetect: false, rememberFocal: false } );
 
+   if ( Has( 1 ) )
    MLRTestCheck( "stateKept (M12): the display, output and fold controls come back in a new dialog; a hand-set stretch comes back as Auto", () =>
    {
       MLRPersistenceClear( prefix );
@@ -5804,6 +5807,7 @@ function MLRTestPersist( ghostEntry, monoEntry, logFolder )
       return "kept " + back + "; size " + (fits ? "kept" : "larger than the screen, cut to it");
    } );
 
+   if ( Has( 1 ) )
    MLRTestCheck( "trainRemembered (M12): a train chosen for a telescope names a new session's plan; None too; its profile deleted, none and no message", () =>
    {
       const sw = MLRTestScopeWindow( "MLRDlg_scope" );
@@ -5848,15 +5852,19 @@ function MLRTestPersist( ghostEntry, monoEntry, logFolder )
 
    // Keep open after Apply and Undo Apply (D267)
    MLRPersistenceClear( prefix );
-   MLRTestKeepOpenMono( monoEntry );
+   if ( Has( 1 ) )
+      MLRTestKeepOpenMono( monoEntry );
    MLRPersistenceClear( prefix );
-   MLRTestKeepOpenColour( w, planOptions );
+   if ( Has( 2 ) )
+      MLRTestKeepOpenColour( w, planOptions );
    // Load settings (D262)
-   MLRTestLoad( w, planOptions, monoEntry );
+   if ( Has( 3 ) )
+      MLRTestLoad( w, planOptions, monoEntry );
    MLRPersistenceClear( prefix );
    w.forceClose();
    // the mask line (D268)
-   MLRTestMaskLine( monoEntry );
+   if ( Has( 1 ) )
+      MLRTestMaskLine( monoEntry );
    MLRPersistenceClear( prefix );
 }
 
@@ -10130,7 +10138,7 @@ function MLRTestFocal()
          MLRTestAssert( /^This image does not say/.test( Texts( b ) ) && /\| Search \| Search without it$/.test( Texts( b ) ), Texts( b ) );
          MLRTestAssert( a.edit.edit.text === "", "the empty field: '" + a.edit.edit.text + "'" );
          a.show();
-         processEvents();
+         CoreApplication.processEvents();
          MLRTestScreenshot( a, "focal-prompt" );
          a.hide();
          return Texts( a );
@@ -10350,6 +10358,12 @@ function MLRTestMain()
          MLRTestPersistRead();
       else if ( args.indexOf( "persistOnly" ) >= 0 )
          MLRTestPersist( ghostEntry, monoEntry, logFolder );
+      else if ( args.indexOf( "persist1Only" ) >= 0 )
+         MLRTestPersist( ghostEntry, monoEntry, logFolder, 1 );
+      else if ( args.indexOf( "persist2Only" ) >= 0 )
+         MLRTestPersist( ghostEntry, monoEntry, logFolder, 2 );
+      else if ( args.indexOf( "persist3Only" ) >= 0 )
+         MLRTestPersist( ghostEntry, monoEntry, logFolder, 3 );
       else if ( args.indexOf( "runLogOnly" ) >= 0 )
          MLRTestRunLog( monoEntry, logFolder );
       else if ( args.indexOf( "helpButtonOnly" ) >= 0 )

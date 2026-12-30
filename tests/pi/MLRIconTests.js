@@ -411,7 +411,7 @@ function MLRIconCheckAll( root )
       const v = MLRIconView( MLR_ICON_VIEW );
       MLRIconAssert( v.historyIndex === state.viewIndex + 1, "history index " + v.historyIndex + ", before " + state.viewIndex );
       const pc = v.processing;
-      const e = pc.at( pc.length - 1 );
+      const e = pc[pc.length - 1];
       MLRIconAssert( e.processId() === "Script", "the step is " + e.processId() );
       const p = {};
       for ( const q of e.parameters )

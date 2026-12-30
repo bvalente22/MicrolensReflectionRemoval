@@ -126,7 +126,7 @@ function MLRDoneSteps( view )
       return all;
    const done = new ProcessContainer;
    for ( let k = 0; k < n; ++k )
-      done.add( all.at( k ) );
+      done.add( all[k] );
    return done;
 }
 

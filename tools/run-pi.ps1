@@ -134,8 +134,8 @@ Write-Host ("run-pi: PixInsight PID " + $p.Id + " finished in " + [Math]::Round(
 
 if ( Test-Path $log )
 {
-   $errors = @( Get-Content $log | Where-Object { $_ -match '\*\*\* |Error|error:' } )
-   Write-Host ("run-pi: console log " + $log + " (" + $errors.Count + " error lines)")
+   $errors = @( Get-Content $log | Where-Object { $_ -match '\*\*\* |Error|error:|is deprecated' } )
+   Write-Host ("run-pi: console log " + $log + " (" + $errors.Count + " lines with errors or deprecated calls)")
    $errors | Select-Object -First 20 | ForEach-Object { Write-Host ("   " + $_) }
 }
 if ( -not (Test-Path $Out) )

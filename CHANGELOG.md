@@ -4,6 +4,12 @@ All notable changes to this project are documented here. The format follows [Kee
 
 Every copy that is handed out has the next number: 1.0.0, 1.0.1, 1.0.2. The number is in the title of the tool's window and beside the buttons at its bottom.
 
+## [1.0.28] - 2026-12-29
+
+### Fixed
+
+- PixInsight's console no longer shows the warning "ProcessContainer.at() is deprecated" when a script reads the history of an image, nor the one about `processEvents()` while survey pictures are downloaded. Nothing else changes: both were notices about older ways of calling PixInsight.
+
 ## [1.0.27] - 2026-12-29
 
 ### Added

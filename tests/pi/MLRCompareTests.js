@@ -155,7 +155,7 @@ function Synthetic()
    const folder = s_OutDir + "/animations";
    if ( !File.directoryExists( folder ) )
       File.createDirectory( folder, true );
-   for ( const f of searchDirectory( folder + "/*" ) )
+   for ( const f of File.searchDirectory( folder + "/*" ) )
       File.remove( f );
 
    // made-up star removal tools in place of those installed: they take the star
@@ -304,12 +304,16 @@ function Synthetic()
       const Random = () => { s = (s*48271) % 2147483647; return s/2147483647; };
       Make( "ca_map", [ new Float32Array( BW*BH ).map( () => 0.001 + 0.08*Random() ) ] );
       const undone = Make( "ca_undone", [ Plane( BW, BH, sky, 0, 9 ) ] );
+      const kept = new PixelMath;
+      kept.expression = "$T";
+      kept.executeOn( undone );
       const H = new HistogramTransformation;
       H.H = [ [ 0, 0.5, 1, 0, 1 ], [ 0, 0.5, 1, 0, 1 ], [ 0, 0.5, 1, 0, 1 ], [ 0.0018, 0.001, 1, 0, 1 ], [ 0, 0.5, 1, 0, 1 ] ];
       H.executeOn( undone );
       Assert( MLRViewHistory( undone ).indexOf( "HistogramTransformation" ) >= 0 && MLRViewHistoryXML( undone ).indexOf( "HistogramTransformation" ) > 0, "the step that was made" );
       undone.historyIndex = undone.historyIndex - 1;
       Assert( MLRViewHistory( undone ).indexOf( "HistogramTransformation" ) < 0 && MLRViewHistoryXML( undone ).indexOf( "HistogramTransformation" ) < 0, "the step that was undone: " + MLRViewHistory( undone ).join() );
+      Assert( MLRViewHistory( undone ).indexOf( "PixelMath" ) >= 0 && MLRViewHistoryXML( undone ).indexOf( "PixelMath" ) > 0, "the step before it, which the image still has" );
       // few levels: more than half of the pixels have one value
       Make( "ca_levels", [ Plane( BW, BH, sky, 0, 10 ).map( v => Math.max( 1, Math.round( v*500 ) )/500 ) ] );
       const d = new MLRCompareDialog( { auto: false } );
@@ -993,7 +997,7 @@ function Synthetic()
    } );
    Check( "nothing stays behind in the temporary folder", () =>
    {
-      const left = searchDirectory( File.systemTempDirectory + "/mlr_compare_*.webp" );
+      const left = File.searchDirectory( File.systemTempDirectory + "/mlr_compare_*.webp" );
       Assert( left.length === 0, left.join( ", " ) );
    } );
    MLR_STAR_TOOLS.splice( 0, MLR_STAR_TOOLS.length, ...real );

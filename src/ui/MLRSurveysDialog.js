@@ -238,11 +238,11 @@ var MLRSurveysDialog = class extends Dialog
             const q = want[k];
             const at = "Picture " + (k + 1) + " of " + want.length + ", " + q.title + ": ";
             this.m_Say( at + "asking for it..." );
-            processEvents();
+            CoreApplication.processEvents();
             const r = MLRFetchPicture( q, ( bytes, seconds ) =>
             {
                this.m_Say( at + ((bytes > 0) ? MLRSurveySizeText( bytes ) + " have come..." : "waiting for the server (" + Math.floor( seconds ) + " s)...") );
-               processEvents();
+               CoreApplication.processEvents();
                return !this.stop;
             } );
             const fault = (r.file !== null) ? this.m_Open( q, r.file ) : r.fault;
