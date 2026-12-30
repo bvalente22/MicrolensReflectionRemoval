@@ -4,7 +4,7 @@
 // calibrate-second-pass.js - Released 2026-12-30
 // ----------------------------------------------------------------------------
 //
-// This file is part of MicrolensReflectionRemoval script version 1.0.33
+// This file is part of MicrolensReflectionRemoval script version 1.0.34
 //
 // Copyright (c) 2026 Brian Valente
 //
