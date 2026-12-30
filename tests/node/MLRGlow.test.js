@@ -325,10 +325,12 @@ Test( "glow: with the star's colour by photometry the glow takes it, softly from
 Test( "glow: which colour is taken: what Go by names keeps its light; From the glow, and photometry that failed or is in doubt, change nothing and say why (D441)", () =>
 {
    const { glow } = Uneven();
-   const Change = ( o, photo ) => M.MLRGlowChange( [ { glow, settings: Settings( o ), photo } ], Whole );
+   // rows through the star: every distance from it, in a small part of the time of the whole image
+   const rows = { x0: 0, y0: Math.round( Y ) - 20, width: W, height: 41, scale: 1 };
+   const Change = ( o, photo, where ) => M.MLRGlowChange( [ { glow, settings: Settings( o ), photo } ], where || rows );
    const Same = ( a, b ) => a.every( ( d, c ) => d.every( ( v, q ) => v === b[c][q] ) );
-   const plain = M.MLRGlowChange( Item( glow, {} ), Whole );
-   assert.ok( Same( Change( { star: "glow" }, Photo() ), plain ), "From the glow" );
+   const plain = M.MLRGlowChange( Item( glow, {} ), rows );
+   assert.ok( Same( Change( { star: "glow" }, Photo(), Whole ), M.MLRGlowChange( Item( glow, {} ), Whole ) ), "From the glow" );
    assert.ok( Same( Change( { photometry: 0 }, Photo() ), plain ), "Photometry 0" );
    const Why = ( photo, o ) => { const t = M.MLRGlowTarget( glow, Settings( o ), photo ); return t.photometric ? "photometric" : t.why; };
    for ( const [ photo, text ] of [ [ null, /not looked for/ ], [ { ok: false, reason: "this image has no astrometric solution" }, /no astrometric solution/ ],
@@ -345,7 +347,7 @@ Test( "glow: which colour is taken: what Go by names keeps its light; From the g
    assert.match( M.MLRGlowColourShort( glow, Settings(), Photo( { release: 3 } ) ), /^Photometric star colour \(Gaia DR3\)\.$/ );
    assert.match( M.MLRGlowDetails( "S1", glow, Settings(), Photo() ).join( "\n" ), /too strong in red and \d+ % too weak in blue[^]*Uncertainty about 4 %/ );
    // the light of the colour that is gone by, or of all three, stays
-   const q = Math.round( Y )*W + Math.round( X ) + 70;
+   const q = 20*W + Math.round( X ) + 70;
    const Light = follow => { const [ a, b ] = [ Change( { follow }, Photo() ), Change( { follow }, null ) ]; return [ 0, 1, 2 ].map( c => a[c][q] - b[c][q] ); };
    const [ red, green, blue, all ] = [ "red", "green", "blue", "all" ].map( Light );
    assert.ok( Math.abs( red[0] ) < 1e-9 && red[1] > 1e-5 && Math.abs( green[1] ) < 1e-9 && green[0] < -1e-5 && green[2] > 1e-5, red + " / " + green );
