@@ -2,28 +2,35 @@
 
 This is the short version. The steps have the same numbers and names as the sections on the right side of the tool's window. **Help**, at the bottom of that window, shows this page. Every control is explained in the [user guide](user-guide.md).
 
+## For the best results: three things
+
+1. **The masters straight out of WBPP** (Weighted Batch Preprocessing), one for each filter. Run the tool on them before anything else: they must be linear, with their stars, and without cropping, gradient removal, noise reduction, star removal, stretching or another registration. In WBPP, leave the distortion correction of the registration off, because it bends the reflections.
+
+2. **WBPP's log of the run that made them.** It is in the folder "logs" beside the folder "master"; its name is the date and time of the run. It tells the tool how each exposure was turned, how much it counts, and where it is on your disk. Keep the calibrated or registered exposures there until you are done: the tool can then see in them where the reflections were.
+
+3. **The masters of all your filters, open in PixInsight,** from the same WBPP run, so that they are registered to each other. The nebula is the same in all of them, and the reflections are not: that is how the tool tells the two apart. Load all you have. It leaves out by itself those that cannot help.
+
+You give the tool the log and the other masters in step 1. It works without them too, but then it can miss reflections, most of all over nebula, and measures them less exactly.
+
 ## Before you start
 
-- **Use the master straight from integration.** It must be linear, with its stars, and without gradient removal, noise reduction, star removal or stretching. Masters written by WBPP are fine.
-- **Have ready, if you have them:**
-  - the masters of the same field through other filters, open in PixInsight and registered to this one (WBPP does that). They help most where there is nebula. Load all you have: the tool works out how much each one tells;
+- **Also useful, if you have them:**
   - your image plate solved (the ImageSolver script). The tool then gets sky survey pictures of the field by itself, which show the nebula without your reflections;
-  - WBPP's log of the run that made this master (in the folder "logs" beside the folder "master"; its name is the date and time of the run);
   - a star removal tool (StarXTerminator, StarNet2 or MLStarExtraction).
 - **With several filters, start with the one whose reflections show best.** What the tool measures of the telescope there helps the next filters.
-- **Select the image and start the script:** Script > MLR > MicroLensReflection Removal. It starts searching at once. If your image is plate solved, this first search often finds everything: when the line under the preview says "Found ... reflections around S1 ... Ready to apply", make the reflections easy to see (end of step 2) and go on with step 3. If you already know that you have something to set in step 1, press **Cancel detection** in step 2; nothing is lost. To always set up first, untick **Detect when the script opens** there: the script then only shows your image and waits until you press **Detect again**.
+- **Select the image and start the script:** Script > MLR > MicroLensReflection Removal. It starts searching at once. The first time it does not have the log and the other masters yet: press **Cancel detection** in step 2 (nothing is lost), do step 1, then press **Detect again**. The next time both come back by themselves, as far as they fit the image. To always set up first, untick **Detect when the script opens** in step 2: the script then only shows your image and waits until you press **Detect again**.
 - **Start from the original, not from an image this tool has corrected before.** If you select a corrected one, a small window says so and offers the original where it finds it: press **Use the original**.
 
 ## 1. Set Up
 
-Tell the tool what you know. All of these are optional. What you set in your last session is already there, as far as it fits this image: the line under the preview says what came back. **Reset to defaults**, at the bottom of the window, starts afresh.
+Tell the tool what you know. The log and the other filters matter most; it works without any of these, but less well. What you set in your last session is already there, as far as it fits this image: the line under the preview says what came back. **Reset to defaults**, at the bottom of the window, starts afresh.
 
 - **Telescope and Profile:** choose **Profile** in the Telescope line and your telescope in the list under it, or leave **Auto**. When your telescope is not in the list, press **New...**, give it a name, check the values and press **Save**. A profile without vane angles is fine: the tool looks for the vanes itself.
 - **Check the two numbers beside Telescope,** because they set the size of the reflections and of their holes:
   - **%** is the diameter of the central obstruction as a share of the aperture. Correct it if it is wrong. It is empty for a refractor.
   - **f/** is the focal ratio, from the image or from the profile. When it is empty and says "needed", type it.
-- **Read WBPP log...:** recommended when the master covers several nights or both sides of a meridian flip. On other masters it changes nothing that is removed. A window tells you when the log is not of this image. The file ProcessLogger.txt is accepted too, but does not say which exposures were turned: take the log named by date and time if you have it.
-- **Other filters > Choose images...:** recommended when there is nebula in the field. Accept the ticks it suggests and press **Use**. For the next filter you need not choose them again: the tool opens them by itself and leaves out those that are too near in colour to the image you are working on.
+- **Read WBPP log...:** always, when you have it. It matters most when the master covers several nights or both sides of a meridian flip. A window tells you when the log is not of this image. The file ProcessLogger.txt is accepted too, but does not say which exposures were turned: take the log named by date and time if you have it.
+- **Other filters > Choose images...:** always, when you have masters through other filters. They matter most when there is nebula in the field. Open them all in PixInsight first, accept the ticks that the window suggests, and press **Use**. For the next filter you need not choose them again: the tool opens them by itself and leaves out those that are too near in colour to the image you are working on.
 - **Use survey pictures automatically:** leave it ticked. It needs a plate solved image and an internet connection. The tool asks the CDS, the astronomical data centre in Strasbourg, for pictures of your field; the request holds the position and size of the field, nothing about you or your image. The pictures are kept on your computer, so each field is downloaded only once. **Clear** deletes them.
 
 ## 2. Detect
@@ -61,7 +68,7 @@ Only if After still shows a dark cross in the reflections. That needs a telescop
 
 The buttons above the list work on all reflections; what is under the list belongs to the selected one.
 
-1. **Find stacked reflections: only if you need it.** Press it when the master covers several nights or both pier sides, or when you see double edges. It works best with the WBPP log read in step 1 while the exposures are still on your computer: it then reads them and sees where the reflections were in each one, which matters most over a bright nebula. Without them it measures the image alone. When it finds them, it fits the edges again by itself. If the pattern was found at two positions, the tool measures the image again first; that takes a few minutes. Skip it for all other masters. (**Fit edges** is only needed when you cancelled the fit or undid it.)
+1. **Find stacked reflections: only if you need it.** Press it when the master covers several nights or both pier sides, or when you see double edges. It works best with the WBPP log read in step 1 and the exposures still on your computer: it then reads them and sees where the reflections were in each one, which matters most over a bright nebula. Without them it measures the image alone. When it finds them, it fits the edges again by itself. If the pattern was found at two positions, the tool measures the image again first; that takes a few minutes. Skip it for all other masters. (**Fit edges** is only needed when you cancelled the fit or undid it.)
 
 2. **Press Analyse.** It suggests values for single reflections that still need them. Do this after Find stacked reflections, because fitting the edges replaces what Analyse had set.
 

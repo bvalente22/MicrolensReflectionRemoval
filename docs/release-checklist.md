@@ -128,7 +128,7 @@ A dry run on 2026-12-08, on rc.3's tree, made the fresh commit without a branch 
   - [ ] once the tool is signed, an icon made by the version before still runs;
   - [ ] a second, higher version removes the first one's folders.
 - [ ] Put the same files on the real address, the root of the `updates` branch (`https://bvalente22.github.io/MicrolensReflectionRemoval`), and delete the sandbox's `updates.xri`.
-- [ ] Fill the address into `README.md` (its placeholder under "Installing") and the guide's "Installing and updating" (step 1).
+- [ ] Take "not online yet" out of `README.md` ("Status" and "Installing"). The guide has the address since 1.0.38.
 
 ### 6. After the release
 

@@ -4,6 +4,13 @@ All notable changes to this project are documented here. The format follows [Kee
 
 Every copy that is handed out has the next number: 1.0.0, 1.0.1, 1.0.2. The number is in the title of the tool's window and beside the buttons at its bottom.
 
+## [1.0.38] - 2026-12-31
+
+### Changed
+
+- **The documentation says first what the best results need:** the masters straight out of WBPP, WBPP's log of the run that made them, and the masters of all your filters open in PixInsight. It stands at the top of the tool's page, the quick start, the README and the script's description, and the user guide compares the images you can give the tool in that order.
+- **The user guide was read through against the scripts,** and what was out of date corrected: how many reflections Fit edges needs, where Manual lattice, Add star and the vanes' line are, and what the log is good for on a master without a meridian flip. It has the address of the update repository now.
+
 ## [1.0.37] - 2026-12-31
 
 ### Fixed

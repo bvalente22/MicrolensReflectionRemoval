@@ -12,7 +12,7 @@ All three are under **Script > MLR** in PixInsight, and each has a **Help** butt
 
 | Script | What it does | Run it on |
 |---|---|---|
-| [MicroLensReflection Removal](#microlensreflection-removal-1) | Removes the grid of faint reflections around a bright star | The linear image of each filter, or a one-shot-colour image, straight from integration |
+| [MicroLensReflection Removal](#microlensreflection-removal-1) | Removes the grid of faint reflections around a bright star | The linear master of each filter, or of a one-shot-colour camera, straight out of WBPP |
 | [MLR FixStarGlow](#mlr-fixstarglow) | Evens out the colour of the glow around a corrected star, and gives it the star's own colour by photometry | The linear colour image made from the corrected ones |
 | [MLR Compare](#mlr-compare) | Makes an animated picture of images before and after a correction | Any images that are open, linear or stretched |
 
@@ -25,6 +25,14 @@ The sensor's microlens grid diffracts the light of a bright star, and the camera
 - **It subtracts only the model,** so the stars, nebula and noise underneath stay. The image changes only when you press **Apply**.
 
 ![The window of MicroLensReflection Removal: on the left the image with the outlines of 24 reflections found around a bright star, on the right the steps from Set Up to Background Floor.](docs/figures/readme-window.jpg)
+
+**For the best results, give it three things:**
+
+1. **The masters straight out of WBPP** (Weighted Batch Preprocessing), not processed, cropped or registered any further.
+2. **WBPP's log** of the run that made them, with the exposures still on your computer.
+3. **The masters of all your filters,** open in PixInsight.
+
+It works without the last two, but it can then miss reflections, most of all over nebula, and measures them less exactly.
 
 Documentation: [quick start](docs/quick-start.md) (one page, the steps in order) and [user guide](docs/user-guide.md) (every control).
 
@@ -58,7 +66,7 @@ These are test versions, not signed yet and installed by hand; the update reposi
 ## Requirements
 
 - PixInsight 1.9.6.
-- For MicroLensReflection Removal, a linear image, mono or debayered colour, best a master straight from integration or a single calibrated exposure. The [user guide](docs/user-guide.md) says which image to give it.
+- For MicroLensReflection Removal, a linear image, mono or debayered colour, best a master straight out of WBPP. The [user guide](docs/user-guide.md#which-image-to-give-it) compares the images you can give it.
 - Made and tested on Windows. Nothing in the tool is particular to Windows, but it has not been tried on macOS or Linux.
 
 ## Installing

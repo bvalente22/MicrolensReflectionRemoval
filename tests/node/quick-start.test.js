@@ -34,7 +34,8 @@ const MARKDOWN = fs.readFileSync( QS.SOURCE, "utf8" ).replace( /\r\n/g, "\n" );
  * sentences, the keys and the menu.
  */
 const QUICK_START_WORDS = [
-   "Use the master straight from integration.", "Have ready, if you have them:", "With several filters, start with the one whose reflections show best.",
+   "The masters straight out of WBPP", "WBPP's log of the run that made them.", "The masters of all your filters, open in PixInsight,", "Also useful, if you have them:",
+   "With several filters, start with the one whose reflections show best.",
    "Select the image and start the script:", "Start from the original, not from an image this tool has corrected before.", "Telescope and Profile:", "Check the two numbers beside Telescope,", "Other filters > Choose images...:",
    "Press Detect again", "Look at the list of sources.", "Only if the reflections were not found:", "Now make the reflections easy to see.",
    "Is every reflection gone in After?", "Find stacked reflections: only if you need it.", "Press Analyse.", "Decide about the reflections around the star.",
@@ -214,8 +215,10 @@ Test( "quickStart (D388): it is the first chapter of the tool's page in PixInsig
    const chapter = page.pidoc.slice( page.pidoc.indexOf( "Quick start\n" ), page.pidoc.indexOf( "What the tool is for\n" ) );
    for ( const m of MARKDOWN.matchAll( /^## (.+)$/gm ) )
       assert.ok( chapter.includes( m[1].replace( /^(\d)\. /, "Step $1: " ) + "\n" ), m[1] );
-   // every numbered point stays in its list: the two long lists of steps 2 and 4 are one each
-   assert.equal( chapter.split( "\\list[ordered]" ).length - 1, 6 );
+   // every numbered point stays in its list: the three things of the top, and the two long lists of steps 2 and 4, are one each
+   assert.equal( chapter.split( "\\list[ordered]" ).length - 1, 7 );
+   // the page opens with what the best results need, before its first chapter
+   assert.ok( page.pidoc.indexOf( "For the best results, give it three things" ) < page.pidoc.indexOf( "Quick start\n" ), "the three things first" );
    assert.ok( !/\\list\[ordered:/.test( chapter ), "a list was cut" );
    assert.ok( /What you see in After/.test( chapter ) && /Double-clicking a slider resets it/.test( chapter ), "what follows an item" );
    assert.ok( /\\lref mlr_the_dialog_control_by_control \{user guide\}/.test( chapter ), "the link to the guide" );

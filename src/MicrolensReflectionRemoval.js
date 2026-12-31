@@ -26,6 +26,9 @@
    a preview where you can check and adjust it, and changes the image only \
    when you press Apply.<br/> \
    <br/> \
+   For the best results run it on the masters straight out of WBPP, and give \
+   it WBPP's log and the masters of all your other filters.<br/> \
+   <br/> \
    The Help button opens the quick start, the steps in order. The guide \
    opens with the page at the bottom left of the dialog, and from \
    PixInsight's documentation browser, once the tool is installed from its \

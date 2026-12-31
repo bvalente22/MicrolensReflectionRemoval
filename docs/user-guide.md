@@ -4,6 +4,14 @@ MicroLensReflection Removal removes the reflection pattern that a camera window 
 
 It finds the pattern, shows the correction in a preview where you can check and adjust it, and changes the image only when you press **Apply**. This guide is for PixInsight 1.9.6. The tool was made and tested on Windows.
 
+**For the best results, give it three things:**
+
+- **the masters straight out of WBPP,** not processed, cropped or registered any further;
+- **WBPP's log** of the run that made them, with the exposures still on your computer;
+- **the masters of all your filters,** open in PixInsight.
+
+The tool works without the last two, but it can then miss reflections, most of all over nebula, and measures them less exactly. The quick start says where to find each of them and where to give it to the tool.
+
 ## What the tool is for
 
 Around a bright star, some cameras show a faint grid of round discs, often hundreds of pixels across, lined up with the sensor's rows and columns. On a telescope with a central obstruction each disc is a ring with a dark hole, crossed by the thin shadows of the spider vanes. There is often one more, larger disc on or beside the star itself: the centre ghost.
@@ -16,15 +24,17 @@ The tool measures the pattern in the image, fits a model of it, and subtracts on
 
 ### Which image to give it
 
-The pattern is fixed to the star and to the sensor at the moment of the exposure. Every later step either leaves it alone or blurs, moves or bends it. So the earlier in your processing you run the tool, the better it works. In order of preference:
+**Use the master as WBPP writes it.** It is deep enough to show faint reflections, WBPP's log fits it, and the masters of your other filters from the same run are registered to it already.
+
+The pattern is fixed to the star and to the sensor at the moment of the exposure. Every step after WBPP either leaves it alone or blurs, moves or bends it. So run the tool before all other processing. In order of preference:
 
 | Image | What the tool gets | What to watch for |
 |---|---|---|
-| A single calibrated exposure | The sharpest pattern and the star itself, unmoved | It needs a bright star; a faint pattern may not stand out in one exposure |
+| **A master straight out of WBPP,** with its log and the masters of the other filters | Depth, the pattern as it was recorded, how each exposure was turned, and what is nebula and what is not | A master of both pier sides holds the pattern twice: read the log, and keep the exposures (see "Pier sides and meridian flips") |
+| The same master alone, or one you integrated yourself | Depth and the pattern | Over nebula, or with several nights in it, reflections can be missed or measured less exactly |
+| A single calibrated exposure | The sharpest pattern, at one place | It needs a bright star; a faint pattern may not stand out in one exposure |
 | A raw exposure (no dark, no flat) | The same | The pattern stands out about half as clearly |
-| A master of one pier side | Depth, with one copy of the pattern | What the tool recommends when it reports mixed pier sides |
-| A master as it comes out of integration, not registered to another image | Depth, and the pattern intact if it did not move between exposures | The main use of this version. A master of both pier sides holds the pattern twice (see "Pier sides and meridian flips") |
-| A master registered to another image by a shift, rotation or scale | The same, moved | Positions on the sensor are no longer known |
+| A master registered once more, to another image, by a shift, rotation or scale | The pattern, moved | Positions on the sensor are no longer known, and the exposures that the log names do not fit it |
 | A master registered with distortion correction or DynamicAlignment | A bent pattern | The tool warns: the disc edges no longer line up with the model, and less is removed |
 | An image whose stars were removed | The pattern, and usually the centre ghost | The star is not there: its position is estimated from the pattern (see "Limits") |
 | A stretched (non-linear) image | Nothing reliable | Refused: the tool needs linear data |
@@ -33,9 +43,9 @@ Rules that follow:
 
 1. **Fit and remove on the same image.** A pattern measured on one image is right for that image's pixels.
 2. **A pattern does not carry over to an image registered with distortion correction,** in either direction. A saved pattern or a process icon only tells the next search where to look first; the tool measures every image again.
-3. **A pattern measured on an exposure or an unregistered master is a good start for the next image** of the same telescope, camera and filter: save it to a telescope profile (see "Telescope profiles").
-4. **For the cleanest result, run the tool before registration to another image and before star removal.**
-5. **A master of one pier side is better than a master of both:** integrate each pier side separately when the tool reports mixed sides.
+3. **A pattern measured on one image is a good start for the next image** of the same telescope, camera and filter: save it to a telescope profile (see "Telescope profiles").
+4. **Run the tool before star removal, and do not register the master once more.** The registration that WBPP does while it stacks is fine; leave its distortion correction off.
+5. **When a master mixes both pier sides,** read WBPP's log and keep the exposures on your computer, so that the tool can see in them where the reflections were. When the exposures are gone, integrate each pier side separately.
 
 The image must be mono or colour (RGB, debayered) and linear. Raw colour data that is not debayered (CFA) is refused.
 
@@ -49,35 +59,36 @@ An image that you corrected in place, and have not saved since, still has the or
 
 ## Installing and updating
 
-**From the update repository.** Once the tool is published, its page gives the address of its update repository. In PixInsight:
+**From the update repository.** In PixInsight:
 
-1. Open **Resources > Updates > Manage Repositories**, press **Add**, paste the address and press **OK**.
+1. Open **Resources > Updates > Manage Repositories**, press **Add**, paste the address `https://bvalente22.github.io/MicrolensReflectionRemoval` and press **OK**.
 2. Open **Resources > Updates > Check for Updates**. MicroLensReflection Removal is listed; leave it ticked and press **Apply**.
 3. Close PixInsight when it asks to. The update is installed as it closes; PixInsight may ask for administrator rights for that.
 4. Open PixInsight again. The tool is under **Script > MLR > MicroLensReflection Removal**, with its icon; its two other scripts, **MLR FixStarGlow** and **MLR Compare**, are beside it in the same menu. The tool's documentation (the quick start, then this guide) opens from the dialog's **Help** button and from PixInsight's documentation browser.
 
 Later versions arrive the same way: **Check for Updates** offers them. An update replaces the tool's folders as a whole, so nothing of the old version stays behind.
 
-**A test version by hand.** A test version comes as a zip file, not from the repository. Unzip it into a folder of your own, then in PixInsight open **Script > Feature Scripts...**, press **Add**, choose the folder `src/scripts/MicrolensReflectionRemoval` inside the unzipped files, and press **Done**. The three scripts then appear under **Script > MLR**. Installed this way they have no icon in the menu, and the Help button shows the quick start in a window of its own instead of the whole documentation. (Do you want the documentation too? Copy the folder `doc/scripts/MicrolensReflectionRemoval` from the unzipped files into the folder `doc/scripts` where PixInsight is installed. Help finds it there.)
+**By hand.** A version can also come as a zip file, not from the repository. Unzip it into a folder of your own, then in PixInsight open **Script > Feature Scripts...**, press **Add**, choose the folder `src/scripts/MicrolensReflectionRemoval` inside the unzipped files, and press **Done**. The three scripts then appear under **Script > MLR**. Installed this way they have no icon in the menu, and the Help button shows the quick start in a window of its own instead of the whole documentation. (Do you want the documentation too? Copy the folder `doc/scripts/MicrolensReflectionRemoval` from the unzipped files into the folder `doc/scripts` where PixInsight is installed. Help finds it there.)
 
-**Signed and unsigned versions.** Test versions are not signed. PixInsight runs unsigned scripts today; a later PixInsight may warn about them first. A process icon made with an unsigned version may not run with the next version (see "Process icons, batches and the history").
+**Signed.** The versions in the update repository are signed with the author's PixInsight developer identity, `BValente`, so PixInsight can tell that nobody changed them. A test version installed by hand may not be signed. PixInsight runs unsigned scripts today; a later PixInsight may warn about them first.
 
 **Systems.** The tool was made and tested on Windows, with PixInsight 1.9.6. Nothing in it is particular to Windows, but it has not been tried on macOS or Linux; if something behaves differently there, please say so. The update repository offers it to PixInsight 1.9.6 only; a later PixInsight version is added once the tool's tests have run on it.
 
-**Removing it.** For a test version, select its folder in **Script > Feature Scripts...**, press **Remove**, and delete the folder. To stop updates of a version installed from the repository, remove its address in **Manage Repositories**. What the tool keeps on your computer is listed under "What is kept on your computer".
+**Removing it.** For a version installed by hand, select its folder in **Script > Feature Scripts...**, press **Remove**, and delete the folder. To stop updates of a version installed from the repository, remove its address in **Manage Repositories**. What the tool keeps on your computer is listed under "What is kept on your computer".
 
 ## A first run
 
 ![The dialog after a search of a synthetic test image: the preview on the left, the controls on the right, the status line and the buttons below.](figures/dialog.jpg)
 
-1. **Open the image** in PixInsight: the linear master as it comes out of integration, or a single exposure. A screen stretch (STF) is fine; the tool reads the data, not the screen.
+1. **Open the masters** in PixInsight, as WBPP wrote them: the one you want to correct, and those of all your other filters. Select the one to correct. A screen stretch (STF) is fine; the tool reads the data, not the screen.
 2. **Start the tool:** **Script > MLR > MicroLensReflection Removal**. It works on the active image, or on the active preview of it. The dialog opens and searches at once. (From the second time on it first brings back what you had set in the last session, as far as it fits this image: see "What the tool remembers".) A full-size master takes a minute or a few; the busy display in the preview says what it is doing, and **Cancel detection** stops it without changing anything. If you would rather look over the set-up first, untick **Detect when the script opens** in step 2: from then on the tool only shows the image and searches when you press **Detect again**.
 3. **If a small window asks for the focal ratio,** type your telescope's focal ratio (focal length divided by aperture) and press **Search**. It is remembered for that telescope.
-4. **Read the status line** under the preview. "Found 21 reflections around S1, with their edges fitted. Ready to apply." means a pattern was found and will be removed. "No reflection pattern was accepted" means nothing will be removed: see "When the pattern is faint or not found". Everything else the search has to say is under **Details**.
-5. **Look at the correction.** Tick **Pattern overlay** to see the outline of every reflection found. Press **Strong** or **Extreme** under Display stretch so that the faint discs show. Switch between **Before** and **After**; **Removed** shows only what will be taken out, and **Leftover** shows what the correction missed. The stretch changes only the display. For fine work tick **Starless** and **Contrast** (see "Seeing small changes").
-6. **Adjust if you need to.** Go down the steps on the right: **Vanes**, **Adjust Individual Reflections** for one disc at a time, **Background Floor**. **All Reflections at Once** and **Geometry** under them are seldom needed. Everything you change is redrawn at once, without a new search.
-7. **Choose the output:** **Create a new image** (the default: the corrected image opens in a new window named after yours with `_mlr` added, with your image's plate solution) or **Overwrite** your image. Tick **Mask** or **Pattern-offset grid** if you want those too.
-8. **Press Apply.** The image is written as the preview's After view shows it.
+4. **Give it the log and the other masters** (step 1, Set Up): **Read WBPP log...** and **Choose images...**. Then press **Detect again**. You do this once: for the next filter the tool brings both back by itself.
+5. **Read the status line** under the preview. "Found 21 reflections around S1, with their edges fitted. Ready to apply." means a pattern was found and will be removed. "No reflection pattern was accepted" means nothing will be removed: see "When the pattern is faint or not found". Everything else the search has to say is under **Details**.
+6. **Look at the correction.** Tick **Pattern overlay** to see the outline of every reflection found. Press **Strong** or **Extreme** under Display stretch so that the faint discs show. Switch between **Before** and **After**; **Removed** shows only what will be taken out, and **Leftover** shows what the correction missed. The stretch changes only the display. For fine work tick **Starless** and **Contrast** (see "Seeing small changes").
+7. **Adjust if you need to.** Go down the steps on the right: **Vanes**, **Adjust Individual Reflections** for one disc at a time, **Background Floor**. **All Reflections at Once** and **Geometry** under them are seldom needed. Everything you change is redrawn at once, without a new search.
+8. **Choose the output:** **Create a new image** (the default: the corrected image opens in a new window named after yours with `_mlr` added, with your image's plate solution) or **Overwrite** your image. Tick **Mask** or **Pattern-offset grid** if you want those too.
+9. **Press Apply.** The image is written as the preview's After view shows it.
 
 The Process Console holds a report of what was found and removed. The session is also logged on this computer, unless you turned that off (see "The run log"). If something is wrong, or you do not understand the result, press **Report a problem...** (see "Report a problem").
 
@@ -124,7 +135,7 @@ Good to know:
 
 The right side of the window follows the quick start (the short guide with the steps in order): its sections have the same numbers and names. Click a title to open or close a section. **Set Up** and **Detect** are open at first; of the others one is open at a time. The tool remembers which ones you left open. The window always opens at the top of this side, at step 1.
 
-**1  Set Up:** what you know of the telescope and the image. Everything is optional; press **Detect again** after a change.
+**1  Set Up:** what you know of the telescope and the image. The tool works without any of it, but the stacking log and the other filters make the result better. Press **Detect again** after a change.
 
 - **Telescope:** the kind of telescope (Auto, Refractor, Reflector with its obstruction in %, or Profile) and the focal ratio. See "Telescope" and "The focal ratio" under "When the pattern is faint or not found".
 - **Profile:** the telescope profile the search starts from, and how it was chosen (**matched** by the image's header, or **chosen** by you). **Edit...** changes the telescope's numbers and vanes, **New...** makes a profile for a telescope that is not in the list, **Save...** keeps this pattern and the vanes for the next image. See "Telescope profiles".
@@ -215,7 +226,7 @@ The box under the preview says in a sentence or two what was found and what to d
 - **Run log (on)...** or **Run log (off)...** shows where the run logs are kept, and turns them on or off (see "The run log"). The button says which of the two it is.
 - **Report a problem...** makes one file with everything that is needed to look into a problem. You attach it to a message yourself (see "Report a problem").
 - **Version** is the number of the copy you are running, also in the window's title. Every new copy has the next number. A report holds it.
-- **Help** opens the tool's documentation in PixInsight's documentation window: the quick start first, then this guide. When the documentation is not installed (a test version installed by hand), and while a search is running, it opens the quick start alone, in a window of its own; a running search goes on meanwhile. Either way, close that window to go on in the tool: PixInsight does not let two windows of a script work at the same time.
+- **Help** opens the tool's documentation in PixInsight's documentation window: the quick start first, then this guide. When the documentation is not installed (a version installed by hand), and while a search is running, it opens the quick start alone, in a window of its own; a running search goes on meanwhile. Either way, close that window to go on in the tool: PixInsight does not let two windows of a script work at the same time.
 - **Undo Apply** takes the last Apply back, when Keep open after Apply is ticked.
 - **Apply** writes the correction as the preview shows it, then closes the dialog (unless Keep open after Apply is ticked).
 - **Close** closes without changing the image (or, after an Apply, leaves it as Apply wrote it).
@@ -275,16 +286,16 @@ The tool does not look for copies in a single exposure, which has only one patte
 
 ### Getting the cleanest result
 
-- **Integrate each pier side separately** (with a rotator that was turned between nights: each camera angle on the sky). Run the tool on each of the two masters, then combine the corrected masters. Each one then holds a single, sharp pattern, which the tool removes most completely.
-- **Or keep the exposures.** With WBPP's log read and the calibrated or registered exposures still on your computer, **Find stacked reflections** sees in the exposures themselves where the reflections were, and removes all of them from the one master (see "Stacked reflections").
+- **Keep the exposures and read WBPP's log.** While the calibrated or registered exposures are still on your computer, **Find stacked reflections** sees in the exposures themselves where the reflections were, and removes all of them from the one master (see "Stacked reflections").
+- **Without the exposures, integrate each pier side separately** (with a rotator that was turned between nights: each camera angle on the sky). Run the tool on each of the two masters, then combine the corrected masters. Each one then holds a single, sharp pattern.
 - **Keep the processing history.** It is how the tool learns which pier side each frame came from.
-- **Avoid non-rigid registration** (such as DynamicAlignment) before running the tool. It bends the pattern so that it no longer matches the model.
+- **Avoid non-rigid registration** (WBPP's distortion correction, or DynamicAlignment) before running the tool. It bends the pattern so that it no longer matches the model.
 
 Removing the pattern from each frame before stacking would handle meridian flips completely. That workflow is planned for a later version.
 
 ## The stacking log
 
-WBPP writes a log of every run, in the `logs` folder beside the `master` folder. That log records how each frame was registered and how much it counted in the master. The tool can read it:
+Read WBPP's log whenever you have it. WBPP writes one for every run, in the `logs` folder beside the `master` folder. That log records how each frame was registered and how much it counted in the master. The tool can read it:
 
 1. In the dialog, press **Read WBPP log…** on the Stacking log row and choose the log of the run that made this master. The file dialog starts in the `logs` folder when it finds one.
 2. The tool checks that the log belongs to this image: the same frames, in the same order, with the same weights as in the image's history. (The history of a master from an earlier WBPP may hold the weights alone; they are then compared.) **A log of another run, target or filter is refused: a window says so and why,** and the row reads "not this image". The search then goes on without a log.
@@ -303,18 +314,17 @@ What the full log changes:
 - **The exposures:** the log also says where the exposures are and how each was laid on the master. While they are still on your computer, **Find stacked reflections** reads them (see "With the exposures" there). The tool finds them where WBPP left them, or in the same folders beside the log or the image when the whole session was moved.
 - **The report** gains a few lines: the frames and their weights, the registration, the two orientations, how far the frames were turned about the star (which smears the reflections along their rings), the local normalization and the rejection.
 
-On a master of one pier side, the log changes nothing that is removed: only what is reported.
+When the reflections lie at one place in all exposures, the log changes only what is reported. You cannot see that beforehand, and the pattern can move without a meridian flip too, so it is worth reading every time.
 
 What is kept: of the log's content only numbers (counts, shares, angles) and fixed words, and the process icon carries only those. It uses them again only on the image they were read for. Where the log is on your disk is remembered in PixInsight's settings, so that it can be read again; it goes nowhere else.
 
 ## Other filters
 
-On a bright nebula the reflections are hard to measure, because the nebula is much brighter and has edges of its own. If you have masters of the same field through other filters, the tool can use them: the nebula is in all of them, while the reflections lie at other places and have other sizes in each. From the other masters it works out the nebula of this one, sets it aside, and measures the pattern on what is left.
+Give the tool the masters of all your filters whenever you have them. On a bright nebula the reflections are hard to measure, because the nebula is much brighter and has edges of its own. The other masters show what is nebula: the nebula is in all of them, while the reflections lie at other places and have other sizes in each. From the other masters it works out the nebula of this one, sets it aside, and measures the pattern on what is left.
 
-1. Open the other masters in PixInsight. They must be registered to this one and have the same size, as WBPP writes them, and be linear.
+1. Open all the other masters in PixInsight. They must be registered to this one and have the same size, as WBPP writes them, and be linear.
 2. Press **Choose images...** on the **Other filters** row. The window lists the open images with their filters. Those that help are ticked; change the ticks if you like, and press **Use**.
-3. Press **Detect again**. The first time, the stars are taken out of a copy of each image (by the tool chosen beside **Starless**), which takes some seconds for each. These copies are kept for 30 days, so the next time, and for the next filter, this is quick (see "What is kept on your computer"). The status line then names the images the nebula was worked out from.
-4. Press **Fit edges** in the Adjust Individual Reflections section. It measures on the image without the nebula too.
+3. Press **Detect again**. The first time, the stars are taken out of a copy of each image (by the tool chosen beside **Starless**), which takes some seconds for each. These copies are kept for 30 days, so the next time, and for the next filter, this is quick (see "What is kept on your computer"). The status line then names the images the nebula was worked out from. The edges of the reflections are fitted on the image without the nebula too.
 
 **The next time, the tool opens them by itself.** The images you used are remembered, and at the next start they are opened from their files, not shown, and closed again at the end. (Those that you have open already are used as they are and stay open.) Before they are used, each one is looked at again for the image you are working on now. It is left out when:
 
@@ -327,7 +337,7 @@ The status line names those that were left out, and why. An image left out for i
 
 Good to know:
 
-- **The reflections' light is measured twice.** The other images can imitate a part of the reflections as well, and would take it for nebula. So once the pattern is found, the nebula is worked out again without it, and the light of the reflections is measured again. Before version 1.0.14 this was not done, and corrections with other filters were too weak, by up to a quarter in some sessions. If you raised an **Amount** by hand for that reason, start again from 1: with the old value the reflection would now be corrected too much.
+- **The reflections' light is measured twice.** The other images can imitate a part of the reflections as well, and would take it for nebula. So once the pattern is found, the nebula is worked out again without it, and the light of the reflections is measured again.
 - **Your image keeps its nebula.** The nebula is set aside only while the pattern is measured. The correction is taken off the image as it is, and the other images are only read.
 - **Which filters help most:** two broadband filters, one of which passes this filter's light (Green or Blue for OIII, Red for Hα and SII), and a narrowband of another colour (Hα for OIII, OIII for Hα and SII). More is better.
 - **Hα and SII are too near each other in colour.** Their reflections lie almost on top of each other, so each would take the other's away. The window does not tick such an image and says why.
@@ -355,7 +365,7 @@ Your image and the picture must both be plate solved (the **ImageSolver** script
 1. Press **Choose images...** on the **Other filters** row.
 2. If you have the picture as a file, press **Open files...**, choose it, and it is opened and ticked. Go on with step 4.
 3. If you have none, press **Survey pictures...**. The window lists the public surveys that have your field. The narrowband ones are ticked. Press **Get pictures**: they are downloaded, opened and ticked for you, which takes a few seconds for each. When the button is greyed, the line under it says why: usually the image is not plate solved.
-4. Press **Use**, then **Detect again**, then **Fit edges**.
+4. Press **Use**, then **Detect again**.
 
 Good to know:
 
@@ -429,7 +439,7 @@ Select a row, and the button under the list names what it does: **Disable S1**, 
 
 ### Bright nebula
 
-Bright nebula over a large part of the image can outweigh the faint reflections, and then nothing is found. When that happens the tool marks the brightest nebula as a suggestion: dashed light blue rectangles in the preview (with the Markers on), labelled "Suggested area to leave out", and a status line that says how much of the image it covers. Nothing is left out yet. Press **Use suggested area** to leave it out of the search (the dashed rectangles become solid ones, which you can remove one by one), then **Detect again**. If that search still finds nothing, the status line says so and suggests marking the pattern by hand; **Clear** removes the areas and shows the suggestion again. The reflections are still removed over the nebula; the area only keeps the nebula out of the measurement. The suggestion can be switched off with **Suggest bright nebula to leave out**, under the list of sources.
+Bright nebula over a large part of the image can outweigh the faint reflections, and then nothing is found. When that happens the tool marks the brightest nebula as a suggestion: dashed light blue rectangles in the preview (with the Markers on), labelled "Suggested area to leave out", and a status line that says how much of the image it covers. Nothing is left out yet. Press **Use suggested area** to leave it out of the search (the dashed rectangles become solid ones, which you can remove one by one), then **Detect again**. If that search still finds nothing, the status line says so and suggests marking the pattern by hand; **Clear** removes the areas and shows the suggestion again. The reflections are still removed over the nebula; the area only keeps the nebula out of the measurement. The suggestion can be switched off with **Suggest bright nebula to leave out**, in the section **If the reflections were not found**.
 
 The tool does not leave the suggested area out by itself: on test images with nebula and no reflections, doing so found patterns that were not there.
 
@@ -456,7 +466,7 @@ The reflections lie in rings around the star: the ones nearest the star are ring
 
 #### Step by step
 
-1. **Press Manual lattice** (under the list of sources). It is greyed until a search has finished. A banner in the preview's top left corner now says what to do next, and a bar under the preview holds the controls. Zoom and stretch the preview so that you see the reflections well; the wheel and dragging pan and zoom as always.
+1. **Press Manual lattice** (step 2, in the section **If the reflections were not found**). It is greyed until a search has finished. A banner in the preview's top left corner now says what to do next, and a bar under the preview holds the controls. Zoom and stretch the preview so that you see the reflections well; the wheel and dragging pan and zoom as always.
 2. **Choose the optic:** **Refractor** (the reflections are filled discs) or **Reflector** (they are rings with a dark hole). It starts at the Telescope line's value. **Profile** picks a saved telescope, which sets the optic, the size of the hole and the vanes for you. **Vanes** is ticked for a reflector: the tool then also looks for the spider vanes' straight shadows. Untick it for a reflector without vanes.
 3. **Click the star** that causes the reflections. The tool finds its exact centre and puts an **x** on it. If it cannot measure a star there (a star-removed image, say), the x stays where you clicked, drawn dashed; the arrow keys move it. Click again to choose another star.
 4. **Press Add Reflection, then click the middle of one round reflection.** A circle appears there at about the size the reflection should have. Fit it to the reflection:
@@ -484,11 +494,11 @@ The reflections lie in rings around the star: the ones nearest the star are ring
 
 A pattern drawn this way is **always removed**. The status line says how strongly the fit measured it; when that is weak, it says so and suggests **Lattice amount** if too much or too little is removed. If the fit is too faint to place the pattern, your circles are used as placed. On a colour image the pattern is removed only from the channels that show it (on a camera with an IR-cut window, red). A ghost you drew is removed with it, as its centre reflection ("drawn by hand" in the status line); drawing one turns **Ghost correction** on, and unticking that box leaves it in the image again.
 
-Select the source in the list of sources to **Edit manual lattice** (your circles come back as you drew them) or **Remove manual lattice** (which brings back what the tool found by itself). The drawing is saved in a process icon. Run on the same image, the icon repeats the correction exactly; on another image a drawn pattern is used only if that image confirms it, and the console says when it was not used. An icon saved by an earlier version, with the marks of Mark by hand, still works the same way, and Edit manual lattice opens its marks as circles.
+Select the source in the list of sources to **Edit manual lattice** (your circles come back as you drew them) or **Remove manual lattice** (which brings back what the tool found by itself). The drawing is saved in a process icon. Run on the same image, the icon repeats the correction exactly; on another image a drawn pattern is used only if that image confirms it, and the console says when it was not used.
 
 ### Add star
 
-The search tries the brightest stars of the image. When the reflections you can see belong to a star it did not try, press **Add star** (under the list of sources) and click that star in the preview. A click near one of the small crosses takes that star; a click elsewhere takes the star measured where you clicked. Escape, or **Cancel**, leaves without adding one.
+The search tries the brightest stars of the image. When the reflections you can see belong to a star it did not try, press **Add star** (step 2, in the section **If the reflections were not found**) and click that star in the preview. A click near one of the small crosses takes that star; a click elsewhere takes the star measured where you clicked. Escape, or **Cancel**, leaves without adding one.
 
 The tool then searches about that star exactly as it searches about the stars it tries itself, and with the same rule: the pattern is removed only if it stands out clearly. That takes as long as one star of the detection: under a minute on a mono image, a few minutes on a colour one.
 
@@ -544,15 +554,15 @@ The **Profile** line, under the Telescope line, and the two buttons under it hol
 A reflector's secondary mirror is held by thin vanes (a "spider"). They cast thin dark shadows across every reflection, the same lines that make the diffraction spikes of bright stars. The tool models those shadows, so that it does not remove light along them that was never there. Otherwise the shadows would come out darker than the background after correction.
 
 - **Where the angles come from:** a saved telescope profile when there is one; otherwise the tool finds the shadows in the reflections themselves. This also works on a star-removed image. A refractor has no vanes and is not searched.
-- **When the profile says that there are vanes and the image does not show them,** the tool draws their shadows all the same, at the profile's angles. They are drawn soft, as faint wide bands, because the image does not say exactly where they cross. The line under the Lattice controls then begins "Vane shadows drawn from the telescope profile at 40.0° and 129.5°, not measured in this image". This is usual on a master of frames taken with the camera at two angles. Compare Before and After and set **Vane shadows** by eye; 0 turns them off. If the shadows are plain to see, tick **Draw vanes by hand**, which draws them sharp.
+- **When the profile says that there are vanes and the image does not show them,** the tool draws their shadows all the same, at the profile's angles. They are drawn soft, as faint wide bands, because the image does not say exactly where they cross. The first line under Vanes then begins "Vane shadows drawn from the telescope profile at 40.0° and 129.5°, not measured in this image". This is usual on a master of frames taken with the camera at two angles. Compare Before and After and set **Vane shadows** by eye; 0 turns them off. If the shadows are plain to see, tick **Draw vanes by hand**, which draws them sharp.
 - **What the angles mean:** each is the direction of a straight line across the reflections, in the image's own pixels. 0° runs along the image's width, and angles grow clockwise: 40° runs from the upper left to the lower right, 129.5° from the lower left to the upper right. The angles change when the camera is turned on the telescope. A turn of 180°, as after a meridian flip, leaves them the same.
 - **A second look.** When the search saw no shadows, or one line of two, and no profile gives the angles, the detection looks again at the end: for a cross of two dark lines through all reflections together, once their own light is taken off. That finds shadows over nebula that no single reflection shows clearly. It takes a few seconds, and changes nothing without a clear cross. **Fit edges** looks once more, on finer detail. **Keep angles in profile** (or **Save...** on the Profile line) then keeps the angles for the next images.
 - **The first line under Vanes** says where the shadows are ("Vane shadows at 40.8° and 130.6° (found in the reflections)") or, when none are drawn, why not: for example that the reflections have no central hole (a refractor), that too few reflections are in view, or that dark lines were seen but are too faint to be sure of. The greyed controls' tooltips say the same. A pattern marked by hand gets the same sentence in its status line.
-- **Fringes and the shadow's place in each reflection** are measured automatically. A real vane shadow has a thin bright fringe along each side (light bent round the vane), and in each reflection it can lie a few pixels to one side of the line through the reflection's centre, differently in every reflection. Where the reflections are large enough to measure this (on a full-size master, reflections of several hundred pixels), the tool fits the fringes and places each half of each shadow where the image has it. It keeps the result only if what is left along the shadows goes down. The line under the Lattice controls then adds, for example, "fringes every 46 px (50 px expected), placed on 25 of 26 arms, −16 to +25 px". Without this, the correction leaves a pair of thin bright lines along each shadow. There is no control for it; the controls below act on the measured shadows as well.
+- **Fringes and the shadow's place in each reflection** are measured automatically. A real vane shadow has a thin bright fringe along each side (light bent round the vane), and in each reflection it can lie a few pixels to one side of the line through the reflection's centre, differently in every reflection. Where the reflections are large enough to measure this (on a full-size master, reflections of several hundred pixels), the tool fits the fringes and places each half of each shadow where the image has it. It keeps the result only if what is left along the shadows goes down. The first line under Vanes then adds, for example, "fringes every 46 px (50 px expected), placed on 25 of 26 arms, −16 to +25 px". Without this, the correction leaves a pair of thin bright lines along each shadow. There is no control for it; the controls below act on the measured shadows as well.
 - **Vane shadows** sets how dark the shadows are taken to be. 1 is what was measured. Raise it if thin dark lines are left across the reflections after correction; lower it if thin bright lines are left. 0 ignores the shadows.
 - **Vane width** makes them narrower or wider than measured. Widen them if a dark line is left along each side of a shadow; narrow them if a bright line is.
 - **Vane angle** turns them, by up to 90° either way. A degree or two helps when a dark line and a bright line lie side by side and cross in the middle of a reflection. A large turn is for a camera that was turned on the telescope since the profile was saved: with **Pattern overlay** on, turn the yellow-green lines until they lie on the dark lines, or along the bright star's spikes. **Save...** then keeps the new angles.
-- **Vanes left/right** and **Vanes up/down** move the shadows inside every reflection, in image pixels, for a dark line and a bright line side by side along a whole shadow. When the bright star is far from the middle of the picture, the shadows cross beside the middle of each reflection, by the same distance in all of them. The tool looks for this itself, and the line under the controls then adds, for example, "crossing 34 px from the middle of each reflection".
+- **Vanes left/right** and **Vanes up/down** move the shadows inside every reflection, in image pixels, for a dark line and a bright line side by side along a whole shadow. When the bright star is far from the middle of the picture, the shadows cross beside the middle of each reflection, by the same distance in all of them. The tool looks for this itself, and the first line under Vanes then adds, for example, "crossing 34 px from the middle of each reflection".
 - The **pattern overlay** draws the shadows in yellow-green, as these controls set them. The selected reflection in the Adjust Individual Reflections section shows them as well.
 - After a large change of the angle or width, the status line offers **Refit amplitudes**, because the brightness was fitted with the measured shadows.
 
@@ -573,7 +583,7 @@ Three-vane spiders cannot be drawn yet.
 
 ### Why vane shadows are missed
 
-- **A master of frames taken with the camera at two angles on the sky.** When the camera is turned by 180° (by a rotator, or by a meridian flip), the reflections often fall a little beside where they were, and their shadows with them. A stack of both holds every shadow two or three times, each one fainter, and they blur each other. The line under the controls then says that the profile's vanes were "not measured in this image", and they are drawn soft. Stack the frames of each camera angle on their own and correct the masters separately: this helps the most. On the master you have, try **Find stacked reflections** (see "Stacked reflections"): it draws the shadows in each donut. **Read WBPP log...** shows how many frames are turned, and the line under the controls then names it as the reason.
+- **A master of frames taken with the camera at two angles on the sky.** When the camera is turned by 180° (by a rotator, or by a meridian flip), the reflections often fall a little beside where they were, and their shadows with them. A stack of both holds every shadow two or three times, each one fainter, and they blur each other. The first line under Vanes then says that the profile's vanes were "not measured in this image", and they are drawn soft. Stack the frames of each camera angle on their own and correct the masters separately: this helps the most. On the master you have, try **Find stacked reflections** (see "Stacked reflections"): it draws the shadows in each donut. **Read WBPP log...** shows how many frames are turned, and the first line under Vanes then names it as the reason.
 - **A master of several months.** The pattern can move between two periods: when the camera, a filter or the rotator was taken off or reset, and sometimes on a telescope whose camera nobody touched. Stack each period on its own.
 - **The side of the meridian in the headers can mislead.** If you turned the rotator between nights, frames from the same side of the meridian can have opposite camera angles. Sort them by the rotator angle or by the registration in WBPP's log, not by the pier side.
 - **The telescope's angles are not known.** Choose the right profile, or set the vanes by eye (above) and press **Keep angles in profile**.
@@ -651,7 +661,7 @@ With the box ticked:
 - **Where no ghost was found,** ticking the box measures one for the selected reflection's pattern (with one pattern, for that one), which takes a few seconds ("Fitting the centre reflection"). One too faint to measure is then drawn as bright as the pattern's brightest reflections: tune it with its Amount.
 - **In the list of Adjust Individual Reflections** it is a row like the others, named for example "S1 (0,0) 575 px" (the source, order 0,0 for "around the star", then the radius in pixels, because there can be several). Select it to set its own Amount, Slope, Moved, Floor, Vane shadows and edges.
 - The status line and the report say how it came, for example "centre reflection removed (edge 8.8 sigma)", or "measured on the pattern's own disc" when the tool drew the pattern's disc.
-- The box is saved in a process icon. Icons made before version 1.0.9 remove the ghosts, as they did then.
+- The box is saved in a process icon.
 
 ### Stacked reflections
 
@@ -701,7 +711,7 @@ What the detection fitted belongs to the measurement: **Reset**, **Reset all**, 
 
 - **What Analyse had set** on those reflections is replaced, except the vane amounts, because it was measured on the edges as they were. What you set by hand stays on top; the summary says on how many. If such a reflection looks wrong, press **Reset** on it and start from there.
 - **What to expect:** most of the arcs go. What stays is where the nebula itself has filaments as fine as an edge, most of all under faint reflections far from the star. Use Rim, Outer edge, Hole size and Blur there.
-- **It needs** three reflections of which at least half lies in the image. The tool tries the result on parts of the reflections that it did not use for the fit. When the reflections do not clearly come off better there, nothing changes and the summary says so; when only some do, those are drawn with the new edges and the others stay as detected.
+- **It needs** two reflections that lie far enough inside the image, and works better with more. The tool tries the result on parts of the reflections that it did not use for the fit. When the reflections do not clearly come off better there, nothing changes and the summary says so; when only some do, those are drawn with the new edges and the others stay as detected.
 - **The hole and the vanes** are found by it when nobody gave them. With Telescope on Auto, ring-shaped reflections can be taken for filled discs; Fit edges then finds the hole and says that the telescope is a reflector. The vanes' angles are worked out from the reflections themselves (see "Spider-vane shadows"). Vanes you draw by hand are always followed as you drew them. With a telescope profile, Fit edges starts from the profile's angles and turns them by at most 4° to where the reflections show the shadows. The summary says so, for example "turned by up to 1.8° to where the reflections show them". Your profile is not changed; **Keep angles in profile** (step 3, Vanes) or **Save...** does that when you want it. How dark the shadows are across their width, with the thin bright line that light leaves along each side, is measured on the full image, on all reflections together. If one reflection still shows a trace of its vanes, use its own **Vane shadows** amount.
 - **The reflections around the star** are looked for at the same time. There can be several lying on each other, of different sizes, because each glass surface in front of the sensor makes one. Each is a donut with a line of its own in the list, named by its radius in pixels, with its own Amount and place. The summary gives the radii, and says when one is weak: look at that one in **Before** and **After**. They are removed only with **Ghost correction** ticked, or one at a time with **Enable** (see "The reflections around the star" above). The star's own glow stays.
 - **Images through other filters help each other.** The hole and the vanes belong to the telescope and are the same in every image. What Fit edges measures of them is remembered, and used on the next image from the same telescope and camera where that one shows them less clearly. Start with the image whose reflections stand out best. The summary says when another image's measurement was used. What a telescope profile says, or you set by hand, always comes first.
@@ -893,9 +903,9 @@ The names of your images (this session's and those of the earlier logs), the obj
 
 **Batches.** Put the images in an ImageContainer, give it an output folder, and drop the tool's icon on the container: each image is corrected as if the icon had been dropped on it, and nothing is asked. An image where nothing is found is left as it is, with a line on the console.
 
-**An icon belongs to the version that made it.** PixInsight runs a script's icon only with the script it was made with. After the tool is updated an older icon may no longer run, until the tool is signed: test versions are not, and the first releases may not be either. Its settings are not lost: open the tool, press **Load settings...**, choose the icon and make a new icon.
+**An icon belongs to the version that made it.** PixInsight runs a script's icon only with the script it was made with. After an update an icon made with an unsigned version no longer runs. One made with a signed version should go on working. If an icon does not run, its settings are not lost: open the tool, press **Load settings...**, choose the icon and make a new icon.
 
-**Masks are not used.** The correction is written to every pixel, whatever the image's mask. When the image has a mask the Output group says so, and an icon's run says it on the console. To leave part of the image as it was, choose **New window** and blend the two images yourself.
+**Masks are not used.** The correction is written to every pixel, whatever the image's mask. When the image has a mask the Output group says so, and an icon's run says it on the console. To leave part of the image as it was, choose **Create a new image** and blend the two images yourself.
 
 ## Taking a correction back
 
@@ -1007,7 +1017,7 @@ The status line under the preview says what was found and what to do next; warni
 |---|---|
 | "This image was already corrected by this tool (version 1.0.3) ..." | You went on with a corrected image, or a process icon ran on one. Start from the image as it was before (see "Which image to give it"). |
 | "the image looks stretched (median 0.25): the tool needs linear data" | The image has been stretched. The tool refuses it: run it on the linear image. |
-| "registered non-rigidly (...): disc edges are displaced by about 10 px ..." | The history shows a registration that bends the frames (distortion correction, DynamicAlignment). The pattern is bent too: less is removed, and the star's position from the pattern is less exact. Use an unregistered master if you can. |
+| "registered non-rigidly (...): disc edges are displaced by about 10 px ..." | The history shows a registration that bends the frames (distortion correction, DynamicAlignment). The pattern is bent too: less is removed, and the star's position from the pattern is less exact. Use a master that WBPP stacked without distortion correction if you can. |
 | "the star is not in this image (...): its position is an estimate" | The stars were removed (the history or the image shows it). The pattern is still found; the star's position is estimated from it. |
 | "registered to another image: sensor coordinates are not reported" | The image was aligned to another one, so the positions on the sensor are no longer known. The removal is not affected. |
 | "the camera was turned by up to 2.5 degrees between subs ..." | The stacking log shows a rotation between nights. The pattern is in the master at several angles and is removed as one. |

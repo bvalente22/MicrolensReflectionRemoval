@@ -24,7 +24,7 @@ It works in two parts:
 
 Run it **after MicroLensReflection Removal, when the glow around the star is uneven in the combined colour image or does not have the star's colour**. The order is:
 
-1. Correct the red, the green and the blue image with MicroLensReflection Removal, each on its own, straight from integration. Its [quick start](quick-start.md) shows how.
+1. Correct the red, the green and the blue image with MicroLensReflection Removal, each on its own, straight out of WBPP. Its [quick start](quick-start.md) shows how.
 2. Combine the three corrected images into one colour image, with ChannelCombination or PixelMath.
 3. Plate solve the colour image, if it has no astrometric solution yet. Without one the script still evens out the glow, but it cannot look up the star's colour.
 4. Look at the glow around the bright star. If it has patches of another colour, or is not of the star's colour, run MLR FixStarGlow on the colour image.

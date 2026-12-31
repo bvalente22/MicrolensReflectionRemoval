@@ -4,18 +4,24 @@ A PixInsight script that finds and removes the **microlens reflection pattern** 
 
 ## Best images to start with
 
-- **A linear master straight from integration:** not stretched, not star-removed, not processed further.
+The best result needs three things:
+
+- **The masters straight out of WBPP:** linear, not star-removed, not cropped, not registered again, not processed further.
+- **WBPP's log of the run that made them,** with the exposures still on the computer. It tells how each exposure was turned and weighted, and the tool can see in the exposures where the reflections were.
+- **The masters of all filters, open in PixInsight.** They tell the nebula from the reflections.
+
+What helps besides:
+
 - **Headers and processing history kept** (FITS keywords, XISF properties). The tool reads the pixel size, binning, focal length and filter from them, and pier sides from the history.
 - **One filter per run.** Narrowband (Hα, OIII, SII) is the easiest case: one wavelength gives sharp discs. Debayered one-shot-colour (RGB) images work too.
 - **A bright star in or near the frame.** One long exposure of a bright star is often enough. Faint stars need a stacked master.
-- **One pier side per master.** If you image across a meridian flip, integrate each side separately.
-- **Rigid registration, or none.** Non-rigid registration (DynamicAlignment, distortion correction) bends the pattern.
-- **Not cropped by hand.** Use the frame as it comes out of integration.
+- **Across a meridian flip:** the log and the exposures. Without the exposures, integrate each pier side separately.
+- **No distortion correction** in WBPP's registration, and no DynamicAlignment: both bend the pattern.
 
 ## Where it goes in the processing pipeline
 
-- **Right after integration,** on the linear master.
-- **Before** star removal, gradient removal, deconvolution, stretching and cross-filter registration. The star and its halo help find the pattern, and later steps blur or distort it.
+- **Right after WBPP,** on the linear master of each filter.
+- **Before** star removal, gradient removal, deconvolution, stretching and any further registration. The star and its halo help find the pattern, and later steps blur or distort it.
 - Removal from individual subs, before stacking, is planned for a later version (see Future features).
 
 ## What it corrects
