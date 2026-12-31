@@ -7149,8 +7149,9 @@ var MLRDialog = class extends Dialog
     */
    reportState()
    {
+      // (marked, for it is no Apply: tools/read-run-logs.js counts those)
       if ( this.model !== null && !this.busy )
-         this.runLog.fit( () => MLRRunLogFit( this.session, this.adjust, this.reflections.edgesFound ) );
+         this.runLog.fit( () => Object.assign( MLRRunLogFit( this.session, this.adjust, this.reflections.edgesFound ), { of: "report" } ) );
       const d = this.preview.display;
       const v = this.preview.view;
       const h = this.preview.selected;

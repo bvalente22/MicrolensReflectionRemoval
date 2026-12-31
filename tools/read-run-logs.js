@@ -272,15 +272,15 @@ function Get( o, p )
 }
 
 /*
- * D330: the last fit record of each session (as applied last), without its
- * time in the session.
+ * D330: the last fit record of each session (as applied last; those of a
+ * report are no Apply), without its time in the session.
  */
 function FitRecords( sessions )
 {
    const out = [];
    for ( const s of sessions )
    {
-      const r = s.records.filter( q => q.e === "fitRecord" ).pop();
+      const r = s.records.filter( q => q.e === "fitRecord" && q.of !== "report" ).pop();
       if ( r !== undefined )
       {
          const c = Object.assign( {}, r );

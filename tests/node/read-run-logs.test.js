@@ -207,6 +207,7 @@ Test( "readRunLogs (D330): the fit records by telescope, the last Apply of a ses
    const A = NewLog( "secret_target" );
    A.Add( 100, Fit( 6.8, 0.7 ) );
    A.Add( 200, Fit( 6.8, 1.3 ) );
+   A.Add( 210, Object.assign( Fit( 6.8, 9.9 ), { of: "report" } ) );
    const B = NewLog( "secret_other" );
    B.Add( 90, Fit( 8, 1.1 ) );
    const dir = WriteTree( { "mlr-20261226-100000-secret_target.jsonl": A.lines.join( "\n" ) + "\n", "mlr-20261226-110000-secret_other.jsonl": B.lines.join( "\n" ) + "\n",
@@ -215,7 +216,7 @@ Test( "readRunLogs (D330): the fit records by telescope, the last Apply of a ses
    {
       const sessions = Reader.ReadLogs( [ dir ] );
       const list = Reader.FitRecords( sessions );
-      assert.deepEqual( list.map( r => r.patterns[0].reflections[0].set.amount ), [ 1.3, 1.1 ], "the last of each session" );
+      assert.deepEqual( list.map( r => r.patterns[0].reflections[0].set.amount ), [ 1.3, 1.1 ], "the last Apply of each session, not a report's" );
       const sum = Reader.Summarise( sessions );
       assert.equal( sum.fits.length, 2 );
       const t = sum.fits[0];

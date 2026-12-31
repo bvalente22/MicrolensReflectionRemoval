@@ -31,7 +31,9 @@
  *    change     MLRRunRecordChange()    hand changes, folded (D217)
  *    apply      MLRRunRecordApply()     Apply: what was written
  *    fitRecord  MLRRunRecordFit()       after an Apply (D330): every
- *                                       reflection as fitted and as applied
+ *                                       reflection as fitted and as applied;
+ *                                       with of: "report", as it was when a
+ *                                       report was made
  *    note       MLRRunRecordNote()      the user's note, or the log's own
  *    step       MLRRunRecordStep()      a long step begins (D449): the last
  *                                       line when PixInsight ended in it
