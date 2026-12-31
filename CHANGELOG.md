@@ -4,6 +4,12 @@ All notable changes to this project are documented here. The format follows [Kee
 
 Every copy that is handed out has the next number: 1.0.0, 1.0.1, 1.0.2. The number is in the title of the tool's window and beside the buttons at its bottom.
 
+## [1.0.37] - 2026-12-31
+
+### Fixed
+
+- **MicroLensReflection Removal: fitted edges could make the correction worse near a very bright star** (D457), since 1.0.16 and only with a star removal tool installed. Such a tool can take part of the reflections away together with the star. The edges were then fitted to what was left, and the correction came out too weak: faint discs stayed near the star, and the reflection around it was corrected too much. The script now measures first how much of the reflections' light the tool took. When a ring of reflections clearly lost some, the edges are measured on your image itself, and **Details** says so. On made-up scenes where the truth is known the error had grown up to eight times; now the fit is again better than the detection alone, on average over nine scenes. On the real images it was checked on, the tool had taken nothing measurable, and their corrections do not change.
+
 ## [1.0.36] - 2026-12-31
 
 ### Added

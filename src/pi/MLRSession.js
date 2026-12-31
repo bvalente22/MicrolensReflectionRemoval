@@ -1021,7 +1021,7 @@ MLRSession.prototype.fitEdges = function( adjust, options )
       return null;
    const maps = this.result.located.maps;
    const ref = MLRPipelineReferenceChannel( this.result.sources );
-   const starless = this.m_StarlessMaps( MLROption( options, "planes", null ), ref );
+   const planes = MLROption( options, "planes", null );
    const pipeline = (this.plan !== null && this.plan !== undefined && this.plan.pipeline !== undefined) ? this.plan.pipeline : {};
    // D323: what the telescope's other images showed
    const name = MLRMeasuredName( this.view );
@@ -1033,6 +1033,9 @@ MLRSession.prototype.fitEdges = function( adjust, options )
    let a = MLRNewAdjust( adjust || {} );
    if ( key !== null && MLRAdjustColour( a, key ) !== null )
       a = MLRAdjustSetColour( a, key, null );
+   // D457: a copy that lacks some of the pattern's light too does not tell it
+   const copy = this.m_StarlessMaps( planes, ref, a, key );
+   const starless = copy.maps;
    let exposures = MLROption( options, "exposures", null );
    if ( exposures === true )
    {
@@ -1048,6 +1051,11 @@ MLRSession.prototype.fitEdges = function( adjust, options )
                          images: { data: this.channels, width: this.view.image.width, height: this.view.image.height },
                          // D310: how wide the edges' fringes are expected
                          binning: (this.plan !== null && this.plan.instrument !== undefined && this.plan.instrument.binning > 0) ? this.plan.instrument.binning : 0 } );
+   if ( found !== null )
+   {
+      found.starless = starless !== null;
+      found.took = copy.took;
+   }
    if ( found !== null && found.found )
    {
       if ( other !== null )
@@ -1061,20 +1069,24 @@ MLRSession.prototype.fitEdges = function( adjust, options )
 };
 
 /*
- * The maps of the image without its stars (planes, or null: none) in channel
- * ref, for the fits on them.
+ * The image without its stars (planes, or null: none) in channel ref, for the
+ * fits on it: { maps (null: none, or not to be used), took (what the star
+ * removal tool took of the light of pattern key as adjust draws it:
+ * MLREdgesStarsTook(), or null) }. D457: a copy that lost some of that light is
+ * not used.
  */
-MLRSession.prototype.m_StarlessMaps = function( planes, ref )
+MLRSession.prototype.m_StarlessMaps = function( planes, ref, adjust, key )
 {
    if ( planes === null )
-      return null;
+      return { maps: null, took: null };
    const starless = { mean: [] };
    // D313: less the nebula, as the maps are
    const N = (this.sky !== null && this.sky !== undefined && this.sky.less !== null) ? this.sky.cells[ref] : null;
    const plane = (N === null || N === undefined) ? planes[ref] :
                  MLRSkyTaken( planes[ref], this.view.image.width, this.view.image.height, N, this.sky.width, this.sky.height, this.sky.factor, true );
    starless.mean[ref] = MLRBuildMaps( [ plane ], this.view.image.width, this.view.image.height, this.result.located.maps.factor, { meanOnly: true } ).mean[0];
-   return starless;
+   const took = MLREdgesStarsTook( this.result.located.maps, this.result, adjust, key, ref, starless );
+   return { maps: (took !== null && took.lost) ? null : starless, took };
 };
 
 /*
@@ -1094,7 +1106,7 @@ MLRSession.prototype.fitColour = function( adjust, options )
    const was = MLRAdjustColour( a, key );
    const t = MLROption( options, "t", (was !== null && was.colour.by === "hand") ? was.colour.t : null );
    const found = MLRColourFind( this.result.located.maps, this.result, a, {
-      key, ref, t, starless: this.m_StarlessMaps( MLROption( options, "planes", null ), ref ),
+      key, ref, t, starless: this.m_StarlessMaps( MLROption( options, "planes", null ), ref, a, key ).maps,
       // what a hand took off, or added farther out
       off: (was !== null) ? was.colour.off || [] : [], also: (was !== null) ? Object.keys( was.places ) : [],
       binning: (this.plan !== null && this.plan !== undefined && this.plan.instrument !== undefined && this.plan.instrument.binning > 0) ? this.plan.instrument.binning : 0 } );
@@ -1136,7 +1148,6 @@ MLRSession.prototype.fitAllEdges = function( adjust, given, options )
          const found = this.fitEdges( base, { key, planes } );
          if ( found === null )
             continue;
-         found.starless = planes !== null;
          out.fits.push( found );
          out.adjust = MLRApplyStack( base, found, this.result );
          // D356: then the second colour of the filter

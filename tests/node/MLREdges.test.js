@@ -671,6 +671,37 @@ Test( "the brightness measured again (D306; Refit amplitudes): the fitted light 
    Near( b[other]/a[other], 1.25, 1e-5, "the other" );
 }, { slow: true } );
 
+Test( "a copy without stars that lacks some of the pattern's light (D457): told by a ring that lost it, not by the star's glow nor by one reflection alone; said in the text", () =>
+{
+   const scene = Scene( { glow: 0.2, seed: 31 } );
+   // the copy: the image without the star's glow, and without these shares of the reflections' light, more on the star's side
+   const Copy = shares =>
+   {
+      const taken = new Float32Array( N*N );
+      for ( const o of Object.keys( shares ) )
+      {
+         const [ m, n ] = o.split( "," ).map( Number );
+         Ring( taken, m, n, Object.assign( {}, TRUE, { fall: 1.4 } ), 0, 0, shares[o] );
+      }
+      return Q.MLRBuildMaps( [ Float32Array.from( scene.light, ( v, q ) => v + scene.noise[q] - taken[q] ) ], N, N, FACTOR, { meanOnly: true } );
+   };
+   const Took = ( copy, adjust ) => Q.MLREdgesStarsTook( scene.maps, scene.result, adjust || Q.MLRNewAdjust( {} ), null, 0, copy );
+   const whole = Took( Copy( {} ) );
+   assert.ok( whole !== null && !whole.lost && Math.abs( whole.share ) < 0.03, "the glow alone: " + JSON.stringify( whole ) );
+   const lost = Took( Copy( { "1,0": 0.4, "0,1": 0.3, "-1,0": 0.35, "0,-1": 0.25, "1,1": 0.1 } ) );
+   assert.ok( lost.lost && lost.ring === "1,0", JSON.stringify( lost ) );
+   // a lower bound of the third that was taken: its brightest cells count as a star's
+   assert.ok( lost.share > 0.12 && lost.share < 0.33, "share " + lost.share );
+   const one = Took( Copy( { "1,0": 0.3 } ) );
+   assert.ok( !one.lost, "one alone: " + JSON.stringify( one ) );
+   assert.equal( Took( Copy( {} ), Q.MLRNewAdjust( { latticeAmount: 0 } ) ), null, "nothing drawn, nothing to hold it against" );
+   const found = { edges: true, found: false, reason: "The edges as they are drawn now fit as well.", took: lost };
+   assert.ok( Q.MLRStackText( found ).endsWith( "fit as well. The star removal tool had also taken about " + (100*lost.share).toFixed( 0 ) +
+              " % or more of the light of the reflections near the star, so they were measured on the image itself." ), Q.MLRStackText( found ) );
+   assert.ok( Q.MLRStackText( Object.assign( {}, found, { took: whole } ) ).endsWith( "fit as well." ) );
+   console.log( "      taken: " + [ whole, lost, one ].map( q => (100*q.share).toFixed( 1 ) + " +- " + (100*q.error).toFixed( 1 ) + " %" ).join( ", " ) );
+} );
+
 Test( "the texts (D306): what was fitted, the report's line, the stale rows, and the hint of a log still there after a fit of single donuts", () =>
 {
    const found = OneFound();

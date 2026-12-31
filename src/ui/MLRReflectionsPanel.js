@@ -1630,8 +1630,6 @@ var MLRReflectionsPanel = class
          found = d.m_RunBusy( "Fitting the edges of the reflections", "fitting", "Finding where the edges are and how the light changes round them",
                               () => d.session.fitEdges( adjust, Object.assign( { key, planes }, (exposures !== undefined) ? { exposures } : {} ) ),
                               true, note || "Usually well under a minute." );
-         if ( found !== null )
-            found.starless = planes !== null;
       }
       catch ( x )
       {
@@ -2842,7 +2840,7 @@ function MLRReflectionsStackLogInfo( found )
             rows: found.rows.map( q => ( { order: q.order, gain: Math.round( q.gain ), ticked: q.ticked } ) ),
             // D306: the fit of the edges
             around: found.centre, colour: MLRReflectionsColourLogInfo( found.colour ),
-            starless: found.starless, fit: (found.edges !== true && found.found) ? MLRReflectionsStackLogInfo( found.fit ) : undefined,
+            starless: found.starless, took: MLROption( found, "took", null ), fit: (found.edges !== true && found.found) ? MLRReflectionsStackLogInfo( found.fit ) : undefined,
             // D431: numbers only
             exposures: (found.exposures !== undefined) ? { groups: found.exposures.groups, used: found.exposures.used, refused: found.exposures.refused,
                                                            error: found.exposures.error, together: found.exposures.together } : undefined };

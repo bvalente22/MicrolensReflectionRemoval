@@ -7281,7 +7281,7 @@ function MLRTestStacked( entry, logFolder )
          dlg.session.fitEdges = ( adjust, options ) =>
          {
             calls.push( options );
-            return { key, found: true, edges: true, reason: "", stack, byHand: 0, tests: {}, vanes: null, log: null,
+            return { key, found: true, edges: true, reason: "", stack, byHand: 0, tests: {}, vanes: null, log: null, starless: true, took: null,
                      rows: [ { order: Order( r0 ), label: r0.label, before: 90, after: 50, gain: 40, ticked: true },
                              { order: Order( r1 ), label: r1.label, before: 10, after: 12, gain: -2, ticked: false } ] };
          };
@@ -9197,6 +9197,38 @@ function MLRTestAutoEdges( entry, half )
             Close( d );
             Close( e );
             Close( f );
+         }
+      } );
+
+      // ---- D457 ----------------------------------------------------------
+      Check( 2, "autoEdges (D457): a copy without stars that lacks some of the reflections' light is not fitted on: the fit is the one without a copy, and Details says why; a good copy is used", () =>
+      {
+         const d = New( null );
+         try
+         {
+            const Copy = share => scene.composite.map( ( x, c ) => Float32Array.from( x, ( v, q ) =>
+               v - scene.layers.fieldStars[c][q] - scene.layers.star[c][q] - share*scene.artifact[c][q] ) );
+            const lacking = Copy( 0.4 );
+            d.fitsEdges = false;
+            MLRTestAssert( d.runDetection(), "detected: " + d.statusLabel.text );
+            const Fit = planes => d.session.fitEdges( MLRNewAdjust( {} ), { key, planes } );
+            const none = Fit( null );
+            const good = Fit( Copy( 0 ) );
+            const bad = Fit( lacking );
+            const Took = f => JSON.stringify( f.took );
+            MLRTestAssert( none.starless === false && none.took === null, "no copy: " + Took( none ) );
+            MLRTestAssert( good.starless === true && good.took !== null && !good.took.lost, "a good copy: " + Took( good ) );
+            MLRTestAssert( bad.starless === false && bad.took.lost && bad.took.share > 0.1, "one that lacks light: " + Took( bad ) );
+            MLRTestAssert( bad.found === none.found && JSON.stringify( bad.stack ) === JSON.stringify( none.stack ), "fitted as without a copy" );
+            d.fitsEdges = true;
+            d.starlessPlanes = () => lacking;
+            MLRTestAssert( d.runDetection() && /The star removal tool had also taken about \d+ % or more of the light/.test( d.statusLabel.details ) &&
+                           !/star removal tool/.test( d.statusLabel.label.text ), "said in Details alone: " + d.statusLabel.text );
+            return "taken: " + [ good, bad ].map( f => (100*f.took.share).toFixed( 1 ) + " +- " + (100*f.took.error).toFixed( 1 ) + " %" ).join( ", " );
+         }
+         finally
+         {
+            Close( d );
          }
       } );
 

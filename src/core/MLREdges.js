@@ -2711,6 +2711,100 @@ function MLREdgesPlaced( maps, a0, key, ref, scene, start, exposures )
                v - at.reduce( ( s, l, k ) => s + p.shares[k]*strength[k]*l.layer[q], 0 ) ) } ) ) };
 }
 
+#define MLR_EDGES_TAKEN          0.05    // D457: a ring that lost this much of its light, and this many times the error
+#define MLR_EDGES_TAKEN_ERRORS   2
+#define MLR_EDGES_TAKEN_FAINT    0.3     // a fainter ring than this (of the brightest) is held against this much light
+#define MLR_EDGES_TAKEN_SEEN     0.1     // a ring is judged when copy and stars together show this much of what is drawn
+
+/*
+ * D457 (design 7.103): how much of the pattern's own light a star removal tool
+ * took away with the stars: near a bright star it takes the star's glow, and
+ * may take part of the reflections in it. What is gone (the maps' mean less
+ * starless', as MLRFitEdges()'s) and what is left are both held against every
+ * reflection as adjust draws it, in the fine structure, where a glow does not
+ * count: so it does not matter that its edges are not fitted yet. Ring by ring
+ * of the grid, of at least two reflections: one alone may lie on a star's halo.
+ * The share is a lower bound: what was taken has no noise of its own, so its
+ * brightest cells are left out as a star's (a third was read as a fifth).
+ *
+ * Returns null when nothing can be measured, else { share (of the ring's light:
+ * the ring that lost most), error, ring ( "1,0", ... ), lost (true: so much, and
+ * so clearly, that the copy does not tell the pattern's light) }.
+ */
+function MLREdgesStarsTook( maps, result, adjust, key, ref, starless )
+{
+   const o = MLR_EDGES_OPTIONS;
+   const patterns = MLRStackPatterns( result, adjust );
+   const which = (key !== null && key !== undefined) ? key : ((patterns.length > 0) ? patterns[0].key : null);
+   const scene = MLRStackScene( maps, result, adjust, which, ref, starless );
+   if ( scene.reason !== undefined )
+      return null;
+   const R = scene.lattice.discRadius;
+   const scale = Math.max( ...scene.discs.map( d => d.weight0 ) );
+   if ( scene.discs.length === 0 || !(scale > 0) )
+      return null;
+   const taken = Float64Array.from( maps.mean[ref], ( v, q ) => v - starless.mean[ref][q] );
+   const joined = Math.max( 1, Math.floor( R/(maps.factor*o.cells) ) );
+   const grids = [ taken, scene.E ].map( E => MLREdgesGrid( maps, E, scene.usable, joined ) );
+   const base = MLREdgesBase( scene.lattice, scene.item.star );
+   const rings = {};
+   for ( const d of scene.discs )
+   {
+      // the cells of the first hold what was taken and the reflection as drawn
+      const [ r, left ] = (d.weight0 > 0) ? grids.map( g => MLREdgesReflection( g, d, base, R, scale, o ) ) : [ null, null ];
+      if ( r === null || left === null )
+         continue;
+      const by = new Float64Array( o.sectors );
+      const drawn = new Float64Array( o.sectors );
+      let ty = 0;
+      let tt = 0;
+      for ( let t = 0; t < r.n; ++t )
+      {
+         const k = Math.min( o.sectors - 1, Math.floor( 0.5*(Math.atan2( r.V[t], r.U[t] )/Math.PI + 1)*o.sectors ) );
+         const a = (r.y[t] - r.today[t])*r.today[t];
+         const b = r.today[t]*r.today[t];
+         by[k] += a;
+         drawn[k] += b;
+         ty += a;
+         tt += b;
+      }
+      if ( !(tt > 0) )
+         continue;
+      let e = 0;
+      for ( let k = 0; k < o.sectors; ++k )
+         e += (by[k] - ty/tt*drawn[k])*(by[k] - ty/tt*drawn[k]);
+      let ly = 0;
+      let ll = 0;
+      for ( let t = 0; t < left.n; ++t )
+      {
+         ly += left.y[t]*left.today[t];
+         ll += left.today[t]*left.today[t];
+      }
+      const i = Math.max( Math.abs( d.m ), Math.abs( d.n ) ) + "," + Math.min( Math.abs( d.m ), Math.abs( d.n ) );
+      (rings[i] = rings[i] || []).push( { taken: ty/tt, error: Math.sqrt( e )/tt, all: ty/tt + ((ll > 0) ? ly/ll : 0), light: d.weight0/scale } );
+   }
+   let most = null;
+   for ( const ring in rings )
+   {
+      const list = rings[ring];
+      const n = list.length;
+      const all = list.reduce( ( s, q ) => s + q.all, 0 )/n;
+      if ( n < 2 || !(all >= MLR_EDGES_TAKEN_SEEN) )
+         continue;
+      const light = list.reduce( ( s, q ) => s + q.light, 0 )/n;
+      const unit = light/Math.max( light, MLR_EDGES_TAKEN_FAINT )/all;
+      const mean = list.reduce( ( s, q ) => s + q.taken, 0 )/n;
+      // their scatter, and what each is known to
+      const own = Math.sqrt( list.reduce( ( s, q ) => s + q.error*q.error, 0 ) )/n;
+      const scatter = Math.sqrt( list.reduce( ( s, q ) => s + (q.taken - mean)*(q.taken - mean), 0 )/(n - 1)/n );
+      const q = { share: unit*mean, error: unit*Math.max( own, scatter ), ring };
+      q.lost = q.share >= MLR_EDGES_TAKEN && q.share >= MLR_EDGES_TAKEN_ERRORS*q.error;
+      if ( most === null || (q.lost && !most.lost) || (q.lost === most.lost && q.share > most.share) )
+         most = q;
+   }
+   return most;
+}
+
 /*
  * The edges of one pattern's reflections (the file header). maps: the
  * pipeline's; result: the pipeline's; adjust: the controls as the preview

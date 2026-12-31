@@ -1438,7 +1438,7 @@ function MLRStackText( found )
 function MLRStackEdgesText( found )
 {
    if ( !found.found )
-      return "The edges were left as they are: " + found.reason.charAt( 0 ).toLowerCase() + found.reason.slice( 1 );
+      return "The edges were left as they are: " + found.reason.charAt( 0 ).toLowerCase() + found.reason.slice( 1 ) + MLRStackTookText( found );
    const s = found.stack;
    const better = found.rows.filter( q => q.ticked ).length;
    return "Edges fitted" + ((s.copies.length > 1) ? " in all " + s.copies.length + " donuts" : "") + ": " + MLRStackEdgesSizes( s ) + ". " +
@@ -1450,8 +1450,21 @@ function MLRStackEdgesText( found )
           MLRStackTelescopeText( found ) +
           MLRStackAroundText( found.centre, found.stack.copies.length > 1 ) +
           MLRStackDoubtText( found ) +
+          MLRStackTookText( found ) +
           ((found.byHand > 0) ? " " + found.byHand + " of them also " + ((found.byHand === 1) ? "has" : "have") + " values you set by hand, " +
                                 "which stay on top: Reset shows such a reflection without them." : "");
+}
+
+/*
+ * D457 (design 7.103): the sentence on a copy without stars that lacked some of
+ * the reflections' light too (found.took: MLREdgesStarsTook()).
+ */
+function MLRStackTookText( found )
+{
+   const t = found.took;
+   return (t !== null && t !== undefined && t.lost) ?
+      " The star removal tool had also taken about " + (100*t.share).toFixed( 0 ) + " % or more of the light of the reflections near the star, " +
+      "so they were measured on the image itself." : "";
 }
 
 /*
