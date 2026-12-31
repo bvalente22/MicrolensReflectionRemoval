@@ -40,7 +40,7 @@ const QUICK_START_WORDS = [
    "Is every reflection gone in After?", "Find stacked reflections: only if you need it.", "Press Analyse.", "Decide about the reflections around the star.",
    "Go through the list,", "A reflection is in the image but not in the list?", "Look once more at the real image.", "Save the pattern for next time (optional).",
    "Choose Create a new image and press Apply,", "Script > MLR > MLR FixStarGlow", "Check that the right star is marked.", "Compare Before and After.",
-   "Look at the edge.", "Press Apply.", "Show others what the correction did.", "Script > MLR > MLR Compare", "The two sections under Seldom needed", "Not every ring or shadow is a reflection.",
+   "Look at the edge.", "Press Apply.", "Show others what the correction did.", "When something is wrong, report it.", "Script > MLR > MLR Compare", "The two sections under Seldom needed", "Not every ring or shadow is a reflection.",
    "Be careful with the Shape sliders.", "Your own values stay.", "Ctrl", "Shift", "Alt", "%"
 ];
 

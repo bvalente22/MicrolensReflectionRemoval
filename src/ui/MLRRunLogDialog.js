@@ -72,17 +72,25 @@ function MLRRunLogSizeText( bytes )
 }
 
 var MLR_RUNLOG_WINDOW_TEXT =
-   "With Keep a run log of each session ticked, the tool keeps a log of each session: the image and what was found " +
-   "on it, what Analyse suggested, and every adjustment you make. The log helps to improve the tool's defaults and " +
-   "suggestions. It is off until you tick the box. It is a text file on this computer. Nothing is sent anywhere.";
+   "With Keep a run log of each session ticked, the scripts keep a log of each session: the image and what was found " +
+   "on it, every step and adjustment, and any error. When something goes wrong, Report a problem... puts it into the " +
+   "file that you send. The logs are text files on this computer. Nothing is sent anywhere by itself.";
 
 var MLR_RUNLOG_BUTTON_TIP =
-   "Shows where the run logs are kept, and turns them on or off (off until you turn them on). A log lists what the " +
-   "tool found and every adjustment you make, so that the tool can be improved. It stays on this computer.";
+   "Shows where the run logs are kept, and turns them on or off (on until you turn them off). A log lists what the " +
+   "script found and every step you take, so that a problem can be looked into. It stays on this computer.";
 
 /*
- * The Run log window (D221). dialog: the MLRDialog whose log it shows.
- * setKeep( on ) and addNote( text ) are the tests' entries.
+ * The button's text says whether the log is kept (D447: it is on by default).
+ */
+function MLRRunLogButtonText( log )
+{
+   return log.saving ? "Run log (on)..." : "Run log (off)...";
+}
+
+/*
+ * The Run log window (D221). dialog: the window whose log it shows: its runLog
+ * and adjust. setKeep( on ) and addNote( text ) are the tests' entries.
  */
 var MLRRunLogDialog = class extends Dialog
 {
@@ -128,8 +136,8 @@ var MLRRunLogDialog = class extends Dialog
 
       this.keepCheck = new CheckBox( this );
       this.keepCheck.text = "Keep a run log of each session";
-      this.keepCheck.toolTip = MLRTip( "Tick to keep a log from the next session on. Untick to stop the log now and for later " +
-                               "sessions. It is off until you tick it." );
+      this.keepCheck.toolTip = MLRTip( "Tick to keep a log of this session and the later ones. Untick to stop it now and for later " +
+                               "sessions. It is on until you untick it." );
       this.keepCheck.checked = MLRRunLogEnabled();
       this.keepCheck.onCheck = function( checked )
       {
@@ -190,7 +198,7 @@ var MLRRunLogDialog = class extends Dialog
    {
       const log = this.log;
       const folder = (log !== null && log !== undefined) ? log.folder : null;
-      const logging = log !== null && log !== undefined && log.active && log.path !== null;
+      const logging = log !== null && log !== undefined && log.saving && log.path !== null;
       this.folderEdit.text = (folder !== null) ? MLRRunLogNative( folder ) : "none (no log is kept by this copy)";
       this.fileEdit.text = logging ? MLRRunLogNative( log.path ) : "not logged";
       this.fileEdit.selectAll();
@@ -204,7 +212,7 @@ var MLRRunLogDialog = class extends Dialog
 
    /*
     * The switch: unticked, the log stops now (an action "logOff") and stays
-    * off; ticked, it is stored for the next session.
+    * off; ticked, this session is written whole, and the later ones.
     */
    setKeep( on )
    {
@@ -212,8 +220,8 @@ var MLRRunLogDialog = class extends Dialog
          this.keepCheck.checked = on === true;
       if ( on === true )
       {
-         MLRRunLogSetEnabled( true );
-         this.statusText.text = (this.log.active) ? "" : "A log is kept from the next session.";
+         const saving = this.log.save();
+         this.statusText.text = saving ? "" : "A log is kept from the next session.";
       }
       else
       {

@@ -55,8 +55,8 @@
 #include "../../src/MicrolensReflectionRemoval.js"
 #include "MLRPiShared.js"
 
-// the run log's switch where never written, as shipped (off since question
-// 105, D285), before the harness sets it on for the tests' own logs
+// the run log's switch where never written, as shipped (on since D447;
+// question 105), before the harness sets it for the tests' own logs
 var s_MLRRunLogShippedDefault = MLR_RUNLOG_DEFAULT;
 var s_MLRTestOut = null;
 var s_MLRTestLines = [];
@@ -4759,9 +4759,16 @@ function MLRTestRunLog( entry, folder )
          MLRTestAssert( i >= at, "no " + e + " after record " + at + ": " + types.join( " " ) );
          at = i;
       }
-      for ( let i = 1; i < recs.length; ++i )
-         MLRTestAssert( recs[i].t >= recs[i - 1].t, "the times go back at record " + i );
+      // (what the window said is written with the next record, at its own time)
+      const timed = recs.filter( q => q.e !== "said" );
+      for ( let i = 1; i < timed.length; ++i )
+         MLRTestAssert( timed[i].t >= timed[i - 1].t, "the times go back at record " + i );
       const start = recs[0];
+      MLRTestAssert( start.computer.threads > 0 && start.computer.system.length > 0 && start.computer.screen.length === 2 && start.pixels.length === 1 &&
+                     start.pixels[0].median > 0 && Array.isArray( start.tools ) && start.headerNames.indexOf( "XPIXSZ" ) >= 0, "the start (D449): " + JSON.stringify( start ).slice( 0, 900 ) );
+      const steps = recs.filter( q => q.e === "step" );
+      MLRTestAssert( steps.some( q => q.name === "Detecting the microlens pattern" ) && steps.some( q => q.name === "Applying the correction" ), "the steps: " + JSON.stringify( steps ) );
+      MLRTestAssert( recs.some( q => q.e === "said" && q.in === undefined ), "nothing of the status line" );
       MLRTestAssert( start.kind === "dialog" && start.format === 1 && start.image.id === "MLRDlg_runLog" &&
                      start.header.XPIXSZ === 60.16 && start.header.FILTER === "Ha", "start: " + JSON.stringify( start ).slice( 0, 300 ) );
       const detect = recs.find( q => q.e === "detect" );
@@ -4807,7 +4814,8 @@ function MLRTestRunLog( entry, folder )
       {
          Settings.remove( MLRRunLogEnabledKey() );
       }
-      MLRTestAssert( off.names.length === 0 && !off.runLog.active && off.runLog.path === null, "a log was written: " + off.names );
+      MLRTestAssert( off.names.length === 0 && !off.runLog.saving && off.runLog.path === null, "a log was written: " + off.names );
+      MLRTestAssert( off.runLog.active && off.runLog.lines.length > 5, "nothing is kept in memory for a report (D447): " + off.runLog.lines.length );
       MLRTestAssert( MLRRunLogEnabled() === MLR_RUNLOG_DEFAULT, "the switch is the default again with its key removed" );
       const n = MLRTestDiffCount( off.corrected, on.corrected );
       MLRTestAssert( n === 0, n + " samples differ" );
@@ -4817,26 +4825,34 @@ function MLRTestRunLog( entry, folder )
              " characters equal; analysis equal";
    } );
 
-   MLRTestCheck( "runLogDefault (question 105, D285): as shipped the log is off where its switch was never written, and on once ticked", () =>
+   MLRTestCheck( "runLogDefault (question 105, D447): as shipped the log is on where its switch was never written; off once unticked; ticked again it holds the session from its start", () =>
    {
-      MLRTestAssert( s_MLRRunLogShippedDefault === false, "the shipped default is " + s_MLRRunLogShippedDefault );
+      MLRTestAssert( s_MLRRunLogShippedDefault === true, "the shipped default is " + s_MLRRunLogShippedDefault );
       const saved = MLR_RUNLOG_DEFAULT;
       MLR_RUNLOG_DEFAULT = s_MLRRunLogShippedDefault;
       try
       {
          Settings.remove( MLRRunLogEnabledKey() );
-         MLRTestAssert( !MLRRunLogEnabled(), "on with the key never written" );
+         MLRTestAssert( MLRRunLogEnabled(), "off with the key never written" );
+         MLRRunLogSetEnabled( false );
          const log = MLRRunLogOpen( { kind: "dialog", view, adjust: {} } );
-         MLRTestAssert( !log.active && log.path === null, "a log was opened: " + log.path );
-         MLRRunLogSetEnabled( true );
-         MLRTestAssert( MLRRunLogEnabled(), "off with the box ticked" );
+         MLRTestAssert( !log.saving && log.path === null, "a log was opened: " + log.path );
+         log.step( "one", "" );
+         MLRTestAssert( log.save() && MLRRunLogEnabled(), "off with the box ticked" );
+         log.step( "two", "" );
+         MLRTestAssert( MLRTestReadLog( log.path ).map( q => q.e + (q.name || "") ).join() === "start,stepone,steptwo", "the file: " + File.readTextFile( log.path ).slice( 0, 300 ) );
+         log.stop( {} );
+         log.step( "three", "" );
+         MLRTestAssert( log.save(), "ticked a second time" );
+         MLRTestAssert( MLRTestReadLog( log.path ).map( q => q.name || q.e ).join() === "start,one,two,logOff,three", "written anew: " + File.readTextFile( log.path ).slice( -300 ) );
+         log.end( { outcome: "closed" }, {} );
       }
       finally
       {
          Settings.remove( MLRRunLogEnabledKey() );
          MLR_RUNLOG_DEFAULT = saved;
       }
-      return "off by default; on once ticked";
+      return "on by default; off once unticked";
    } );
 
    MLRTestCheck( "runLogBroken (M11q): a folder that cannot be made: three failed writes turn the log off with one line, nothing throws, the dialog works", () =>
@@ -4847,11 +4863,11 @@ function MLRTestRunLog( entry, folder )
       try
       {
          const log = MLRRunLogOpen( { kind: "dialog", view, adjust: {} } );
-         MLRTestAssert( log.active && log.failures === 1, "after the start: active " + log.active + ", failures " + log.failures );
+         MLRTestAssert( log.saving && log.failures === 1, "after the start: saving " + log.saving + ", failures " + log.failures );
          log.write( MLRRunRecordNote( "one", "log" ) );
-         MLRTestAssert( log.active && log.failures === 2, "after two: active " + log.active );
+         MLRTestAssert( log.saving && log.failures === 2, "after two: saving " + log.saving );
          log.write( MLRRunRecordNote( "two", "log" ) );
-         MLRTestAssert( !log.active && log.failures === 3 && typeof log.offLine === "string", "after three: active " + log.active );
+         MLRTestAssert( !log.saving && log.lines.length === 3 && log.failures === 3 && typeof log.offLine === "string", "after three: saving " + log.saving );
          log.seen( MLRNewAdjust( { latticeAmount: 0.5 } ) );
          log.flush( MLRNewAdjust( { latticeAmount: 0.6 } ) );
          log.begin( null );
@@ -4878,7 +4894,7 @@ function MLRTestRunLog( entry, folder )
       const dlg = new MLRDialog( view, { plan: planOptions, autoDetect: false, rememberFocal: false } );
       try
       {
-         MLRTestAssert( dlg.runLogButton.text === "Run log..." && dlg.runLogButton.toolTip === MLRTip( MLR_RUNLOG_BUTTON_TIP ), "the button" );
+         MLRTestAssert( dlg.runLogButton.text === "Run log (on)..." && dlg.runLogButton.toolTip === MLRTip( MLR_RUNLOG_BUTTON_TIP ), "the button" );
          const log = dlg.runLog;
          MLRTestAssert( log.active && log.path !== null, "the dialog's log" );
          const win = new MLRRunLogDialog( dlg );
@@ -4899,7 +4915,7 @@ function MLRTestRunLog( entry, folder )
             recs = MLRTestReadLog( log.path );
             const off = recs[recs.length - 1];
             MLRTestAssert( off.e === "action" && off.name === "logOff", "last: " + JSON.stringify( off ) );
-            MLRTestAssert( !log.active && !MLRRunLogEnabled(), "the log and the switch" );
+            MLRTestAssert( !log.saving && !MLRRunLogEnabled() && MLRRunLogButtonText( log ) === "Run log (off)...", "the log and the switch" );
             MLRTestAssert( win.fileEdit.text === "not logged" && !win.noteEdit.enabled, "the window after: " + win.fileEdit.text );
             const n = recs.length;
             dlg.setControl( "latticeAmount", 0.4 );
@@ -4908,6 +4924,7 @@ function MLRTestRunLog( entry, folder )
             dlg.endRunLog();
             MLRTestAssert( MLRTestReadLog( log.path ).length === n, "written after logOff" );
             win.setKeep( true );
+            // (this session is over)
             MLRTestAssert( MLRRunLogEnabled() && win.statusText.text.indexOf( "next session" ) >= 0, "ticked: " + win.statusText.text );
          }
          finally
@@ -4976,7 +4993,161 @@ function MLRTestRunLog( entry, folder )
                      "apply and outcome: " + types.join( " " ) + ", " + end.outcome );
       return types.join( " " ) + "; " + end.outcome;
    } );
+   MLRTestReport( view, planOptions, folder );
    w.forceClose();
+}
+
+/*
+ * D447 to D450 (design 7.101): an error in a control's event is told and kept
+ * with its place; the report's file; earlier sessions in it.
+ */
+function MLRTestReport( view, planOptions, folder )
+{
+   const out = folder + "/report";
+   if ( !File.directoryExists( out ) )
+      File.createDirectory( out, true );
+   const find = new FileFind;
+   const old = [];
+   if ( find.begin( out + "/MLR-report-*.zip" ) )
+      do
+         old.push( out + "/" + find.name );
+      while ( find.next() );
+   find.end();
+   old.forEach( p => File.remove( p ) );
+   const dlg = new MLRDialog( view, { plan: planOptions, autoDetect: false, rememberFocal: false } );
+   try
+   {
+      MLRTestCheck( "reportGuard (D449): an error in a button, in a timer and in a paint goes into the log with its place and is said by the window; it still reaches PixInsight; a cancel is no error; a button's own record holds it once", () =>
+      {
+         const Broken = text => () =>
+         {
+            throw new Error( text );
+         };
+         const Throws = fn =>
+         {
+            try
+            {
+               fn();
+            }
+            catch ( x )
+            {
+               return String( x );
+            }
+            return "";
+         };
+         const window = new Dialog;
+         window.goButton = new PushButton( window );
+         window.box = new Control( window );
+         window.box.inner = new Control( window.box );
+         window.waitTimer = new Timer;
+         window.goButton.text = "Find stacked reflections";
+         MLRFitButtonWidth( window.goButton );
+         const least = window.goButton.minWidth;
+         window.goButton.onClick = Broken( "in the button" );
+         window.box.inner.onPaint = Broken( "in the paint" );
+         window.waitTimer.onTimeout = Broken( "in the timer" );
+         window.box.onMousePress = () =>
+         {
+            const x = new Error( "stopped" );
+            x.mlrCancel = true;
+            throw x;
+         };
+         const log = MLRRunLogOpen( { kind: "dialog", view, adjust: {} } );
+         const told = [];
+         const n = MLRGuardEvents( window, log, ( x, where ) => told.push( where + ": " + x.message ) );
+         MLRTestAssert( n === 4, n + " events guarded" );
+         MLRTestAssert( window.goButton.minWidth === least, "the button's least width was " + least + ", is " + window.goButton.minWidth );
+         MLRTestAssert( Throws( () => window.goButton.onClick() ).indexOf( "in the button" ) >= 0, "the button's error did not come through" );
+         for ( let k = 0; k < 5; ++k )
+            Throws( () => window.box.inner.onPaint() );
+         Throws( () => window.waitTimer.onTimeout() );
+         Throws( () => window.box.onMousePress( 1, 1 ) );
+         const recs = MLRTestReadLog( log.path ).filter( q => q.e === "error" );
+         MLRTestAssert( told.join( "; " ) === "goButton.onClick: in the button; box.inner.onPaint: in the paint; Dialog.waitTimer: in the timer", "told: " + told.join( "; " ) );
+         MLRTestAssert( recs.length === 5 && recs[0].where === "goButton.onClick" && recs[0].trace.length > 1 && recs.every( q => q.trace.join().indexOf( "/" ) < 0 ),
+                        "the records: " + JSON.stringify( recs ) );
+         log.end( { outcome: "closed" }, {} );
+
+         // the window itself: a button whose work is one action record
+         const work = dlg.reflections.analyse;
+         const applied = dlg.applyPressed;
+         dlg.applyPressed = Broken( "apply is broken" );
+         MLRTestAssert( Throws( () => dlg.applyButton.onClick() ).indexOf( "broken" ) >= 0, "the button of the window" );
+         dlg.applyPressed = applied;
+         MLRTestAssert( dlg.statusLabel.text.indexOf( MLR_REPORT_BUTTON_TEXT ) > 0 && dlg.statusLabel.text.indexOf( "apply is broken" ) > 0, "the window says: " + dlg.statusLabel.text );
+         const reset = dlg.resetControls;
+         MLRTestAssert( work === dlg.reflections.analyse && reset === dlg.resetControls, "nothing is replaced for good" );
+         const last = MLRTestReadLog( dlg.runLog.path ).filter( q => q.e === "error" );
+         MLRTestAssert( last.length === 1 && last[0].where === "applyButton.onClick", "the window's log: " + JSON.stringify( last ) );
+         return told.join( "; " ) + "; " + recs[0].trace[0];
+      } );
+
+      MLRTestCheck( "reportMake (D447, D448): one file with the summary, this session's log, the earlier ones, the picture and the copy of the image; no folder in it; the window says where it is; nothing is started", () =>
+      {
+         MLRTestAssert( dlg.runDetection(), "detection failed: " + dlg.statusLabel.text );
+         dlg.setControl( "latticeAmount", 0.8 );
+         dlg.renderNow( false );
+         // a session that PixInsight ended in
+         const cut = folder + "/mlr-20260101-000000-MLRDlg_cut.jsonl";
+         File.writeTextFile( cut, JSON.stringify( { t: 0, e: "start", version: "1.0.0", kind: "dialog", at: "2026-01-01T00:00:00Z", image: { id: "cut", file: "D:/my images/cut.xisf" } } ) + "\n" +
+                                  JSON.stringify( { t: 3, e: "step", name: "Fitting the edges", step: "one" } ) + "\n" );
+         MLR_REPORT_FOLDER = out;
+         try
+         {
+            const win = dlg.makeReport();
+            MLRTestAssert( win.pictureCheck.checked && win.pictureCheck.enabled && !win.imageCheck.checked && win.imageCheck.enabled && !win.showButton.enabled, "the window at first" );
+            win.wordsBox.text = "The reflection at the lower left is still there. D:/my images/M42/a.xisf";
+            win.imageCheck.checked = true;
+            const T = new ElapsedTime;
+            const r = win.make();
+            const seconds = T.value;
+            MLRTestScreenshot( win, "report" );
+            MLRTestAssert( r !== null, win.statusText.text );
+            MLRTestAssert( File.exists( r.path ) && r.path.startsWith( out + "/MLR-report-" ) && (new FileInfo( r.path )).size === r.bytes, "the file " + r.path );
+            const names = r.files.map( f => f.name );
+            MLRTestAssert( names[0] === "summary.txt" && names[1] === "log-this-session.jsonl" && names.indexOf( "window.jpg" ) > 0 &&
+                           names.some( n => /^image-/.test( n ) ) && r.notes.length === 0, names.join( ", " ) + "; " + r.notes.join( "; " ) );
+            const s = r.summary;
+            for ( const t of [ "The reflection at the lower left is still there. a.xisf", TITLE + ", version " + VERSION, "Values, channel 0", "applyButton.onClick: Error: apply is broken",
+                               "detection (first) done", "latticeAmount 1 -> 0.8", "node tools/read-report.js" ] )
+               MLRTestAssert( s.indexOf( t ) >= 0, "not in the summary: " + t + "\n" + s );
+            MLRTestAssert( s.indexOf( ":/" ) < 0 && s.indexOf( ":\\" ) < 0, "a folder in the summary" );
+            const user = String( File.userName );
+            MLRTestAssert( user.length < 3 || s.toLowerCase().indexOf( user.toLowerCase() ) < 0, "the account's name in the summary" );
+            const log = r.files[1].bytes;
+            let text = "";
+            for ( let i = 0; i < log.length; ++i )
+               text += String.fromCharCode( log[i] );
+            const recs = text.trim().split( "\n" ).map( l => JSON.parse( l ) );
+            MLRTestAssert( recs.some( q => q.e === "state" && q.state.adjust.latticeAmount === 0.8 && q.state.detected ) && recs.some( q => q.e === "fitRecord" ) &&
+                           recs[recs.length - 1].by === "user" && text.indexOf( ":/" ) < 0, "the log of the report" );
+            MLRTestAssert( win.fileEdit.text === MLRRunLogNative( r.path ) && win.showButton.enabled && /^The report is ready \([0-9.]+ [KM]B\)/.test( win.statusText.text ), win.statusText.text );
+            return names.length + " files, " + (r.bytes/1048576).toFixed( 2 ) + " MB in " + seconds.toFixed( 1 ) + " s: " + names.join( ", " );
+         }
+         finally
+         {
+            MLR_REPORT_FOLDER = null;
+            File.remove( cut );
+         }
+      } );
+
+      MLRTestCheck( "reportRow (D447): Report a problem... stands beside Run log in the bottom row, nothing cut off at the smallest width", () =>
+      {
+         dlg.resize( dlg.minWidth, dlg.minHeight );
+         dlg.show();
+         CoreApplication.processEvents();
+         const cut = [ dlg.runLogButton, dlg.reportButton, dlg.quickStartButton, dlg.closeButton ].filter( b => b.width < b.font.width( b.text ) || b.position.x + b.width > dlg.width );
+         MLRTestScreenshot( dlg, "report-row" );
+         dlg.hide();
+         MLRTestAssert( cut.length === 0, "cut off: " + cut.map( b => b.text + " " + b.width ).join( ", " ) );
+         return dlg.width + " px wide";
+      } );
+   }
+   finally
+   {
+      dlg.endRunLog();
+      dlg.onClose();
+   }
 }
 
 // ----------------------------------------------------------------------------

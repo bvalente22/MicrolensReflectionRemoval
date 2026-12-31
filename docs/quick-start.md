@@ -116,4 +116,5 @@ If the bright star's glow is uneven in colour once red, green and blue are combi
 - **The two sections under Seldom needed** (All Reflections at Once, Geometry) are for the cases that the steps do not solve. The detection has already measured what they show.
 - **Not every ring or shadow is a reflection.** If the same shape lies at the same place in your other filters, or in a sky survey picture of the field, it is part of the sky and should stay.
 - **Be careful with the Shape sliders.** They can take away nebula that lies under a reflection.
+- **When something is wrong, report it.** Press **Report a problem...** at the bottom of the window before you close it, write what went wrong, and press **Make the report**. It puts one file on your desktop and shows you where to attach it. Nothing is sent by itself.
 - **Your own values stay.** Analyse and the edge fit do not overwrite what you set by hand. When you start the tool again on the same image, they are there again.

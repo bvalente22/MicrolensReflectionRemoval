@@ -33,6 +33,11 @@
  *    fitRecord  MLRRunRecordFit()       after an Apply (D330): every
  *                                       reflection as fitted and as applied
  *    note       MLRRunRecordNote()      the user's note, or the log's own
+ *    step       MLRRunRecordStep()      a long step begins (D449): the last
+ *                                       line when PixInsight ended in it
+ *    said       MLRRunRecordSaid()      what the window's status line says
+ *    error      MLRRunRecordError()     an error outside a button
+ *    state      MLRRunRecordState()     how all was set when a report was made
  *    end        MLRRunRecordEnd()       the whole adjust, the display, the
  *                                       render times
  *
@@ -62,9 +67,11 @@
 #define MLR_RUNLOG_MAX_FAILURES   3           // failed writes in a row that turn the log off
 #define MLR_RUNLOG_FORMAT         1
 #define MLR_RUNLOG_ID_MAX         40          // characters of the image id in the file name
+#define MLR_RUNLOG_TRACE_MOST     12          // functions of an error's stack that are kept
+#define MLR_RUNLOG_NAMES_MOST     150         // names of header keywords
 
 var MLR_RUNLOG_ABOUT = "MicrolensReflectionRemoval run log: one JSON record per line, t in seconds from the start; " +
-                       "kept on this computer only";
+                       "kept on this computer; nothing is sent";
 
 /*
  * The header values a log holds (D223): the keywords and properties that
@@ -333,6 +340,9 @@ function MLRRunRecordRanges( table )
  * preview ([ x0, y0, x1, y1 ] of a preview target) }, keywords
  * ([ { name, value } ]), properties ([ { id, value } ]), adjust (the
  * adjust the session starts with; written only when not at the defaults).
+ * D449, D450: tool (the script, where it is another than the main one: kind
+ * "glow", "compare"), computer, tools, history (the names of the image's
+ * steps), pixels (per channel: median, p01, p99, max, zero).
  */
 function MLRRunRecordStart( o )
 {
@@ -342,8 +352,12 @@ function MLRRunRecordStart( o )
       r.build = o.build;
    else
       r.dev = true;
+   r.tool = o.tool;
    r.pi = o.pi;
    r.platform = o.platform;
+   // D449: the computer, the star removal tools
+   r.computer = o.computer;
+   r.tools = o.tools;
    r.kind = o.kind;
    r.at = o.at;
    r.utcOffsetMin = o.utcOffsetMin;
@@ -351,9 +365,16 @@ function MLRRunRecordStart( o )
    r.image = { id: im.id, file: (typeof im.file === "string" && im.file.length > 0) ? im.file : null, width: im.width,
                height: im.height, channels: im.channels, preview: Array.isArray( im.preview ) ? im.preview.slice() : null };
    r.header = MLRRunRecordHeader( o.keywords, o.properties );
-   r.controls = MLRRunRecordRanges( MLR_ADJUST_RANGES );
-   r.reflection = MLRRunRecordRanges( MLR_REFLECTION_FIELDS );
-   r.floor = MLRRunRecordRanges( MLR_ADJUST_FLOOR_FIELDS );
+   // D449: a value the tool did not find may stand under another name
+   r.headerNames = MLRRunRecordNames( o.keywords );
+   r.history = o.history;
+   r.pixels = o.pixels;
+   if ( r.kind !== "glow" && r.kind !== "compare" )
+   {
+      r.controls = MLRRunRecordRanges( MLR_ADJUST_RANGES );
+      r.reflection = MLRRunRecordRanges( MLR_REFLECTION_FIELDS );
+      r.floor = MLRRunRecordRanges( MLR_ADJUST_FLOOR_FIELDS );
+   }
    if ( o.adjust !== undefined && o.adjust !== null )
    {
       const text = MLRAdjustToJSON( o.adjust );
@@ -488,8 +509,8 @@ function MLRRunRecordDetect( o )
    const r = { e: "detect", how: o.how, ok: o.ok === true };
    if ( o.cancelled === true )
       r.cancelled = true;
-   else if ( o.error !== undefined && o.error !== null )
-      r.error = String( o.error );
+   else
+      MLRRunRecordFault( r, o.error );
    if ( !r.ok && Array.isArray( o.problems ) )
       r.problems = o.problems.map( String );
    r.seconds = o.seconds;
@@ -525,8 +546,7 @@ function MLRRunRecordAction( o )
       r.seconds = o.seconds;
    if ( o.cancelled === true )
       r.cancelled = true;
-   if ( o.error !== undefined && o.error !== null )
-      r.error = String( o.error );
+   MLRRunRecordFault( r, o.error );
    r.set = null;
    if ( o.found !== undefined && o.found !== null )
       r.found = o.found;
@@ -609,7 +629,7 @@ function MLRRunRecordApply( o )
    if ( res !== null && Array.isArray( res.problems ) && res.problems.length > 0 )
       r.problems = res.problems.map( String );
    else if ( o.error !== undefined && o.error !== null )
-      r.problems = [ String( o.error ) ];
+      MLRRunRecordFault( r, o.error ).problems = [ String( o.error ) ];
    r.mode = o.mode;
    if ( typeof o.mask === "string" )
       r.mask = o.mask;
@@ -819,6 +839,102 @@ function MLRRunRecordNote( text, by )
 }
 
 /*
+ * A text without the folders of the paths in it; the files' names stay, and so
+ * does an address on the network (https:...). A path is a drive or a server's
+ * name, or one of the usual folders of macOS and Linux, then folders up to the
+ * last separator; the folders may hold spaces.
+ */
+function MLRRunRecordNoFolders( text )
+{
+   return String( text ).replace( /\b[A-Za-z]:[\\\/](?:[^\\\/:*?"<>|\r\n]*[\\\/])*/g, "" )
+                        .replace( /(^|[^:\\\/\w])[\\\/]{2}[^\\\/\s:*?"<>|]+[\\\/](?:[^\\\/:*?"<>|\r\n]*[\\\/])*/g, "$1" )
+                        .replace( /(^|[\s"'(=,;])[\/](?:Users|home|Volumes|mnt|media|private|tmp|var|opt|root|data)[\/](?:[^\/:"<>|\r\n]*[\/])*/g, "$1" );
+}
+
+/*
+ * D449: where in the code an error was thrown: the functions of its stack,
+ * innermost first, each with its line and column, without the script's folder. []
+ * for a thrown text. PixInsight counts the lines of all the script's files
+ * joined, without the empty ones, and the columns from each line's first
+ * character: the function's name and the column lead to the place.
+ */
+function MLRRunRecordTrace( error )
+{
+   if ( error === null || error === undefined || typeof error.stack !== "string" )
+      return [];
+   const out = [];
+   for ( const line of error.stack.split( "\n" ) )
+   {
+      const m = /^\s*at (?:(.*?) \()?(?:.*?):([0-9]+):([0-9]+)\)?\s*$/.exec( line );
+      if ( m !== null && out.length < MLR_RUNLOG_TRACE_MOST )
+         out.push( ((m[1] !== undefined) ? m[1] : "(top)") + " " + m[2] + ":" + m[3] );
+   }
+   return out;
+}
+
+/*
+ * Puts an error (an Error, or a text; null: none) into a record: error, trace.
+ */
+function MLRRunRecordFault( r, error )
+{
+   if ( error === null || error === undefined )
+      return r;
+   r.error = MLRRunRecordNoFolders( error );
+   const trace = MLRRunRecordTrace( error );
+   if ( trace.length > 0 )
+      r.trace = trace;
+   return r;
+}
+
+/*
+ * An error that no button's record holds: where (the control and its event).
+ */
+function MLRRunRecordError( error, where )
+{
+   return MLRRunRecordFault( { e: "error", where: String( where ) }, (error !== null && error !== undefined) ? error : "unknown" );
+}
+
+/*
+ * A long step that begins: its title and what the busy display says of it.
+ */
+function MLRRunRecordStep( name, step )
+{
+   return { e: "step", name: String( name ), step: (step !== undefined && step !== null) ? String( step ) : null };
+}
+
+/*
+ * What the window said: place "status" (its status line; not written), or the
+ * part of it that said it.
+ */
+function MLRRunRecordSaid( text, place )
+{
+   return { e: "said", in: (place !== undefined && place !== "status") ? String( place ) : null, text: MLRRunRecordNoFolders( text ) };
+}
+
+/*
+ * D448: how everything was set when a report was made: a plain object.
+ */
+function MLRRunRecordState( state )
+{
+   return { e: "state", state: JSON.parse( JSON.stringify( state ) ) };
+}
+
+/*
+ * The names of an image's header keywords, once each, without their values.
+ */
+function MLRRunRecordNames( keywords )
+{
+   const out = [];
+   for ( const k of (keywords || []) )
+   {
+      const name = String( k.name ).toUpperCase();
+      if ( name.length > 0 && name !== "COMMENT" && name !== "HISTORY" && out.indexOf( name ) < 0 && out.length < MLR_RUNLOG_NAMES_MOST )
+         out.push( name );
+   }
+   return out;
+}
+
+/*
  * Per render kind (a draft render as "<kind> draft"): { count, median,
  * longest } of the dialog's latency list ([ { kind, seconds, draft } ]).
  */
@@ -847,7 +963,8 @@ function MLRRunRecordLatency( list )
  * session's adjust: written whole, as MLRAdjustToJSON() writes it),
  * analysisCurrent, display { view, preset, stretch, outlines, opacity,
  * presets, views }, latency (the dialog's list), counts (records per type,
- * this one included).
+ * this one included). state: a plain object in the adjust's place (the two
+ * smaller windows).
  */
 function MLRRunRecordEnd( o )
 {
@@ -857,7 +974,10 @@ function MLRRunRecordEnd( o )
    if ( o.cancelled === true )
       r.cancelled = true;
    r.seconds = o.seconds;
-   r.adjust = JSON.parse( MLRAdjustToJSON( (o.adjust !== undefined && o.adjust !== null) ? o.adjust : {} ) );
+   if ( o.state !== undefined )
+      r.state = JSON.parse( JSON.stringify( o.state ) );
+   else
+      r.adjust = JSON.parse( MLRAdjustToJSON( (o.adjust !== undefined && o.adjust !== null) ? o.adjust : {} ) );
    if ( o.analysisCurrent !== undefined && o.analysisCurrent !== null )
       r.analysisCurrent = o.analysisCurrent === true;
    if ( o.display !== undefined && o.display !== null )

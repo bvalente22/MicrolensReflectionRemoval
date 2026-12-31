@@ -45,6 +45,7 @@
 
 #include <pjsr/TextAlign.jsh>
 #include "MLRImageAccess.js"
+#include "MLRReportFile.js"
 #include "MLRStarRemoval.js"
 #include "../core/MLRAnimContrast.js"
 #include "../core/MLRAnimFrames.js"
@@ -234,19 +235,6 @@ function MLRAnimReadBytes( path )
 {
    const r = File.readFile( path );
    return new Uint8Array( (r.buffer !== undefined) ? r.buffer : r );
-}
-
-/*
- * Shows a folder in the system's file browser, without waiting for it.
- */
-function MLRAnimOpenFolder( folder )
-{
-   const p = new ExternalProcess;
-   // (Explorer takes a comma in a plain path for the end of it, but not in an address)
-   if ( CoreApplication.platform === "Windows" )
-      return p.startDetached( "explorer.exe", [ (folder.indexOf( "," ) < 0) ? File.unixPathToWindows( folder ) :
-                                                ((folder.startsWith( "//" ) ? "file:" : "file:///") + folder.replace( /[%#, ]/g, c => "%" + c.charCodeAt( 0 ).toString( 16 ).toUpperCase() )) ] );
-   return p.startDetached( (CoreApplication.platform === "macOS" || CoreApplication.platform === "MacOSX") ? "open" : "xdg-open", [ folder ] );
 }
 
 var MLRAnimSession = class

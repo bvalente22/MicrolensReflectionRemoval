@@ -1,0 +1,28 @@
+name: Question or idea
+description: How to do something, what a result means, or what you would like the scripts to do.
+labels: ["question"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        The **Help** button in each script's window opens its documentation: the steps in order, and every control.
+
+        Everybody can see this page and what you attach.
+  - type: dropdown
+    id: script
+    attributes:
+      label: Which script?
+      options:
+        - MicroLensReflection Removal
+        - MLR FixStarGlow
+        - MLR Compare
+        - All, or something else
+    validations:
+      required: true
+  - type: textarea
+    id: question
+    attributes:
+      label: Your question or idea
+      description: A picture often helps. If it is about a certain image, the file from Report a problem... in the script's window helps even more. Drag either into this field.
+    validations:
+      required: true

@@ -1572,6 +1572,7 @@ var MLRReflectionsPanel = class
    m_Tell( text, shown )
    {
       this.told = text;
+      this.dialog.runLog.said( text, "reflections" );
       this.summary.text = (shown !== undefined) ? shown : MLRReflectionsWrapped( text, MLR_REFLECTIONS_SUMMARY_CHARS );
       this.summary.toolTip = MLRTip( text );
    }
@@ -1709,6 +1710,7 @@ var MLRReflectionsPanel = class
       {
          // the detection stands without them
          state = String( x );
+         d.runLog.fault( x, "fitAfterDetection" );
          console.warningln( "<end><cbr>MLR: the fit of the edges failed: " + state );
       }
       // what the pattern came with: from the loaded settings, or from the
@@ -1739,7 +1741,7 @@ var MLRReflectionsPanel = class
       if ( state === "cancelled" )
          told.push( [ "", "The fit of the edges was cancelled: Fit edges does it." ] );
       else if ( state !== "done" )
-         told.push( [ "", "The edges could not be fitted: the reflections are drawn as detected." ] );
+         told.push( [ "", "The edges could not be fitted: the reflections are drawn as detected. Press Report a problem... so that it can be looked into." ] );
       if ( told.length > 0 )
          this.m_Tell( told.map( q => ((told.length > 1 && q[0].length > 0) ? q[0] + ": " : "") + q[1] ).join( " " ) );
       this.automaticText = this.told;

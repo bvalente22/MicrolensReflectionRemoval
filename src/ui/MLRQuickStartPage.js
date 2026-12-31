@@ -151,9 +151,11 @@ var MLR_QUICK_START_PAGE = [
    "for the cases that the steps do not solve. The detection has already measured what they show.</li><li><b>Not every ring ",
    "or shadow is a reflection.</b> If the same shape lies at the same place in your other filters, or in a sky survey ",
    "picture of the field, it is part of the sky and should stay.</li><li><b>Be careful with the Shape sliders.</b> They can ",
-   "take away nebula that lies under a reflection.</li><li><b>Your own values stay.</b> Analyse and the edge fit do not ",
-   "overwrite what you set by hand. When you start the tool again on the same image, they are there ",
-   "again.</li></ul></body></html>"
+   "take away nebula that lies under a reflection.</li><li><b>When something is wrong, report it.</b> Press <b>Report a ",
+   "problem...</b> at the bottom of the window before you close it, write what went wrong, and press <b>Make the ",
+   "report</b>. It puts one file on your desktop and shows you where to attach it. Nothing is sent by ",
+   "itself.</li><li><b>Your own values stay.</b> Analyse and the edge fit do not overwrite what you set by hand. When you ",
+   "start the tool again on the same image, they are there again.</li></ul></body></html>"
    // the end of the page
 ].join( "" );
 

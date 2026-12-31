@@ -24,18 +24,27 @@
  *    log.finish( build, adjust );   after it: build() makes the record
  *    log.fit( () => MLRRunLogFit( session, adjust, edges ) );   after an
  *                                   Apply that wrote (D330)
+ *    log.step( title, step );       a long step begins (D449)
+ *    log.said( text );              what the window says now: written with
+ *                                   the next record that is no change
+ *    log.fault( error, where );     an error no button's record holds
+ *    log.state( state );            how all is set (a report is made)
  *    log.end( fields, adjust );     once, when the session is over
+ *
+ * D447: a session is always recorded in memory (lines), so that a report can
+ * be made of it with the switch off too; saving says whether the lines go
+ * into a file as well.
  *
  * The folder: MLR_RUNLOG_FOLDER when a test names one; else
  * "MicrolensReflectionRemoval/logs" in the home folder, but only under the
  * shipped Settings prefix: under the tests' prefix with no folder named,
- * nothing is written (D223). The switch is <prefix>RunLog/Enabled, off when
- * it was never written (MLR_RUNLOG_DEFAULT; question 105, D285).
+ * nothing is written (D223). The switch is <prefix>RunLog/Enabled, on when
+ * it was never written (MLR_RUNLOG_DEFAULT; question 105, D285, D447).
  *
  * Never in the way (D219): MLRRunLog.write() is the only place that
  * touches the file (open, seek to the end, one line, close), inside try;
- * after three failures in a row the log is off for the session with one
- * console line. No method throws to its caller. MLRSession writes no log:
+ * after three failures in a row nothing more is saved in this session, with
+ * one console line. No method throws to its caller. MLRSession writes no log:
  * the dialog and MLRRunHeadless() own it (D222).
  */
 
@@ -61,10 +70,15 @@
 var MLR_RUNLOG_FOLDER = null;
 
 /*
- * The switch where it was never written: off (question 105, answered by the
- * owner 2026-12-08; D285). The PixInsight tests set it on.
+ * The switch where it was never written: on (the owner, 2026-12-30; D447: a
+ * problem is often noticed after the window was closed; off until then, D285).
  */
-var MLR_RUNLOG_DEFAULT = false;
+var MLR_RUNLOG_DEFAULT = true;
+
+#define MLR_RUNLOG_HISTORY_MOST   40    // steps of the image's history, the last ones
+#define MLR_RUNLOG_PIXEL_ROWS     48    // rows of the image its few numbers are taken from
+#define MLR_RUNLOG_PIXEL_STEP     3     // and every third pixel of them
+#define MLR_RUNLOG_ERROR_TIMES    3     // the same error is written this often in a session, then counted
 
 /*
  * The Settings prefix of the shipped tool: only under it is the home
@@ -91,7 +105,7 @@ function MLRRunLogEnabledKey()
 
 /*
  * The switch "Keep a run log of each session": as written, else
- * MLR_RUNLOG_DEFAULT (off).
+ * MLR_RUNLOG_DEFAULT.
  */
 function MLRRunLogEnabled()
 {
@@ -158,10 +172,80 @@ function MLRRunLogList( folder )
 }
 
 /*
- * The log of a session: always an object (a silent one when the log is off,
- * the folder is null or anything fails), so no caller tests for null.
- * o: kind ("dialog", "headless"), view (the target), adjust (the adjust the
- * session starts with), version (VERSION by default).
+ * The computer a session runs on (D449): the system, the processor's threads,
+ * the memory in GB, and the screen of dialog (null: none). No name of the user
+ * or the computer.
+ */
+function MLRRunLogComputer( dialog )
+{
+   const out = {};
+   const Take = ( key, f ) =>
+   {
+      try
+      {
+         out[key] = f();
+      }
+      catch ( x )
+      {
+      }
+   };
+   Take( "system", () => System.osName + " " + System.osVersion + " (" + System.kernelVersion + ", " + System.cpuArchitecture + ")" );
+   Take( "threads", () => System.cpuInfo().numberOfLogicalProcessors );
+   Take( "memoryGB", () => Math.round( System.physicalMemoryStatus().totalBytes/1073741824 ) );
+   Take( "freeGB", () => Math.round( 10*System.physicalMemoryStatus().availableBytes/1073741824 )/10 );
+   if ( dialog !== null && dialog !== undefined )
+   {
+      Take( "screen", () => [ dialog.availableScreenRect.width, dialog.availableScreenRect.height ] );
+      Take( "scale", () => dialog.displayPixelRatio );
+   }
+   return out;
+}
+
+/*
+ * A few numbers of an image, per channel, from some of its rows: whether it is
+ * linear, dark, clipped or padded with zeros (D449).
+ */
+function MLRRunLogPixels( image )
+{
+   const out = [];
+   try
+   {
+      const w = image.width;
+      const h = image.height;
+      const n = Math.min( h, MLR_RUNLOG_PIXEL_ROWS );
+      for ( let c = 0; c < Math.min( 3, image.numberOfNominalChannels ); ++c )
+      {
+         const a = new Float32Array( n*Math.ceil( w/MLR_RUNLOG_PIXEL_STEP ) );
+         let k = 0;
+         for ( let j = 0; j < n; ++j )
+         {
+            const y = Math.floor( (j + 0.5)*h/n );
+            const row = image.toFloat32Array( 0, y, w, y + 1, c );
+            for ( let i = j % MLR_RUNLOG_PIXEL_STEP; i < w; i += MLR_RUNLOG_PIXEL_STEP )
+               a[k++] = row[i];
+         }
+         const v = a.subarray( 0, k ).sort();
+         let zero = 0;
+         while ( zero < k && v[zero] <= 0 )
+            ++zero;
+         const At = q => v[Math.min( k - 1, Math.floor( q*k ) )];
+         out.push( { median: At( 0.5 ), p01: At( 0.01 ), p99: At( 0.99 ), max: v[k - 1], zero: Math.round( 1000*zero/k )/1000 } );
+      }
+   }
+   catch ( x )
+   {
+   }
+   return out;
+}
+
+/*
+ * The log of a session: always an object (nothing is saved when the log is
+ * off, the folder is null or anything fails), so no caller tests for null.
+ * o: kind ("dialog", "headless", "glow", "compare"), view (the target, or null),
+ * adjust (the adjust the session starts with), version (VERSION by default),
+ * tool (the script's name when it is not the main one), dialog (the window),
+ * text( state ) (the two smaller windows: their state as a text, compared as
+ * the adjust is; the adjust itself then stays out of the start record).
  */
 function MLRRunLogOpen( o )
 {
@@ -185,7 +269,9 @@ var MLRRunLog = class
    {
       this.folder = folder;
       this.path = null;
-      this.active = false;
+      this.active = true;      // records are taken
+      this.saving = false;     // and written into the file path
+      this.lines = [];
       this.failures = 0;
       this.bytes = 0;
       this.full = false;
@@ -197,13 +283,41 @@ var MLRRunLog = class
       this.ended = false;
       this.offLine = null;
       this.m_Via = null;
+      this.m_Said = {};        // by place: the text shown, not written yet
+      this.m_LastSaid = {};
+      this.m_Errors = {};
+      this.m_LastError = null;
       this.T = new ElapsedTime;
-      if ( folder === null || !enabled )
-         return;
+      // (the two smaller windows compare a plain object of their own)
+      this.m_Text = (typeof o.text === "function") ? o.text : MLRAdjustToJSON;
+      const view = (o.view !== undefined && o.view !== null) ? o.view : null;
+      const main = (view !== null && view.isPreview) ? view.window.mainView : view;
+      const d = new Date;
+      this.m_Opened = { d, id: (main !== null) ? main.id : (o.kind || "image"), at: d.toISOString() };
+      this.written = this.m_Text( o.adjust || {} );
+      if ( folder !== null && enabled )
+         this.m_Open();
       try
       {
-         const view = o.view;
-         const main = view.isPreview ? view.window.mainView : view;
+         this.write( MLRRunLogStartRecord( o, view, main, d ) );
+      }
+      catch ( x )
+      {
+         this.write( { e: "start", kind: o.kind || "dialog", version: VERSION, error: String( x ) } );
+      }
+      if ( this.saving )
+         console.writeln( "<end><cbr>" + (o.tool || "MicroLensReflection Removal") + ": this session's run log is " + MLRRunLogNative( this.path ) );
+   }
+
+   /*
+    * Finds a name for the file, in the folder, after the oldest logs beyond the
+    * limits are gone (question 108).
+    */
+   m_Open()
+   {
+      try
+      {
+         const folder = this.folder;
          try
          {
             if ( !File.directoryExists( folder ) )
@@ -212,7 +326,6 @@ var MLRRunLog = class
          catch ( x )
          {
          }
-         // the oldest logs beyond the limits (question 108), then the name
          const list = MLRRunLogList( folder );
          const pruned = MLRRunLogPrune( list, MLR_RUNLOG_KEEP_FILES, MLR_RUNLOG_KEEP_BYTES );
          for ( const name of pruned )
@@ -223,20 +336,49 @@ var MLRRunLog = class
             catch ( x )
             {
             }
-         const d = new Date;
+         const d = this.m_Opened.d;
          const name = MLRRunLogFileName( { year: d.getFullYear(), month: d.getMonth() + 1, day: d.getDate(), hours: d.getHours(),
-                                           minutes: d.getMinutes(), seconds: d.getSeconds() }, main.id,
+                                           minutes: d.getMinutes(), seconds: d.getSeconds() }, this.m_Opened.id,
                                          list.map( f => f.name ).filter( n => pruned.indexOf( n ) < 0 ) );
          this.path = folder + "/" + name;
-         this.active = true;
-         this.written = MLRAdjustToJSON( o.adjust || {} );
-         if ( this.write( MLRRunLogStartRecord( o, view, main, d ) ) )
-            console.writeln( "<end><cbr>MicroLensReflection Removal: this session's run log is " + MLRRunLogNative( this.path ) );
+         this.saving = true;
       }
       catch ( x )
       {
+         this.saving = true;
          this.m_Failed();
       }
+   }
+
+   /*
+    * The switch ticked while a session runs: what was recorded so far goes into
+    * a file, and all that follows.
+    */
+   save()
+   {
+      MLRRunLogSetEnabled( true );
+      if ( this.saving || this.folder === null || this.ended )
+         return this.saving;
+      const lines = this.lines.slice();
+      this.failures = 0;
+      if ( this.path === null )
+         this.m_Open();
+      else
+      {
+         // (stopped and ticked again: the file is written anew, whole)
+         this.saving = true;
+         try
+         {
+            File.remove( this.path );
+         }
+         catch ( x )
+         {
+         }
+      }
+      for ( const line of lines )
+         if ( this.saving && !this.m_Save( line ) )
+            this.m_Failed();
+      return this.saving;
    }
 
    m_Time()
@@ -247,9 +389,9 @@ var MLRRunLog = class
    m_Failed()
    {
       ++this.failures;
-      if ( this.active && this.failures >= MLR_RUNLOG_MAX_FAILURES )
+      if ( this.saving && this.failures >= MLR_RUNLOG_MAX_FAILURES )
       {
-         this.active = false;
+         this.saving = false;
          this.offLine = "the run log could not be written; this session is not logged";
          try
          {
@@ -263,15 +405,24 @@ var MLRRunLog = class
    }
 
    /*
-    * Appends one record (with its time) as one line. The only place that
-    * touches the file. Returns true when the line was written. Past
-    * MLR_RUNLOG_MAX_BYTES only apply and end are written, after a note.
+    * Takes one record (with its time) as one line, and appends it to the file.
+    * Returns true when it was taken. Past MLR_RUNLOG_MAX_BYTES only apply,
+    * end and what a report adds are taken, after a note.
     */
    write( record )
    {
       if ( !this.active || record === null || record === undefined )
          return false;
-      if ( this.full && record.e !== "apply" && record.e !== "end" )
+      // (a slider moves the status line's text along: only the last one counts)
+      if ( record.e !== "change" && record.e !== "said" )
+         for ( const place of Object.keys( this.m_Said ) )
+         {
+            const said = this.m_Said[place];
+            delete this.m_Said[place];
+            this.m_LastSaid[place] = said.text;
+            this.write( Object.assign( { t: said.t }, MLRRunRecordSaid( said.text, place ) ) );
+         }
+      if ( this.full && [ "apply", "end", "state", "note", "error" ].indexOf( record.e ) < 0 )
          return false;
       if ( !this.m_Append( record ) )
          return false;
@@ -286,10 +437,30 @@ var MLRRunLog = class
 
    m_Append( record )
    {
-      let f = null;
       try
       {
          const line = MLRRunRecordLine( Object.assign( { t: this.m_Time() }, record ) );
+         this.lines.push( line );
+         this.bytes += line.length + 1;
+         this.counts[record.e] = (this.counts[record.e] || 0) + 1;
+         if ( this.saving && !this.m_Save( line ) )
+            this.m_Failed();
+         return true;
+      }
+      catch ( x )
+      {
+         return false;
+      }
+   }
+
+   /*
+    * The only place that touches the file: one line at its end.
+    */
+   m_Save( line )
+   {
+      let f = null;
+      try
+      {
          f = new File;
          f.openOrCreate( this.path );
          f.seekEnd();
@@ -297,8 +468,6 @@ var MLRRunLog = class
          f.close();
          f = null;
          this.failures = 0;
-         this.bytes += line.length + 1;
-         this.counts[record.e] = (this.counts[record.e] || 0) + 1;
          return true;
       }
       catch ( x )
@@ -311,9 +480,70 @@ var MLRRunLog = class
             catch ( y )
             {
             }
-         this.m_Failed();
          return false;
       }
+   }
+
+   /*
+    * D449: a long step begins. Written at once: when PixInsight ends in it,
+    * this is the log's last line.
+    */
+   step( title, step )
+   {
+      this.write( MLRRunRecordStep( title, step ) );
+   }
+
+   /*
+    * What the window says now, in its status line (place: none) or elsewhere.
+    */
+   said( text, place )
+   {
+      const t = String( text );
+      const at = place || "status";
+      if ( t.length > 0 && t !== this.m_LastSaid[at] )
+         this.m_Said[at] = { text: t, t: this.m_Time() };
+      else
+         delete this.m_Said[at];
+   }
+
+   /*
+    * An error that reached a control's event (where): once, whoever tells it;
+    * one that comes again and again (a paint) a few times, then no more. Returns
+    * true when it was not told before.
+    */
+   fault( error, where )
+   {
+      if ( error !== null && typeof error === "object" )
+      {
+         if ( error === this.m_LastError )
+            return false;
+         this.m_LastError = error;
+      }
+      const key = String( error );
+      this.m_Errors[key] = (this.m_Errors[key] || 0) + 1;
+      if ( this.m_Errors[key] <= MLR_RUNLOG_ERROR_TIMES )
+         this.write( MLRRunRecordError( error, where ) );
+      return true;
+   }
+
+   /*
+    * An error that a button's record holds: not written again by the event.
+    */
+   told( error )
+   {
+      this.m_LastError = error;
+   }
+
+   /*
+    * D448: a report is made: the change that is pending, how all is set (a
+    * plain object), the user's words.
+    */
+   report( state, words, adjust )
+   {
+      this.flush( adjust );
+      this.write( MLRRunRecordState( state ) );
+      if ( typeof words === "string" && words.trim().length > 0 )
+         this.write( MLRRunRecordNote( words.trim(), "user" ) );
    }
 
    /*
@@ -337,7 +567,7 @@ var MLRRunLog = class
       try
       {
          const before = this.pending;
-         this.pending = MLRRunRecordFold( this.pending, this.written, MLRAdjustToJSON( adjust ), this.m_Time(), this.m_Via );
+         this.pending = MLRRunRecordFold( this.pending, this.written, this.m_Text( adjust ), this.m_Time(), this.m_Via );
          this.m_Via = null;
          return this.pending !== before;
       }
@@ -407,7 +637,7 @@ var MLRRunLog = class
          return;
       try
       {
-         const text = MLRAdjustToJSON( (adjust !== undefined && adjust !== null) ? adjust : {} );
+         const text = this.m_Text( (adjust !== undefined && adjust !== null) ? adjust : {} );
          const set = MLRRunRecordDiff( this.written, text );
          const r = (typeof build === "function") ? build( set.length > 0 ) : build;
          if ( r === null || r === undefined )
@@ -478,17 +708,17 @@ var MLRRunLog = class
    }
 
    /*
-    * The switch unticked: an action "logOff", then nothing more this
-    * session; the switch stored.
+    * The switch unticked: an action "logOff", then nothing more is saved in
+    * this session; the switch stored.
     */
    stop( adjust )
    {
       MLRRunLogSetEnabled( false );
-      if ( !this.active )
+      if ( !this.saving )
          return;
       this.begin( adjust );
       this.finish( () => MLRRunRecordAction( { name: "logOff" } ), adjust );
-      this.active = false;
+      this.saving = false;
       this.stopped = true;
    }
 
@@ -509,9 +739,9 @@ var MLRRunLog = class
          this.flush( adjust );
          const counts = Object.assign( {}, this.counts );
          counts.end = (counts.end || 0) + 1;
-         const ok = this.write( MLRRunRecordEnd( Object.assign( {}, fields || {}, { adjust, counts,
+         this.write( MLRRunRecordEnd( Object.assign( {}, fields || {}, (this.m_Text === MLRAdjustToJSON) ? { adjust } : { state: adjust || {} }, { counts,
                                                                 seconds: Math.round( 10*this.T.value )/10 } ) ) );
-         if ( ok )
+         if ( this.saving )
             console.writeln( "<end><cbr>MicroLensReflection Removal: the run log of this session is " + MLRRunLogNative( this.path ) );
       }
       catch ( x )
@@ -565,7 +795,7 @@ function MLRRunLogStartRecord( o, view, main, d )
    {
    }
    let preview = null;
-   if ( view.isPreview )
+   if ( view !== null && view.isPreview )
       try
       {
          const r = view.window.previewRect( view );
@@ -584,13 +814,26 @@ function MLRRunLogStartRecord( o, view, main, d )
    catch ( x )
    {
    }
-   const image = main.image;
+   let history = [];
+   let tools;
+   try
+   {
+      if ( main !== null )
+         history = MLRViewHistory( main );
+      if ( typeof MLRStarTools === "function" )
+         tools = MLRStarTools();
+   }
+   catch ( x )
+   {
+   }
+   const image = (main !== null) ? main.image : { width: 0, height: 0, numberOfChannels: 0 };
    return MLRRunRecordStart( {
-      version: (o.version !== undefined) ? o.version : VERSION, build: MLR_BUILD,
-      pi: CoreApplication.versionMajor + "." + CoreApplication.versionMinor + "." + CoreApplication.versionRelease,
-      platform: String( CoreApplication.platform ), kind: o.kind || "dialog", at: d.toISOString().replace( /\.[0-9]+Z$/, "Z" ),
+      version: (o.version !== undefined) ? o.version : VERSION, build: MLR_BUILD, tool: o.tool,
+      pi: CoreApplication.versionMajor + "." + CoreApplication.versionMinor + "." + CoreApplication.versionRelease + " (" + CoreApplication.versionBuild + ")",
+      platform: String( CoreApplication.platform ), computer: MLRRunLogComputer( o.dialog ), tools, history: history.slice( -MLR_RUNLOG_HISTORY_MOST ),
+      pixels: (main !== null) ? MLRRunLogPixels( image ) : [], kind: o.kind || "dialog", at: d.toISOString().replace( /\.[0-9]+Z$/, "Z" ),
       utcOffsetMin: -d.getTimezoneOffset(),
-      image: { id: main.id, file: (file !== null) ? file.replace( /\\/g, "/" ) : null, width: image.width, height: image.height,
+      image: (main === null) ? null : { id: main.id, file: (file !== null) ? file.replace( /\\/g, "/" ) : null, width: image.width, height: image.height,
                channels: image.numberOfChannels, preview },
       keywords, properties, adjust: o.adjust || null } );
 }

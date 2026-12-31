@@ -1,0 +1,5 @@
+blank_issues_enabled: false
+contact_links:
+  - name: User guide
+    url: https://github.com/bvalente22/MicrolensReflectionRemoval/blob/main/docs/user-guide.md
+    about: Every control and every message of MicroLensReflection Removal. The Help button in the script opens the same guide.

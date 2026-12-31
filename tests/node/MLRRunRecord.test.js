@@ -233,8 +233,10 @@ Test( "runLogStart: the plain version, the build of a published copy, dev withou
    const allowed = R.MLR_RUNLOG_HEADER_KEYWORDS.concat( R.MLR_RUNLOG_HEADER_PROPERTIES );
    for ( const k of Object.keys( s.header ) )
       assert.ok( allowed.indexOf( k ) >= 0, k );
-   const line = R.MLRRunRecordLine( R.MLRRunRecordStart( StartInput() ) );
-   assert.ok( !/SITELAT|SITELONG|OBSERVER|Person|Latitude|DATE-OBS/.test( line ), line );
+   // D449: the other keywords by name alone
+   const line = R.MLRRunRecordLine( Object.assign( R.MLRRunRecordStart( StartInput() ), { headerNames: null } ) );
+   assert.ok( !/SITELAT|SITELONG|OBSERVER|Person|Latitude|DATE-OBS|-31|-70 46|2026-01/.test( line ), line );
+   assert.deepEqual( s.headerNames, [ "FILTER", "XPIXSZ", "XBINNING", "FOCALLEN", "OBJECT", "SITELAT", "SITELONG", "OBSERVER", "DATE-OBS" ] );
    assert.deepEqual( s.image, { id: "master_SII", file: "D:/images/M42/master_SII.xisf", width: 9576, height: 6388, channels: 1 } );
    // an image never saved, a preview's rectangle
    const p = JSON.parse( R.MLRRunRecordLine( R.MLRRunRecordStart( StartInput( {
@@ -246,6 +248,33 @@ Test( "runLogStart: the plain version, the build of a published copy, dev withou
    assert.ok( !("adjust" in Plain( R.MLRRunRecordStart( StartInput( { adjust: {} } ) ) ) ) );
    assert.deepEqual( Plain( R.MLRRunRecordStart( StartInput( { adjust: { latticeAmount: 0.8 } } ) ) ).adjust,
                      JSON.parse( Text( { latticeAmount: 0.8 } ) ) );
+} );
+
+Test( "runLogStart (D449, D450): the computer, the star removal tools, the history and the few numbers of the pixels; of another script its name and no tables of controls", () =>
+{
+   const given = { tool: "MLR Compare", computer: { system: "Windows 11", threads: 32 }, tools: [ "StarNet2" ], history: [ "ImageIntegration" ],
+                   pixels: [ { median: 0.01, max: 1 } ], kind: "compare" };
+   const s = JSON.parse( R.MLRRunRecordLine( R.MLRRunRecordStart( StartInput( given ) ) ) );
+   for ( const key of Object.keys( given ) )
+      assert.deepEqual( s[key], given[key], key );
+   assert.ok( !("controls" in s) && !("reflection" in s) && !("floor" in s) );
+} );
+
+Test( "D449: an error's record says what and where: the functions of its stack with their lines, without a folder; a text has none; a step, what the window said, a state", () =>
+{
+   const error = new Error( "no such thing: D:/Images of mine/M42/a b.xisf" );
+   error.stack = "Error: no such thing\n    at MLRTest.work (C:/Users/someone/src/ui/MLRDialog.js:120:7)\n    at MLRDialog.js:9:1\n    at Object.fn (file:///C:/a/b.js:3:4)";
+   const r = Plain( R.MLRRunRecordError( error, "MLRDialog.applyButton.onClick" ) );
+   assert.deepEqual( r, { e: "error", where: "MLRDialog.applyButton.onClick", error: "Error: no such thing: a b.xisf", trace: [ "MLRTest.work 120:7", "(top) 9:1", "Object.fn 3:4" ] } );
+   assert.deepEqual( Plain( R.MLRRunRecordError( "a text", "x" ) ), { e: "error", where: "x", error: "a text" } );
+   assert.deepEqual( Plain( R.MLRRunRecordAction( { name: "fitEdges", error } ) ).trace, r.trace );
+   assert.equal( JSON.parse( R.MLRRunRecordLine( R.MLRRunRecordStep( "Detecting", "step 2 of 9" ) ) ).step, "step 2 of 9" );
+   assert.equal( R.MLRRunRecordSaid( "Read \\\\nas\\my images\\x.log; see https://a.b/c/d", "reflections" ).text, "Read x.log; see https://a.b/c/d" );
+   assert.equal( R.MLRRunRecordNoFolders( "Read /home/me/my logs/y.log" ), "Read y.log" );
+   assert.ok( !("in" in JSON.parse( R.MLRRunRecordLine( R.MLRRunRecordSaid( "x", "status" ) ) )) );
+   assert.deepEqual( Plain( R.MLRRunRecordState( { a: [ 1 ] } ) ), { e: "state", state: { a: [ 1 ] } } );
+   const end = Plain( R.MLRRunRecordEnd( { outcome: "closed", state: { frames: [] }, counts: {} } ) );
+   assert.ok( !("adjust" in end) && Array.isArray( end.state.frames ) );
 } );
 
 // ----------------------------------------------------------------------------

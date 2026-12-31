@@ -1104,6 +1104,71 @@ function Synthetic()
       d.closeButton.onClick();
       Assert( d.closed && !d.visible, "not closed" );
    } );
+   Check( "Report a problem... (D447, D450): the session's own log, an error in a control told by the window, the report on the image as it is", () =>
+   {
+      const folder = s_OutDir + "/compare-report";
+      if ( !File.directoryExists( folder ) )
+         File.createDirectory( folder, true );
+      for ( const f of File.searchDirectory( folder + "/*.*" ) )
+         File.remove( f );
+      MLR_RUNLOG_FOLDER = folder;
+      MLR_REPORT_FOLDER = folder;
+      MLRRunLogSetEnabled( true );
+      let d = null;
+      try
+      {
+         d = new MLRCompareDialog( { auto: false } );
+         d.start();
+         d.addImages( [ "ba_before", "ba_after" ] );
+         d.refresh();
+         d.setOwnTime( 2 );
+         const work = d.showHelp;
+         d.showHelp = () =>
+         {
+            throw new Error( "broken for the test" );
+         };
+         let thrown = "";
+         try
+         {
+            d.helpButton.onClick();
+         }
+         catch ( x )
+         {
+            thrown = String( x );
+         }
+         d.showHelp = work;
+         Assert( thrown.indexOf( "broken for the test" ) >= 0, "the error did not reach PixInsight" );
+         Assert( d.statusLabel.text.indexOf( MLR_REPORT_BUTTON_TEXT ) > 0, "the window says: " + d.statusLabel.text );
+         const window = d.makeReport();
+         window.wordsBox.text = "It is not as I expected.";
+         window.imageCheck.checked = window.imageCheck.enabled;
+         const r = window.make();
+         Assert( r !== null && File.exists( r.path ), window.statusText.text );
+         Shot( window, "compare-report" );
+         for ( const t of [ "It is not as I expected.", TITLE + ", version " + VERSION, "helpButton.onClick: Error: broken for the test", "begins: Looking at the open images", "addImages", "ba_before" ] )
+            Assert( r.summary.indexOf( t ) >= 0, "not in the summary: " + t + "\n" + r.summary );
+         Assert( r.summary.indexOf( ":/" ) < 0 && r.notes.length === 0, "a folder in the summary, or something left out: " + r.notes.join() );
+         const names = r.files.map( f => f.name ).filter( n => !/^mlr-/.test( n ) ).join( ", " );
+         Assert( names === "summary.txt, log-this-session.jsonl, window.jpg", names );
+         d.endRunLog();
+         d.m_Closing();
+         const lines = File.readTextFile( d.runLog.path ).trim().split( "\n" ).map( l => JSON.parse( l ) );
+         const types = lines.map( l => l.e );
+         Assert( types[0] === "start" && lines[0].tool === TITLE && lines[0].kind === "compare" && lines[0].controls === undefined && types[types.length - 1] === "end" &&
+                 lines[types.length - 1].state !== undefined && types.indexOf( "change" ) > 0 && types.indexOf( "step" ) > 0 && types.indexOf( "said" ) > 0, "the log: " + types.join( " " ) );
+         Assert( lines.every( l => JSON.stringify( l ).length < 6000 ), "a line of " + Math.max( ...lines.map( l => JSON.stringify( l ).length ) ) + " characters" );
+         Assert( !lines.some( l => l.e !== "start" && JSON.stringify( l ).indexOf( ":/" ) >= 0 ), "a folder in the log" );
+         return names + "; " + (r.bytes/1048576).toFixed( 2 ) + " MB; " + types.join( " " );
+      }
+      finally
+      {
+         MLRRunLogSetEnabled( false );
+         MLR_RUNLOG_FOLDER = null;
+         MLR_REPORT_FOLDER = null;
+         if ( d !== null && !d.closed )
+            d.m_Closing();
+      }
+   } );
    Check( "nothing stays behind in the temporary folder", () =>
    {
       const left = File.searchDirectory( File.systemTempDirectory + "/mlr_compare_*.webp" );
@@ -1201,6 +1266,7 @@ function Own( paths, starless )
 {
    s_OutDir = File.extractDrive( Runtime.jsArguments[0] ) + File.extractDirectory( Runtime.jsArguments[0] );
    MLR_PROFILE_SETTINGS_PREFIX = "MicrolensReflectionRemoval_Test/Compare/";
+   MLRRunLogSetEnabled( false );
    try
    {
       Settings.remove( MLRPersistenceKey( "Compare/State" ) );

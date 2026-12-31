@@ -24,6 +24,17 @@ D:/Bilder/
 D:/x.xisf
 C:/Users/someone/
 E:/…
+# made-up paths of the tests that take folders out of a report (a name with a space ends there)
+D:/Images$
+D:/my$
+D:/x/y.z
+C:/evil.txt
+C:/a/b.js
+C:/Users/x/a.js
+C:/Users/Some$
+/Users/x$
+/Users/someone
+/home/me$
 # a bare drive root, as the design and a test write it
 X:/$
 Z:/$

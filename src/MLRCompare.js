@@ -56,7 +56,15 @@ function main()
                        TITLE, StdIcon_Information, StdButton_Ok )).execute();
       return;
    }
-   (new MLRCompareDialog()).execute();
+   const dialog = new MLRCompareDialog();
+   try
+   {
+      dialog.execute();
+   }
+   finally
+   {
+      dialog.endRunLog();
+   }
 }
 
 #endif   // MLR_CORE_ONLY

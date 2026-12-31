@@ -33,6 +33,7 @@
 #include "MLRCompareHelpPage.js"
 #include "MLRControls.js"
 #include "MLRQuickStart.js"
+#include "MLRReportDialog.js"
 #include "../pi/MLRCompareSession.js"
 #include "../pi/MLRSession.js"
 
@@ -281,6 +282,9 @@ var MLRCompareDialog = class extends Dialog
       super();
       this.options = Object.assign( { auto: true }, options || {} );
       this.session = new MLRAnimSession();
+      // D450 (design 7.101): a log of this session, for Report a problem...
+      this.m_LogDepth = 0;
+      this.runLog = MLRRunLogOpen( { kind: "compare", tool: TITLE, view: null, dialog: this, text: s => JSON.stringify( s ) } );
       this.starTools = MLRStarTools();
       this.session.starTool = this.starTools[0] || "";
       this.session.onStars = q => this.m_ShowStarsBusy( q );
@@ -325,6 +329,31 @@ var MLRCompareDialog = class extends Dialog
       };
       this.m_RestoreState();
       this.m_ShowControls();
+      MLRReportGuard( this );
+   }
+
+   /*
+    * How all is set: what the log compares, and what the report tells.
+    */
+   logState()
+   {
+      const s = this.session;
+      return {
+         images: Object.assign( {}, ...s.images.map( q => ( { [q.id]: { width: q.width, height: q.height, channels: q.channels, linear: q.linear, stretched: q.screen !== null,
+                                                                              levels: q.stats.channels.map( c => [ c.med, c.sigma ] ) } } ) ) ),
+         frames: s.frames.map( f => Object.assign( {}, f ) ), look: Object.assign( {}, s.look ), region: s.region, longest: s.longest, seconds: s.seconds,
+         starTool: s.starTool, format: MLR_ANIM_FORMATS[this.formatCombo.currentItem].key, quality: this.qualityEdit.value, rounds: this.roundsEdit.value,
+         selected: this.selected.slice(), lookingAt: this.looking };
+   }
+
+   reportImage()
+   {
+      return null;
+   }
+
+   endRunLog()
+   {
+      this.runLog.end( { outcome: (this.lastFile !== null) ? "applied" : "closed", during: this.busy ? "working" : null }, this.logState() );
    }
 
    // -------------------------------------------------------------------------
@@ -652,7 +681,8 @@ var MLRCompareDialog = class extends Dialog
       this.closeButton.icon = this.scaledResource( ":/icons/close.png" );
       for ( const b of [ this.createButton, this.closeButton ] )
          b.setMinWidth( MLRButtonTextWidth( b ) + this.logicalPixelsToPhysical( 20 ) );
-      const buttons = this.m_Row( this.pageButton, this.versionLabel, null, this.helpButton, this.createButton, this.closeButton );
+      this.reportButton = MLRReportButton( this );
+      const buttons = this.m_Row( this.pageButton, this.reportButton, this.versionLabel, null, this.helpButton, this.createButton, this.closeButton );
 
       this.sizer = new VerticalSizer;
       this.sizer.margin = 8;
@@ -713,6 +743,7 @@ var MLRCompareDialog = class extends Dialog
    m_Run( title, fn )
    {
       const T = new ElapsedTime;
+      this.runLog.step( title, "" );
       const Show = label => this.preview.setBusy( [ title, MLR_ANIM_STEP_TEXTS[label] || "", MLRFormatElapsed( T.value ) + " elapsed" ] );
       this.busy = true;
       this.cancelRequested = false;
@@ -784,6 +815,7 @@ var MLRCompareDialog = class extends Dialog
     */
    changed( moving )
    {
+      this.m_Seen();
       if ( moving === true && this.settleTimer.isRunning )
          return;
       this.settleTimer.stop();
@@ -1266,6 +1298,7 @@ var MLRCompareDialog = class extends Dialog
       this.m_ShowFrames();
       this.m_ShowFrameText();
       this.m_Status( "" );
+      this.m_Seen();
    }
 
    /*
@@ -1405,6 +1438,7 @@ var MLRCompareDialog = class extends Dialog
       }
       catch ( x )
       {
+         this.runLog.fault( x, "create" );
          this.m_Status( "The file could not be written: " + ((x.message !== undefined) ? x.message : String( x )) );
          return null;
       }
@@ -1422,7 +1456,7 @@ var MLRCompareDialog = class extends Dialog
    {
       try
       {
-         MLRAnimOpenFolder( folder );
+         MLROpenFolder( folder );
       }
       catch ( x )
       {
@@ -1453,6 +1487,7 @@ var MLRCompareDialog = class extends Dialog
          }
       }
       this.statusLabel.text = text;
+      this.runLog.said( text );
    }
 
    /*
@@ -1562,6 +1597,16 @@ var MLRCompareDialog = class extends Dialog
       }
    }
 };
+
+Object.assign( MLRCompareDialog.prototype, MLR_REPORT_METHODS );
+MLRRunLogWrap( MLRCompareDialog.prototype, {
+   start: { name: "start", always: true },
+   addImages: { name: "addImages" },
+   addCorrection: { name: "addCorrection" },
+   lookAt: { name: "lookAt", info: ( d, a ) => ( { image: a[0] } ) },
+   create: { name: "create", always: true, info: ( d, a, r ) => (r !== null && r !== undefined) ?
+             { width: r.width, height: r.height, frames: r.frames, seconds: r.seconds, bytes: r.bytes } : { written: false } }
+} );
 
 #endif   // __MLRCompareDialog_js
 

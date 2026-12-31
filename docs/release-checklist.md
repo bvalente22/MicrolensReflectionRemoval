@@ -47,7 +47,7 @@ Each step names what it needs. An agent prepares the files and the commands and 
 
 - [ ] G2: the review of M9b.
 - [x] Questions 133 to 140 answered: the defaults (owner, 2026-12-06). Question 139's names (owner, 2026-12-08): the account `bvalente22`, the repository `MicrolensReflectionRemoval`.
-- [x] Question 105: the run log is off by default (owner, 2026-12-08; D285; first in `1.0.0-rc.3`).
+- [x] Question 105: the run log was off by default (owner, 2026-12-08; D285); it is on by default since 1.0.35 (owner, 2026-12-30; D447), so that a problem can be looked into.
 - [x] The whole test battery, called by the owner (`CLAUDE.md`, "Testing pace"): run at `9b3230c` (rc.2), 2026-12-06 to 2026-12-07. Only failures known before it are left; three tests and two scorers were fixed (`8d94e0c`, `c665644`, `842ab29`). The logs are in `tests/local/output/battery-9b3230c/` (local). Run again at `858e5c9` (D306 to D309), 2026-12-25, in parallel parts (2.5 hours): only the failures known before are left; one dialog test and three scorers were corrected (`09df55b`, `7d773c8`). Logs and the parallel runner: `tests/local/output/battery-858e5c9/` (local).
 - [ ] `docs/m10-checklist.md` checked by hand.
 - [ ] The documentation read: `docs/quick-start.md`, `docs/user-guide.md`, `docs/fixstarglow.md` and `docs/compare.md`, or the built pages `dist/doc/tree/scripts/MicrolensReflectionRemoval/MicrolensReflectionRemoval.html`, `dist/doc/tree/scripts/MLRFixStarGlow/MLRFixStarGlow.html` and `dist/doc/tree/scripts/MLRCompare/MLRCompare.html` opened from PixInsight's documentation browser after the sandbox install (step 5).
@@ -58,7 +58,7 @@ Each step names what it needs. An agent prepares the files and the commands and 
 - [ ] Send the developer's identifier, the public key and a contact address to PixInsight with **Script > Development > SubmitCPD**, under the Certified Developer rules.
 - [ ] Wait for the approval, and for a PixInsight update that carries the identity to users. Until then a package is **not signed**: PixInsight refuses a signature it cannot check, but it runs an unsigned script.
 
-- [ ] Say in the application that the tool uses the network for one thing: the sky survey pictures, by itself at a detection unless the user unticks the box, and on a click (D334, D340). The guide states what is asked for, where and what is kept ("What is kept on your computer"), as the rules want. The narrowband survey's licence is non-commercial (CC BY-NC-SA 4.0); the owner accepted that on 2026-12-26, and the window and the guide give the credit.
+- [ ] Say in the application that the tool uses the network for one thing: the sky survey pictures, by itself at a detection unless the user unticks the box, and on a click (D334, D340). The guide states what is asked for, where and what is kept ("What is kept on your computer"), as the rules want. Say too that the scripts keep a run log of each session in the home folder (a box switches it off), that **Report a problem...** writes one file on the desktop when the user asks for it, and that they start the system's file browser and web browser from that window and from MLR Compare; each script's page lists these places and programs. The narrowband survey's licence is non-commercial (CC BY-NC-SA 4.0); the owner accepted that on 2026-12-26, and the window and the guide give the credit.
 
 ### 3. Signing a release (D279)
 

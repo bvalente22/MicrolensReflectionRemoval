@@ -384,6 +384,68 @@ function Synthetic()
       d.m_Closing();
       return note;
    } );
+   Check( "Report a problem... (D447, D450): the session's own log, an error in a control told by the window, the report on the image as it is", () =>
+   {
+      const folder = s_OutDir + "/glow-report";
+      if ( !File.directoryExists( folder ) )
+         File.createDirectory( folder, true );
+      for ( const f of File.searchDirectory( folder + "/*.*" ) )
+         File.remove( f );
+      MLR_RUNLOG_FOLDER = folder;
+      MLR_REPORT_FOLDER = folder;
+      MLRRunLogSetEnabled( true );
+      let d = null;
+      try
+      {
+         d = new MLRGlowDialog( view, { auto: false, show: false } );
+         Assert( d.start(), "not started" );
+         d.setValue( "fade", 0.3 );
+         const work = d.showHelp;
+         d.showHelp = () =>
+         {
+            throw new Error( "broken for the test" );
+         };
+         let thrown = "";
+         try
+         {
+            d.helpButton.onClick();
+         }
+         catch ( x )
+         {
+            thrown = String( x );
+         }
+         d.showHelp = work;
+         Assert( thrown.indexOf( "broken for the test" ) >= 0, "the error did not reach PixInsight" );
+         Assert( d.statusLabel.text.indexOf( MLR_REPORT_BUTTON_TEXT ) > 0, "the window says: " + d.statusLabel.text );
+         const window = d.makeReport();
+         window.wordsBox.text = "It is not as I expected.";
+         window.imageCheck.checked = window.imageCheck.enabled;
+         const r = window.make();
+         Assert( r !== null && File.exists( r.path ), window.statusText.text );
+         Shot( window, "glow-report" );
+         for ( const t of [ "It is not as I expected.", TITLE + ", version " + VERSION, "helpButton.onClick: Error: broken for the test", "begins: Looking at the glow of the stars", "stars/S1/settings/fade 0 -> 0.3", "Values, channel 2" ] )
+            Assert( r.summary.indexOf( t ) >= 0, "not in the summary: " + t + "\n" + r.summary );
+         Assert( r.summary.indexOf( ":/" ) < 0 && r.notes.length === 0, "a folder in the summary, or something left out: " + r.notes.join() );
+         const names = r.files.map( f => f.name ).filter( n => !/^mlr-/.test( n ) ).join( ", " );
+         Assert( names === "summary.txt, log-this-session.jsonl, window.jpg, image-copy.mlr", names );
+         d.endRunLog();
+         d.m_Closing();
+         const lines = File.readTextFile( d.runLog.path ).trim().split( "\n" ).map( l => JSON.parse( l ) );
+         const types = lines.map( l => l.e );
+         Assert( types[0] === "start" && lines[0].tool === TITLE && lines[0].kind === "glow" && lines[0].controls === undefined && types[types.length - 1] === "end" &&
+                 lines[types.length - 1].state !== undefined && types.indexOf( "change" ) > 0 && types.indexOf( "step" ) > 0 && types.indexOf( "said" ) > 0, "the log: " + types.join( " " ) );
+         Assert( !lines.some( l => l.e !== "start" && JSON.stringify( l ).indexOf( ":/" ) >= 0 ), "a folder in the log" );
+         return names + "; " + (r.bytes/1048576).toFixed( 2 ) + " MB; " + types.join( " " );
+      }
+      finally
+      {
+         MLRRunLogSetEnabled( false );
+         MLR_RUNLOG_FOLDER = "";
+         MLR_REPORT_FOLDER = null;
+         if ( d !== null && !d.closed )
+            d.m_Closing();
+      }
+   } );
    Check( "images it cannot use: grey, stretched", () =>
    {
       Assert( (new MLRGlowSession( s.parts[0].mainView )).fault().indexOf( "not a colour image" ) > 0, "grey" );
@@ -440,6 +502,8 @@ function Own( file )
 function main_()
 {
    MLR_PROFILE_SETTINGS_PREFIX = "MicrolensReflectionRemoval_Test/";
+   // (never a log of the tests in the user's folder, which logs= reads)
+   MLRRunLogSetEnabled( false );
    s_OutDir = Runtime.jsArguments[0].replace( /\\/g, "/" ).replace( /\/[^\/]*$/, "" );
    let own = "";
    for ( const a of Runtime.jsArguments.slice( 2 ) )

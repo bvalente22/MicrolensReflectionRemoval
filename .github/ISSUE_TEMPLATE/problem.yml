@@ -1,0 +1,46 @@
+name: Problem
+description: Something went wrong, reflections were not found, or the result is not what you expected.
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        **Please attach the file that the script makes for this.** In the script's window press **Report a problem...**, best while the problem is still there, write what went wrong, and press **Make the report**. The file `MLR-report-....zip` is then on your desktop.
+
+        Everybody can see this page and what you attach. The file names your images, the object, your telescope and your camera. It holds no folders and no account name. It is a zip: open it to see what is inside.
+  - type: dropdown
+    id: script
+    attributes:
+      label: Which script?
+      options:
+        - MicroLensReflection Removal
+        - MLR FixStarGlow
+        - MLR Compare
+        - Installing or updating
+    validations:
+      required: true
+  - type: textarea
+    id: wrong
+    attributes:
+      label: What went wrong, and what did you expect?
+      description: Where in the image, if it can be seen there. The window shows the position (x, y) under the preview.
+      placeholder: The large ring at the upper left of the bright star (about x 2300, y 1450) is still there after the correction.
+    validations:
+      required: true
+  - type: textarea
+    id: report
+    attributes:
+      label: The report
+      description: Drag the file MLR-report-....zip into this field and wait until its name appears as a link. GitHub takes files up to 25 MB.
+    validations:
+      required: false
+  - type: textarea
+    id: without
+    attributes:
+      label: If you could not make a report
+      description: >-
+        The script's version (in the window's title) and PixInsight's, your system, and the red lines of the Process Console.
+        When the window does not open at all, you can attach the newest file of the folder MicrolensReflectionRemoval/logs in your home folder.
+        That file holds the name of the folder your image is in.
+    validations:
+      required: false

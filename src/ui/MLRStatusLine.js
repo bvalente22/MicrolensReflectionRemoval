@@ -58,6 +58,7 @@ var MLRStatusLine = class extends Control
       this.m_Text = "";
       this.details = "";
       this.open = false;
+      this.onSaid = null;        // told every text, whole (D449: the run log)
       const self = this;
 
       this.label = new Label( this );
@@ -106,6 +107,8 @@ var MLRStatusLine = class extends Control
       const first = text.split( "\n" )[0];
       const short = MLRStatusShort( first );
       this.m_Text = text;
+      if ( this.onSaid !== null )
+         this.onSaid( text );
       if ( short !== text )
          this.m_SetDetails( text );
       this.m_ShowShort( short );
@@ -114,6 +117,8 @@ var MLRStatusLine = class extends Control
    setResult( short, text )
    {
       this.m_Text = text;
+      if ( this.onSaid !== null )
+         this.onSaid( text );
       this.m_SetDetails( text );
       this.m_ShowShort( MLRStatusShort( short ) );
    }

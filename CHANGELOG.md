@@ -4,6 +4,21 @@ All notable changes to this project are documented here. The format follows [Kee
 
 Every copy that is handed out has the next number: 1.0.0, 1.0.1, 1.0.2. The number is in the title of the tool's window and beside the buttons at its bottom.
 
+## [1.0.35] - 2026-12-30
+
+### Added
+
+- **Report a problem...** (D448), a button at the bottom of all three windows. Write what went wrong and press **Make the report**: one file on your desktop then holds all that is needed to look into it: a summary, this session's log, up to three earlier logs, and a picture of the window. Folders, the name of your account and of your computer, and your place on Earth are left out. The window then shows the file and opens the page for problems and questions on GitHub, where you attach it yourself. **Nothing is sent by the script.**
+  - **Add a small copy of the image** (off at first; D451) puts in enough of the image to repeat the search for the reflections on it, in at most 24 MB. On the three real images it was tried on, the same pattern was found on the copy as on the image.
+  - It works with the run log switched off too: the session is then remembered only while the window is open.
+- **An error in any of the three windows is now said in the window** (D449). Until now it stood only on the Process Console, behind the window.
+- **MLR FixStarGlow and MLR Compare keep a run log too** (D450).
+
+### Changed
+
+- **The run log is on until you switch it off** (D447), so that a problem can be looked into after it happened. It was off until now. If you had switched it on or off yourself, that choice stays. The logs are text files in `MicrolensReflectionRemoval/logs` in your home folder. They stay on your computer, at most 200 of them or 20 MB. The button in the main window says whether it is on: **Run log (on)...**
+- **A log tells more** (D449): every step with its time, what the window said, errors with their place in the script, the computer, PixInsight's version, which star removal tools are installed, the names of the steps in the image's history and of its header keywords, and a few numbers that sum up its pixels.
+
 ## [1.0.34] - 2026-12-30
 
 ### Added

@@ -36,6 +36,7 @@
 #include "MLRGlowModel.js"
 #include "MLRPreview.js"
 #include "MLRQuickStart.js"
+#include "MLRReportDialog.js"
 #include "MLRStatusLine.js"
 #include "../pi/MLRGlowSession.js"
 #include "../pi/MLRSession.js"
@@ -84,6 +85,9 @@ var MLRGlowDialog = class extends Dialog
       super();
       this.options = Object.assign( { auto: true, saved: null }, options || {} );
       this.session = new MLRGlowSession( view );
+      // D450 (design 7.101): a log of this session, for Report a problem...
+      this.m_LogDepth = 0;
+      this.runLog = MLRRunLogOpen( { kind: "glow", tool: TITLE, view, dialog: this, text: s => JSON.stringify( s ) } );
       this.model = null;
       this.busy = false;
       this.cancelRequested = false;
@@ -120,6 +124,30 @@ var MLRGlowDialog = class extends Dialog
          return true;
       };
       this.m_RestoreState();
+      this.statusLabel.onSaid = text => this.runLog.said( text );
+      MLRReportGuard( this );
+   }
+
+   /*
+    * How all is set: what the log compares, and what the report tells.
+    */
+   logState()
+   {
+      const d = this.preview.display;
+      return {
+         stars: Object.assign( {}, ...this.session.rows.map( r => ( { [r.id]: { x: r.x, y: r.y, from: r.from, used: r.used, measured: r.glow !== null,
+                                                                                 fault: r.fault, settings: r.settings } } ) ) ),
+         shown: this.shown, view: this.preview.viewName, stretch: d.slider, balance: d.balance, colours: d.colours, inPlace: this.inPlaceRadio.checked };
+   }
+
+   reportImage()
+   {
+      return this.busy ? null : { view: this.session.view, channels: null };
+   }
+
+   endRunLog()
+   {
+      this.runLog.end( { outcome: (this.lastApply !== null) ? "applied" : "closed", during: this.busy ? "measuring" : null }, this.logState() );
    }
 
    // -------------------------------------------------------------------------
@@ -487,6 +515,8 @@ var MLRGlowDialog = class extends Dialog
       buttons.add( this.pageButton );
       this.resetButton = this.m_Button( this, "Reset to defaults", "Put every value of every star back to how it was at first.", () => this.resetValues() );
       buttons.add( this.resetButton );
+      this.reportButton = MLRReportButton( this );
+      buttons.add( this.reportButton );
       this.versionLabel = this.m_Label( this, "Version " + VERSION );
       buttons.add( this.versionLabel );
       buttons.addStretch();
@@ -567,6 +597,7 @@ var MLRGlowDialog = class extends Dialog
       {
          this.preview.setBusy( { lines: [ title, MLR_GLOW_STEP_TEXTS[label] || step ], phase: ++phase, footer: MLRFormatElapsed( T.value ) + " elapsed" } );
       };
+      this.runLog.step( title, "" );
       this.busy = true;
       this.cancelRequested = false;
       this.m_EnableControls();
@@ -758,6 +789,7 @@ var MLRGlowDialog = class extends Dialog
             this.preview.regenerate( true );
          }
          this.m_ShowValues();
+         this.m_Seen();
          return;
       }
       this.m_ShowValues();
@@ -799,6 +831,7 @@ var MLRGlowDialog = class extends Dialog
       this.m_ShowValues();
       this.m_Status( false );
       this.m_EnableControls();
+      this.m_Seen();
    }
 
    toggleStar()
@@ -1053,6 +1086,15 @@ var MLRGlowDialog = class extends Dialog
       }
    }
 };
+
+Object.assign( MLRGlowDialog.prototype, MLR_REPORT_METHODS );
+MLRRunLogWrap( MLRGlowDialog.prototype, {
+   start: { name: "start", always: true },
+   toggleStar: { name: "toggleStar" },
+   addStar: { name: "addStar", info: ( d, a ) => ( { x: Math.round( a[0] ), y: Math.round( a[1] ) } ) },
+   resetValues: { name: "resetValues" },
+   apply: { name: "apply", always: true, info: ( d, a, r ) => (r !== null && r !== undefined) ? { written: r.id } : { written: null } }
+} );
 
 /*
  * What a step is called while it runs (the heartbeat's labels).

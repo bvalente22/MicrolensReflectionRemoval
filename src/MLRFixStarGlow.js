@@ -105,7 +105,15 @@ function main()
       Say( fault );
       return;
    }
-   (new MLRGlowDialog( window.currentView, { saved: MLRGlowImportParameters() } )).execute();
+   const dialog = new MLRGlowDialog( window.currentView, { saved: MLRGlowImportParameters() } );
+   try
+   {
+      dialog.execute();
+   }
+   finally
+   {
+      dialog.endRunLog();
+   }
 }
 
 #endif   // MLR_CORE_ONLY

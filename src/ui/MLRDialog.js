@@ -86,6 +86,7 @@
 #include "MLRQuickStart.js"
 #include "MLRQuickStartPage.js"
 #include "MLRPlots.js"
+#include "MLRReportDialog.js"
 #include "MLRStatusLine.js"
 #include "../pi/MLRSession.js"
 #include "../pi/MLRStarRemoval.js"
@@ -555,7 +556,8 @@ var MLRDialog = class extends Dialog
       this.m_Closed = false;
       this.m_PresetCounts = {};
       this.m_ViewCounts = {};
-      this.runLog = MLRRunLogOpen( { kind: "dialog", view, adjust: o.adjust } );
+      this.runLog = MLRRunLogOpen( { kind: "dialog", view, adjust: o.adjust, dialog: this } );
+      this.m_StepSaid = "";
       this.model = null;
       this.detected = false;
       this.busy = false;
@@ -669,6 +671,7 @@ var MLRDialog = class extends Dialog
       // closed, read once the controls exist and before the first render
       this.m_State = MLRPersistenceLoadState();
       this.m_RestoreState( this.m_State );
+      this.statusLabel.onSaid = text => this.runLog.said( text );
       // D369: Ghost correction as it was last set, but for an icon's own
       if ( o.adjust === null || o.adjust === undefined )
          this.adjust = MLRAdjustSetGhosts( this.adjust, this.ghostsOn );
@@ -708,6 +711,8 @@ var MLRDialog = class extends Dialog
             this.m_Closing();
          return false;
       };
+      // D449: an error in any of them is told in the window and in the log
+      MLRReportGuard( this );
 
       if ( o.session !== null && o.session.result !== null )
          this.m_Detected();
@@ -2159,13 +2164,16 @@ var MLRDialog = class extends Dialog
       // M11q (design 7.34, D221): where this session's run log is (the
       // control is runLogButton: logButton is the stacking log's)
       this.runLogButton = new PushButton( this );
-      this.runLogButton.text = "Run log...";
+      this.runLogButton.text = MLRRunLogButtonText( this.runLog );
       this.runLogButton.toolTip = MLRTip( MLR_RUNLOG_BUTTON_TIP );
       this.runLogButton.onClick = function()
       {
          self.showRunLog();
       };
       buttons.add( this.runLogButton );
+      // D447 (design 7.101; the owner, 2026-12-30)
+      this.reportButton = MLRReportButton( this );
+      buttons.add( this.reportButton );
       // D331 (the owner, 2026-12-26): which version this is
       this.versionLabel = new Label( this );
       this.versionLabel.text = "Version " + VERSION;
@@ -3188,6 +3196,7 @@ var MLRDialog = class extends Dialog
          this.session.options.progress = null;
          this.session.options.heartbeat = null;
          this.busy = false;
+         this.m_StepSaid = "";
          this.preview.setBusy( null );
          this.windowTitle = this.baseTitle;
       }
@@ -3195,10 +3204,10 @@ var MLRDialog = class extends Dialog
       if ( error !== null )
       {
          const cancelled = MLRIsCancel( error );
-         this.m_DetectInfo = { cancelled, error: cancelled ? null : String( error ) };
+         this.m_DetectInfo = { cancelled, error: cancelled ? null : error };
          this.preview.message = cancelled ? "Detection cancelled." : "Detection failed.";
          this.statusLabel.text = cancelled ? "Detection cancelled. [Detect again] starts over; nothing was changed." :
-                                 "Detection failed: " + String( error );
+                                 "Detection failed: " + String( error ) + ". Press Report a problem... so that it can be looked into.";
          this.preview.update();
          this.m_EnableControls( false );
          this.m_ShowTrain();
@@ -3257,6 +3266,13 @@ var MLRDialog = class extends Dialog
    {
       const elapsed = MLRFormatElapsed( b.seconds );
       this.busyPhase = (this.busyPhase || 0) + 1;
+      // D449: each step in the log as it begins (not each of its rounds)
+      const key = b.title + "|" + String( b.step || "" ).replace( /[0-9]+/g, "#" );
+      if ( key !== this.m_StepSaid )
+      {
+         this.m_StepSaid = key;
+         this.runLog.step( b.title, b.step );
+      }
       // D385: Cancel in the box too, for what can be stopped: the button of
       // step 2 can be out of sight
       this.preview.setBusy( { lines: [ b.title, b.step, b.detail ], phase: this.busyPhase,
@@ -3311,6 +3327,7 @@ var MLRDialog = class extends Dialog
             this.cancelButton.enabled = false;
             console.abortEnabled = false;
          }
+         this.m_StepSaid = "";
          this.preview.setBusy( null );
          this.windowTitle = this.baseTitle;
       }
@@ -6686,6 +6703,8 @@ var MLRDialog = class extends Dialog
       }
       catch ( x )
       {
+         if ( !MLRIsCancel( x ) )
+            this.runLog.fault( x, "refitAmplitudes" );
          this.refitNote = "Refit amplitudes failed: " + String( x );
          this.m_UpdateStatus();
          return null;
@@ -6780,6 +6799,8 @@ var MLRDialog = class extends Dialog
          this.runLog.finish( () => MLRRunRecordApply( {
             result: r, mode, mask: this.maskCheck.checked ? maskMode : null, grid: this.gridCheck.checked,
             seconds: Math.round( 100*T.value )/100, error } ), this.adjust );
+         if ( error !== null )
+            this.runLog.told( error );
       }
       this.lastApply = r;
       if ( r !== null && r.ok )
@@ -7018,8 +7039,10 @@ var MLRDialog = class extends Dialog
             if ( !changed && found === null && error === null && spec.always !== true )
                return null;
             return MLRRunRecordAction( { name, info, seconds: (seconds >= 0.1) ? Math.round( 100*seconds )/100 : 0, cancelled,
-                                         error: (error !== null && !cancelled) ? String( error ) : null, found } );
+                                         error: cancelled ? null : error, found } );
          }, this.adjust );
+         if ( error !== null )
+            log.told( error );
       }
    }
 
@@ -7102,6 +7125,46 @@ var MLRDialog = class extends Dialog
    {
       const w = new MLRRunLogDialog( this );
       w.execute();
+      this.runLogButton.text = MLRRunLogButtonText( this.runLog );
+   }
+
+   /*
+    * D447 (design 7.101): Report a problem..., with the window as it is now.
+    * The numbers of the fit go into the log first, as at an Apply.
+    */
+   showReport()
+   {
+      this.makeReport().execute();
+      this.runLogButton.text = MLRRunLogButtonText( this.runLog );
+   }
+
+   makeReport()
+   {
+      return new MLRReportDialog( { script: TITLE, log: this.runLog, adjust: () => this.adjust, picture: MLRReportWindowPicture( this ),
+         state: () => this.reportState(), image: () => this.busy ? null : { view: this.session.view, channels: this.session.channels || null } } );
+   }
+
+   /*
+    * How everything is set and shown, for the report.
+    */
+   reportState()
+   {
+      if ( this.model !== null && !this.busy )
+         this.runLog.fit( () => MLRRunLogFit( this.session, this.adjust, this.reflections.edgesFound ) );
+      const d = this.preview.display;
+      const v = this.preview.view;
+      const h = this.preview.selected;
+      return {
+         detected: this.detected, running: this.busy, applied: this.m_Applied !== null, planOptions: this.session.options.plan,
+         display: { view: this.preview.viewName, stretch: d.slider, linked: d.linked === true, contrast: d.contrast,
+                    starless: (d.starless && this.stars !== null) ? this.stars.tool : null, outlines: this.outlineCheck.checked, zoomedTo: v },
+         selected: (h !== null && h !== undefined) ? { source: h.sourceId, kind: h.kind, part: h.part, key: h.key, label: h.label } : null, notes: [ this.starsNote, this.applyNote, this.loadNote, this.backNote, this.refitNote || "" ].filter( t => t.length > 0 ),
+         adjust: JSON.parse( MLRAdjustToJSON( this.adjust ) ) };
+   }
+
+   m_ShowFault( error )
+   {
+      this.statusLabel.text = MLR_REPORT_FAULT + "(" + error + ")";
    }
 
    /*
@@ -7906,6 +7969,9 @@ function MLRDialogDetailText( label )
    const t = MLR_DIALOG_DETAILS[label];
    return (t !== undefined) ? t : label;
 }
+
+MLRGuardWindows( [ MLRSaveProfileDialog, MLRProfilesDialog, MLRPlotsDialog, MLRLoadDialog, MLRFiltersDialog, MLRSurveysDialog, MLRSurveySourceDialog,
+                   MLRTextPromptDialog ] );
 
 #endif   // __MLRDialog_js
 

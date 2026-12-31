@@ -654,7 +654,7 @@ function Brief( s )
       if ( r.e === "detect" )
       {
          L.push( "Detect (" + r.how + ", " + at + "): " + (r.ok ? "ok" : (r.cancelled ? "cancelled" : "failed")) + ", " + N( r.seconds ) +
-                 " s" + (r.problems ? "; " + r.problems.join( "; " ) : "") + (r.error ? "; " + r.error : "") );
+                 " s" + (r.problems ? "; " + r.problems.join( "; " ) : "") );
          if ( r.settings )
             L.push( "   settings " + Compact( r.settings ) );
          if ( r.plan )
@@ -694,6 +694,9 @@ function Brief( s )
       }
       else if ( r.e === "note" )
          L.push( "Note by " + r.by + " (" + at + "): " + r.text );
+      // (D449; what the window said and the steps are in the file)
+      if ( r.error )
+         L.push( "ERROR (" + at + ") " + (r.where || r.name || r.e) + ": " + r.error + ((r.trace || []).length > 0 ? " at " + r.trace.slice( 0, 4 ).join( " < " ) : "") );
       for ( const [ p, from, to ] of (Array.isArray( r.set ) ? r.set : []) )
       {
          const m = merged.get( p ) || { from, records: 0, t0: r.t, by: [] };
@@ -722,10 +725,14 @@ function Brief( s )
          L.push( "   display " + Compact( e.display ) );
       if ( e.latency )
          L.push( "   renders " + Compact( e.latency ) );
-      L.push( "   adjust " + Compact( e.adjust || {} ) );
+      L.push( "   adjust " + Compact( e.adjust || e.state || {} ) );
    }
    else
-      L.push( "No end record: the session was cut short." );
+   {
+      const step = s.records.filter( r => r.e === "step" ).pop();
+      L.push( "No end record: the session was cut short" + ((step !== undefined && step === s.records[s.records.length - 1]) ?
+              " during \"" + step.name + "\"" + (step.step ? " (" + step.step + ")" : "") : "") + "." );
+   }
    return L.join( "\n" );
 }
 

@@ -73,9 +73,13 @@ Once it is, open **Resources > Updates > Manage Repositories** in PixInsight, pr
 
 **A test version by hand:** unzip it into a folder of your own, then in **Script > Feature Scripts...** press **Add** and choose the folder `src/scripts/MicrolensReflectionRemoval` inside it.
 
+## Questions and problems
+
+Press **Report a problem...** at the bottom of any of the three windows, best while the problem is still there. It makes one file on your desktop with the session's log, a summary and a picture of the window. Attach that file to a [GitHub issue](https://github.com/bvalente22/MicrolensReflectionRemoval/issues) and say what you expected. Nothing is sent by itself, and the file holds no folders and no account name. The user guide says [what is in it](docs/user-guide.md#report-a-problem).
+
 ## Network and files
 
-Only MicroLensReflection Removal uses the network, and for one thing: it downloads sky survey pictures of the field, which you can switch off. The user guide says [what is kept on your computer](docs/user-guide.md#what-is-kept-on-your-computer).
+Only MicroLensReflection Removal uses the network, and for one thing: it downloads sky survey pictures of the field, which you can switch off. All three keep a log of each session on your computer, which you can switch off too. The user guide says [what is kept on your computer](docs/user-guide.md#what-is-kept-on-your-computer).
 
 ## For developers
 
@@ -86,6 +90,8 @@ node tests/node/run.js --quick    # the quick set
 node tests/node/run.js            # every Node test
 node tests/node/run.js Numerics   # only test files whose name contains "Numerics"
 ```
+
+`node tools/read-report.js <file.zip>` prints the summary of a user's report and unpacks it; `node tools/read-run-logs.js --brief <file>` does the same for a single log.
 
 `tools/pjsr-node.js` handles the PJSR `#include`/`#define`/`#ifndef` directives and runs the core in a sandbox that holds only ECMAScript built-ins. The PixInsight suites run through `tools/run-pi.ps1` in a new, unattended PixInsight instance. Comments and the changelog cite design notes by number (`D306`, `design 7.45`); those notes are not published. A release is built by the steps in [`docs/release-checklist.md`](docs/release-checklist.md).
 

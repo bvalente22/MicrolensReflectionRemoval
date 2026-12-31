@@ -79,7 +79,7 @@ Later versions arrive the same way: **Check for Updates** offers them. An update
 7. **Choose the output:** **Create a new image** (the default: the corrected image opens in a new window named after yours with `_mlr` added, with your image's plate solution) or **Overwrite** your image. Tick **Mask** or **Pattern-offset grid** if you want those too.
 8. **Press Apply.** The image is written as the preview's After view shows it.
 
-The Process Console holds a report of what was found and removed. If you turned the run log on, the run is also logged on this computer (see "The run log").
+The Process Console holds a report of what was found and removed. The session is also logged on this computer, unless you turned that off (see "The run log"). If something is wrong, or you do not understand the result, press **Report a problem...** (see "Report a problem").
 
 ## The dialog, control by control
 
@@ -211,8 +211,9 @@ The box under the preview says in a sentence or two what was found and what to d
 - **The documentation icon**, the page beside the triangle, does the same as **Help**.
 - **Load settings...** brings back the adjustments of your last session, or of a process icon of this tool on the workspace (see "What the tool remembers").
 - **Reset to defaults** puts every option back to what it was the first time you ran the tool: the telescope on Auto, no WBPP log, no other filters, no areas left out, no adjustments, the display and the output as shipped. It also forgets the last session, and the telescope and the focal ratio remembered for this telescope. It asks first. The reflections that were found stay in view until you press **Detect again**. Your saved telescope profiles, the survey pictures and the run log's switch stay.
-- **Run log...** shows where the run logs are kept, and turns them on or off (see "The run log").
-- **Version** is the number of the copy you are running, also in the window's title. Every new copy has the next number; give it when you report something.
+- **Run log (on)...** or **Run log (off)...** shows where the run logs are kept, and turns them on or off (see "The run log"). The button says which of the two it is.
+- **Report a problem...** makes one file with everything that is needed to look into a problem. You attach it to a message yourself (see "Report a problem").
+- **Version** is the number of the copy you are running, also in the window's title. Every new copy has the next number. A report holds it.
 - **Help** opens the tool's documentation in PixInsight's documentation window: the quick start first, then this guide. When the documentation is not installed (a test version installed by hand), and while a search is running, it opens the quick start alone, in a window of its own; a running search goes on meanwhile. Either way, close that window to go on in the tool: PixInsight does not let two windows of a script work at the same time.
 - **Undo Apply** takes the last Apply back, when Keep open after Apply is ticked.
 - **Apply** writes the correction as the preview shows it, then closes the dialog (unless Keep open after Apply is ticked).
@@ -825,19 +826,21 @@ The steps and every control are on a page of its own: [MLR Compare](compare.md).
 
 ## The run log
 
-The tool can keep a log of each session: a text file of what it found on the image, what Analyse suggested, and every adjustment you make. The logs show where the defaults and the suggestions are wrong, from what is done after them, so that later versions can be tuned. **It is off until you turn it on** (see "Turning it on and off" below). **Nothing is sent anywhere**: the file stays on this computer.
+The three scripts keep a log of each session: a text file of what was found on the image, every step and every adjustment, and any error. When something goes wrong the log shows what happened, and **Report a problem...** puts it into the file that you send. The logs also show where the defaults and the suggestions are wrong, from what is done after them, so that later versions can be tuned. **It is on until you turn it off** (see "Turning it on and off" below). **Nothing is sent anywhere**: the file stays on this computer.
 
 **What is logged.**
 
-- The tool's version and PixInsight's; the image's name, its file's path, its size and channels.
+- The script's version and PixInsight's; the system, the number of processor cores, the memory and the screen's size; which star removal tools are installed.
+- The image's name, its file's path, its size and channels, the names of the steps in its history, the names of its header keywords, and a few numbers that sum up its pixels: the lowest, highest and median value, the noise, and how many pixels are at the top.
 - The header values the tool reads: the pixel size and binning, focal length, aperture, focal ratio, filter, camera and telescope names, the Bayer pattern, WBPP's crop, the pier side, and the object's name.
+- Every step of the work with its time, every message of the window, and every error with its place in the script.
 - What each detection found: the stars, the patterns and their fit, the centre reflections, the warnings; the settings it ran with (the Telescope row, the profile, the areas left out, the stacking log's numbers).
 - Each Analyse: every reflection's scores, what was measured and what was suggested.
 - Every change you make, as the value before and after, with the buttons you press and Apply's result.
 - For each Apply, one line (`fitRecord`) that sums up the correction: the optics as numbers, the size and place of the pattern, and for each reflection what the tool fitted, how well its light is known, and what you or Analyse set on it. The line holds numbers only. It has no image, object, telescope or camera name, no path and no place on the sky.
 - At the end, all the settings as a process icon would hold them, the view and stretch you ended with, and how long the previews took to draw.
 
-**What is not logged:** no pixels, no other header values (no site, no observer, no dates), and never the path of the stacking log.
+**What is not logged:** the image itself, any other header values (no site, no observer, no dates), and never the path of the stacking log.
 
 **Where.** One file per session, named for the time and the image (`mlr-20261204-213905-master_SII.jsonl`), in the folder `MicrolensReflectionRemoval/logs` in your home folder:
 
@@ -847,13 +850,39 @@ The tool can keep a log of each session: a text file of what it found on the ima
 
 While the log is on, the path of this session's log is also printed on the Process Console when the tool opens and when it closes, and a process icon dropped on an image writes a short log too: what was found and what was written.
 
-**The Run log window.** **Run log...** opens a small window with the folder and this session's file. The file's path is selected when the window opens, so **Ctrl+C** copies it (PixInsight scripts cannot use the clipboard themselves), for example to paste into a message. **Add a note** writes a few words of your own into the log with the time, such as "the ring of (1,0) still shows on the left": the log shows what you did, a note says whether you were happy with it.
+**The Run log window.** **Run log (on)...** opens a small window with the folder and this session's file. The file's path is selected when the window opens, so **Ctrl+C** copies it (PixInsight scripts cannot use the clipboard themselves), for example to paste into a message. **Add a note** writes a few words of your own into the log with the time, such as "the ring of (1,0) still shows on the left": the log shows what you did, a note says whether you were happy with it.
 
 **How long.** The newest 200 logs, or 20 MB of them, are kept; older ones are deleted when a session starts. One log stops growing at 1 MB (Apply and the end are still written). You can delete the folder, or any log in it, at any time.
 
-**Turning it on and off.** The log is off until you tick **Keep a run log of each session** in the Run log window; it then starts with the next session. Untick the box to stop it: the log stops at once and no later session writes one. The choice is kept for later sessions, on this computer.
+**Turning it on and off.** Untick **Keep a run log of each session** in the Run log window to stop it: the log stops at once, and no later session of any of the three scripts writes one. Tick it to have logs again: this session's log is then written too, from its start. The choice is kept for later sessions, on this computer. With the log off, the script still remembers the session while its window is open, so that **Report a problem...** can use it. That is forgotten when the window closes.
 
 The log only reads what the tool does: the corrected image is the same, to the last bit, with it on or off. If the file cannot be written (a full disk, a folder you may not write to), the tool says so once on the console and carries on without a log.
+
+## Report a problem
+
+Something went wrong, a reflection was not found, or the result is not what you expected? The file that **Report a problem...** makes is the best start for an answer: it shows what the script saw and did. The button is at the bottom of each of the three scripts' windows.
+
+1. **Press Report a problem... while the problem is there,** before you close the script. The file then holds the window as you see it.
+2. **Write what went wrong,** what you expected, and where in the image. "The large ring at the upper left of the star is still there" helps much more than "it does not work". The position under the preview (x, y) is a good way to say where.
+3. **Choose what goes in.** **Add a picture of the window** is ticked. **Add a small copy of the image** is not: tick it when reflections were not found, or were found in the wrong place, and you do not mind showing the image. The search can then be repeated on the copy. The file grows to as much as 24 MB with it.
+4. **Press Make the report.** One file, `MLR-report-<date>-<time>.zip`, is written on your desktop (in your home folder when there is no folder named Desktop), and its folder opens.
+5. **Press Open GitHub Issues,** choose **Problem**, and drag the file into the form. You need a GitHub account, which is free. The page is [Issues of MicrolensReflectionRemoval](https://github.com/bvalente22/MicrolensReflectionRemoval/issues).
+
+**Nothing is sent by the script.** It writes the file and opens the page in your web browser. What you attach is up to you.
+
+**Everybody can see what you attach there.** The file is a zip: open it to see what is inside.
+
+| File in the zip | What it holds |
+|---|---|
+| `summary.txt` | Your words, the script and the computer, the image, and what happened, in order |
+| `log-this-session.jsonl` | This session's run log, also when the log is off |
+| `mlr-<date>-<time>-<image>.jsonl` | The logs of up to three earlier sessions, when there are any: a problem often began there |
+| `window.jpg` | The window as it was, when the box is ticked |
+| `image-copy.mlr` | The small copy of the image, when the box is ticked: the image's brightness in cells of 8 by 8 pixels, and small pieces of it around the brightest stars |
+
+The names of your images (this session's and those of the earlier logs), the object, the telescope, the camera, the filter and your telescope profiles are in the file. Folders, your account's name, your computer's name and your place on Earth are left out. What you typed yourself and what can be read in the picture of the window stay as they are.
+
+**When the script's window does not open,** or PixInsight has closed itself, start the script again on any image and press **Report a problem...** there: the report takes the earlier session's log with it. When the window never opens, attach the newest file of the folder `MicrolensReflectionRemoval/logs` in your home folder (see "The run log") and copy the red lines of the Process Console into your message. That log is not cleaned: it holds the folder your image is in.
 
 ## Process icons, batches and the history
 
@@ -904,10 +933,11 @@ All this is kept in PixInsight's settings, by the PixInsight that was running: a
 
 ## What is kept on your computer
 
-The tool keeps four kinds of things, all on this computer only:
+The tool keeps five kinds of things, all on this computer only:
 
 - **In PixInsight's own settings,** under the tool's name: how the window looked, the last session's settings, where the last image, the WBPP log and the images of the other filters are on your disk, the telescope profiles you saved, the focal ratio and the telescope profile remembered for each telescope, what Fit edges measured of its hole and vanes, where MLStarExtraction's model file is (if you chose one), the address the survey pictures come from (if you changed it), whether they are used automatically, and whether the run log is kept (see "What the tool remembers"). Apart from those places on your disk they hold numbers and the names you typed: no image and no position in the sky. The places stay in PixInsight's settings: they are not in a process icon, an image's history, a run log or an exported profile. **Reset to defaults** removes them.
-- **In the folder `MicrolensReflectionRemoval/logs`** in your home folder: the run logs, one file per session, only once you have turned them on (see "The run log", which says what a log holds, how long logs are kept and how to turn them on and off).
+- **In the folder `MicrolensReflectionRemoval/logs`** in your home folder: the run logs of the three scripts, one file per session, until you turn them off (see "The run log", which says what a log holds, how long logs are kept and how to turn them on and off).
+- **On your desktop:** the file that **Make the report** writes, only when you press it (see "Report a problem"). It stays until you delete it. While it is made, the picture of the window lies for a moment in your system's folder for temporary files.
 - **In the folder `MicrolensReflectionRemoval/surveys`** in your home folder: the sky survey pictures that were downloaded. When they pass 500 MB together, the oldest are deleted. **Clear** in step 1 deletes them, and you can delete the folder at any time; the pictures are then downloaded again when they are needed.
 - **In the folder `MicrolensReflectionRemoval/cells`** in your home folder: small copies, without stars, of the images used with **Other filters**, and which reflections were found in them, so that the next session need not work them out again; and what **Find stacked reflections** measured in the exposures: the places, and the small differences of their stacks. The files hold no name of an image, an object or a folder. They are deleted after 30 days, and the oldest earlier when they pass 300 MB together. You can delete the folder at any time. When you change an image or the settings of the star removal tool, new copies are made by themselves. After an update of that tool, or when you give it another AI model, the copies it made before are used until they are 30 days old; delete the folder to have new ones at once.
 
@@ -915,7 +945,9 @@ It writes a file anywhere else only when you ask: an image you save, or the file
 
 **What it reads.** The image, its header, its properties and its processing history; when the history lists the exposures that went into a master and they are still on disk, the headers of those files (never their pixels); the WBPP log you choose with **Read WBPP log...**, and the same log and the images of the other filters again at the next start; and the exposures that this log names, their pixels too, only when you press **Find stacked reflections**.
 
-**When it uses the network.** Only for the sky survey pictures: at a detection of a plate solved image while **Use survey pictures automatically** is ticked, and when you press **Get pictures** in the window **Survey pictures**. The tool then asks a public service (hips2fits of the CDS in Strasbourg, or the address you set under **Source...**) for pictures of your field. The request holds the position and the size of the field and the survey's name, nothing about you, your image or your equipment. Pictures it has already are not asked for again. Untick the box, and it never connects by itself. Nothing else in the tool uses the network, and it starts no other program. (**Starless** runs the star removal tool that you installed in PixInsight, on your computer; what that tool does is up to its maker.) The run logs stay in their folder until you delete them; if you want to share one, for example to report a problem, you choose the file and send it yourself.
+**When it uses the network.** Only for the sky survey pictures: at a detection of a plate solved image while **Use survey pictures automatically** is ticked, and when you press **Get pictures** in the window **Survey pictures**. The tool then asks a public service (hips2fits of the CDS in Strasbourg, or the address you set under **Source...**) for pictures of your field. The request holds the position and the size of the field and the survey's name, nothing about you, your image or your equipment. Pictures it has already are not asked for again. Untick the box, and it never connects by itself. Nothing else in the tool uses the network. The run logs and the reports stay on your computer: you choose what you send, and send it yourself.
+
+**Which other programs it starts.** Two, both your system's own, and only from the window **Report a problem**: the file browser (File Explorer on Windows, Finder on macOS, the desktop's own on Linux) to show the report's folder, after **Make the report** and on **Show the file**; and your web browser, on **Open GitHub Issues**, with the address of that page and nothing else. (**Starless** runs the star removal tool that you installed in PixInsight, on your computer; what that tool does is up to its maker.)
 
 ## Messages
 
@@ -993,6 +1025,7 @@ The status line under the preview says what was found and what to do next; warni
 
 | Message | What it means |
 |---|---|
+| "Something went wrong in the script. Press Report a problem..." | An error in the script itself. The window stays open and your image is unchanged. Press **Report a problem...** right away: the report holds the place of the error. Then close the script and start it again. |
 | "open an image ... and run the script again" | No image was open. |
 | "the pixel pitch is unknown" | The image does not say its pixel size (the `XPIXSZ` keyword, or the XISF property), and no camera profile the tool knows matches its camera. Most capture programs write it. |
 | "the image is CFA (not debayered) data" | Debayer the image first. |

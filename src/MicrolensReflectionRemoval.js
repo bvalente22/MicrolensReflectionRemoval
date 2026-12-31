@@ -151,6 +151,7 @@ function MLRRunHeadless( view, corrected )
    let edges = false;
    try
    {
+      log.step( "Detecting the microlens pattern", "" );
       const failed = session.detect();
       if ( failed === null )
       {
@@ -204,6 +205,7 @@ function MLRRunHeadless( view, corrected )
       MLRRunHeadlessLogDetect( log, session, failed, T.value, kept );
       logged = true;
       const T1 = new ElapsedTime;
+      log.step( "Applying the correction", "" );
       r = (failed !== null) ? failed : session.writeOutputs( session.options );
       if ( failed === null )
          log.finish( () => MLRRunRecordApply( { result: r, mode: corrected, seconds: Math.round( 100*T1.value )/100 } ),
@@ -221,6 +223,7 @@ function MLRRunHeadless( view, corrected )
    {
       if ( !MLRIsCancel( x ) )
       {
+         log.fault( x, "MLRRunHeadless" );
          log.end( { outcome: "failed" }, adjust );
          throw x;
       }
