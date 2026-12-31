@@ -4,6 +4,12 @@ All notable changes to this project are documented here. The format follows [Kee
 
 Every copy that is handed out has the next number: 1.0.0, 1.0.1, 1.0.2. The number is in the title of the tool's window and beside the buttons at its bottom.
 
+## [1.0.39] - 2026-12-31
+
+### Changed
+
+- **The three scripts can be signed now** (D459). Nothing changes in how they work. PixInsight's signing tool could not follow the way the files of a script name each other, so the copy that is handed out now names every file once, in one list; the code is the same, line by line.
+
 ## [1.0.38] - 2026-12-31
 
 ### Changed
