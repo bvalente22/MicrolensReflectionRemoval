@@ -4,6 +4,23 @@ All notable changes to this project are documented here. The format follows [Kee
 
 Every copy that is handed out has the next number: 1.0.0, 1.0.1, 1.0.2. The number is in the title of the tool's window and beside the buttons at its bottom.
 
+## [1.0.40] - 2026-12-31
+
+### Added
+
+- **An image that is not plate solved is solved by the script itself** (D461), on a hidden copy and with PixInsight's own solver, when the survey pictures or another picture of the field need it. Your image is not changed; a new corrected image gets the solution when **Copy astrometric solution** is ticked. When the copy cannot be solved, the window says why and asks you to solve the image. PixInsight's solver takes its reference stars from the Gaia databases on your computer, or else from the VizieR service on the network.
+- **A profile for the telescope that took the image** (D464). When the image's information names a telescope or its focal length and no profile fits, a line under the Profile list says so, for example "Takahashi TOA-130, 992 mm, f/7.6: no profile yet". The window of profiles has it ready, filled in from the image, says what is not known, and keeps it when you press **Save**. An obstruction that is not known has to be typed before a new profile can be saved.
+
+### Changed
+
+- **Edit... is now Profiles...** (D464).
+
+### Fixed
+
+- **Bright reflections near the star were left in the image** (D462) when most of the pattern's other reflections are faint. The script looks for reflections it missed, and refused those much brighter than the average of the ones it had. It now compares each with its own ring.
+- **No pattern was found around the one bright star of a short stack** (D463). A star was tried only when it is saturated or far brighter than the typical star found, and in some images the brightest star just missed that. The star that clearly outshines all others is now always tried.
+- **Logs of WBPP 3 are read whole** (D460): their account of the registration has other words, and those exposures were left out.
+
 ## [1.0.39] - 2026-12-31
 
 ### Changed

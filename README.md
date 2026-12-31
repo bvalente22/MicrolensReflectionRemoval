@@ -93,7 +93,7 @@ The scripts are free. If they helped you with an image, you can [buy me a coffee
 
 ## Network and files
 
-Only MicroLensReflection Removal uses the network, and for one thing: it downloads sky survey pictures of the field, which you can switch off. All three keep a log of each session on your computer, which you can switch off too. The user guide says [what is kept on your computer](docs/user-guide.md#what-is-kept-on-your-computer).
+Only MicroLensReflection Removal uses the network, and for one thing: it downloads sky survey pictures of the field, which you can switch off. (For an image that is not plate solved, PixInsight's solver first looks up the stars of the field, on the internet when there is no Gaia database on your computer.) All three keep a log of each session on your computer, which you can switch off too. The user guide says [what is kept on your computer](docs/user-guide.md#what-is-kept-on-your-computer).
 
 ## For developers
 

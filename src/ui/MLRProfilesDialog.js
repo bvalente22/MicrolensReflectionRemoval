@@ -19,7 +19,8 @@
  * Delete, Forget results, Export and Import. Both are modal child windows of
  * the main dialog. The store is pi/MLRProfileStore.js over
  * core/MLRProfiles.js. D287: both hold the telescope's vanes and their angles;
- * D288: the Profiles window edits the selected telescope.
+ * D288: the Profiles window edits the selected telescope. D464: it offers a
+ * profile for the telescope that took the image, when there is none.
  */
 
 #ifndef __MLRProfilesDialog_js
@@ -277,6 +278,13 @@ var MLRSaveProfileDialog = class extends Dialog
  * Delete, Forget results and Import ask first and act at once. After
  * execute(): changed (the store was written), and onImage: the telescope
  * whose vanes the user wants to set on the image, or null.
+ *
+ * D464 (the owner, 2026-12-31; design 7.107): the telescope that took the
+ * image stands in the list when it has no profile (offered: its id, in fresh
+ * without a draft), filled in from the image, to be completed and kept with
+ * Save; left alone, it is no change and Close does not ask. missing: of the
+ * telescopes made here, those whose obstruction nobody knows yet (the field
+ * is empty, and Save asks for it: 0 would say that it is a refractor).
  */
 var MLRProfilesDialog = class extends Dialog
 {
@@ -292,6 +300,9 @@ var MLRProfilesDialog = class extends Dialog
       // made), camera (a new one, or null) }; the ids of those saved
       this.fresh = {};
       this.made = [];
+      this.missing = {};
+      this.offered = null;
+      this.offerText = "";
       this.onImage = null;
       const self = this;
       const sizer = new VerticalSizer;
@@ -310,6 +321,8 @@ var MLRProfilesDialog = class extends Dialog
       this.list.onCurrentNodeUpdated = function()
       {
          self.m_Enable();
+         if ( self.m_IsOffered( self.m_Selected() ) )
+            self.m_Say( "" );
       };
       sizer.add( this.list, 100 );
       // M11r (D237): the selected telescope's obstruction and its vanes
@@ -343,6 +356,19 @@ var MLRProfilesDialog = class extends Dialog
       this.obstructionEdit = Field( "Obstruction:", "%", 0, 90, "000M",
                                       "The selected telescope's central obstruction: its diameter as a share of the aperture. " +
                                       "0 for a refractor.", v => ( { obstruction: v/100 } ) );
+      // D464: left empty, an obstruction that is not known stays so (the field
+      // itself would make it 0); a 0 typed there is one that is known
+      const evaluate = this.obstructionEdit.evaluate;
+      this.obstructionEdit.evaluate = function()
+      {
+         const t = self.m_Selected();
+         const unknown = t !== null && self.missing[t.id] === true;
+         if ( unknown && this.edit.text.trim().length === 0 )
+            return;
+         evaluate.call( this );
+         if ( unknown && self.missing[t.id] === true )
+            self.setFields( t.id, { obstruction: this.value/100 } );
+      };
       optic.add( this.obstructionEdit );
       this.vanesCheck = new CheckBox( this );
       this.vanesCheck.text = "Vanes (spider)";
@@ -396,6 +422,9 @@ var MLRProfilesDialog = class extends Dialog
       sizer.add( optic );
       this.note = new Label( this );
       this.note.text = "";
+      this.note.textAlignment = TextAlign_Left|TextAlign_Top;
+      // (two lines: what was said and is not saved, and what is not known)
+      this.note.setFixedHeight( 2*this.font.lineSpacing + 6 );
       this.note.toolTip = MLRTip( "Whether your changes are saved, and why a value was not taken." );
       sizer.add( this.note );
       const buttons = new HorizontalSizer;
@@ -445,8 +474,64 @@ var MLRProfilesDialog = class extends Dialog
       };
       this.sizer = sizer;
       this.m_Fill();
+      this.m_Offer();
       this.adjustToContents();
       MLRGuardWindow( this );
+   }
+
+   /*
+    * D464: the telescope that took the image in the list, when it has no
+    * profile; one offered before and left alone goes first.
+    */
+   m_Offer()
+   {
+      if ( this.offered !== null && this.drafts[this.offered] === undefined )
+      {
+         delete this.fresh[this.offered];
+         delete this.missing[this.offered];
+      }
+      this.offered = null;
+      this.offerText = "";
+      const t = this.mainDialog.imageTelescope();
+      if ( t !== null )
+      {
+         this.offered = this.m_New( t.name, t );
+         this.offerText = "This image was taken with " + MLRTelescopeText( t ) + ", which has no profile yet. Check the values above and press Save.";
+      }
+      this.m_Fill();
+   }
+
+   m_IsOffered( t )
+   {
+      return t !== null && t.id === this.offered && this.fresh[t.id] !== undefined && this.drafts[t.id] === undefined;
+   }
+
+   /*
+    * D464: selects the telescope offered; false when there is none.
+    */
+   selectOffer()
+   {
+      if ( this.offered === null || !this.selectTrain( this.offered ) )
+         return false;
+      this.m_Say( "" );
+      return true;
+   }
+
+   /*
+    * What of a telescope made here is not known, in a sentence, or "".
+    */
+   m_NotKnown( t )
+   {
+      if ( t === null || this.fresh[t.id] === undefined )
+         return "";
+      const words = [];
+      if ( this.missing[t.id] === true )
+         words.push( "the obstruction (type it, 0 for a refractor)" );
+      if ( !(t.apertureMm > 0) )
+         words.push( "the aperture" );
+      if ( !(t.focalLengthMm > 0) )
+         words.push( "the focal length" );
+      return (words.length > 0) ? "Not known yet: " + words.join( ", " ) + "." : "";
    }
 
    /*
@@ -479,7 +564,8 @@ var MLRProfilesDialog = class extends Dialog
          node.setText( 2, (t.focalLengthMm > 0) ? t.focalLengthMm.toFixed( 0 ) + " mm" : "-" );
          node.setText( 3, (t.focalLengthMm > 0 && t.apertureMm > 0) ? "f/" + (t.focalLengthMm/t.apertureMm).toFixed( 2 ) : "-" );
          node.setText( 4, (keys.length > 0) ? keys.map( k => k.replace( "|bin", ", bin " ) ).join( "; " ) : "none" );
-         node.setText( 5, (fresh !== undefined) ? "new, not saved" : (this.drafts[t.id] !== undefined) ? "changes not saved" :
+         node.setText( 5, (fresh !== undefined) ? (this.m_IsOffered( t ) ? "this image's, no profile yet" : "new, not saved") :
+                          (this.drafts[t.id] !== undefined) ? "changes not saved" :
                           (stored ? (shipped ? "shipped, changed" : "saved") : "shipped") );
       }
       for ( let k = 0; k < 6; ++k )
@@ -492,7 +578,8 @@ var MLRProfilesDialog = class extends Dialog
       const n = this.list.currentNode;
       if ( n === null || n === undefined || n.trainId === undefined )
          return null;
-      return this.drafts[n.trainId] || this.merged.trains.find( t => t.id === n.trainId ) || null;
+      return this.drafts[n.trainId] || this.merged.trains.find( t => t.id === n.trainId ) ||
+             ((this.fresh[n.trainId] !== undefined) ? this.fresh[n.trainId].train : null);
    }
 
    /*
@@ -501,7 +588,12 @@ var MLRProfilesDialog = class extends Dialog
     */
    m_Typing()
    {
-      this.saveButton.enabled = Object.keys( this.drafts ).length > 0 || this.m_Typed().length > 0;
+      this.saveButton.enabled = this.m_CanSave() || this.m_Typed().length > 0;
+   }
+
+   m_CanSave()
+   {
+      return Object.keys( this.drafts ).length > 0 || this.m_IsOffered( this.m_Selected() );
    }
 
    /*
@@ -547,8 +639,11 @@ var MLRProfilesDialog = class extends Dialog
       const unsaved = (names.length > 0) ? (only ? names.join( ", " ) + ((names.length > 1) ? " are" : " is") + " new and not saved yet. Press Save to keep " +
                                                    ((names.length > 1) ? "them." : "it.") :
                                                    "Changes to " + names.join( ", " ) + " are not saved yet. Press Save to keep them.") : "";
-      this.note.text = (text.length > 0 && unsaved.length > 0) ? text + "  " + unsaved : text + unsaved;
-      this.saveButton.enabled = names.length > 0;
+      // D464: the telescope offered, and what of a new one is not known
+      const t = this.m_Selected();
+      const first = (text.length === 0 && this.m_IsOffered( t )) ? this.offerText : text;
+      this.note.text = [ [ first, unsaved ].filter( q => q.length > 0 ).join( "  " ), this.m_NotKnown( t ) ].filter( q => q.length > 0 ).join( "\n" );
+      this.saveButton.enabled = this.m_CanSave();
    }
 
    m_Enable()
@@ -562,6 +657,8 @@ var MLRProfilesDialog = class extends Dialog
       // M11r (D237): the selected telescope's obstruction and vanes (setting
       // the state does not call onCheck)
       this.obstructionEdit.setValue( (t !== null) ? 100*t.obstruction : 0 );
+      if ( t !== null && this.missing[t.id] === true )
+         this.obstructionEdit.edit.text = "";
       this.apertureEdit.setValue( (t !== null && t.apertureMm > 0) ? t.apertureMm : 0 );
       this.focalEdit.setValue( (t !== null && t.focalLengthMm > 0) ? t.focalLengthMm : 0 );
       this.anglesEdit.text = (t !== null) ? MLRVaneAnglesText( t.spiderAnglesDeg ) : "";
@@ -572,7 +669,7 @@ var MLRProfilesDialog = class extends Dialog
       this.vanesCheck.state = (t === null || (t.vanes !== true && t.vanes !== false)) ? CheckState_ThirdState :
                               (t.vanes ? CheckState_Checked : CheckState_Unchecked);
       this.shown = [ this.obstructionEdit.edit, this.apertureEdit.edit, this.focalEdit.edit, this.anglesEdit ].map( e => ( { edit: e, text: e.text } ) );
-      this.saveButton.enabled = Object.keys( this.drafts ).length > 0;
+      this.saveButton.enabled = this.m_CanSave();
    }
 
    /*
@@ -665,7 +762,11 @@ var MLRProfilesDialog = class extends Dialog
          this.m_Say( "Not taken: " + String( x.message || x ) );
          return false;
       }
-      if ( JSON.stringify( train ) === Clean( now ) )
+      // D464: an obstruction that was not known is now, a 0 too
+      const given = fields.obstruction !== undefined && this.missing[id] === true;
+      if ( given )
+         delete this.missing[id];
+      if ( !given && JSON.stringify( train ) === Clean( now ) )
          return false;
       if ( fresh === undefined && JSON.stringify( train ) === Clean( kept ) )
          delete this.drafts[id];
@@ -687,23 +788,50 @@ var MLRProfilesDialog = class extends Dialog
       let text = name;
       if ( text === undefined )
       {
-         const p = new MLRTextPromptDialog( "New telescope", "Name:", "", "A name for this telescope. It is written into exported files, so leave " +
+         // D464: the image's telescope, when it has no profile, by its name
+         const own = this.mainDialog.imageTelescope();
+         const p = new MLRTextPromptDialog( "New telescope", "Name:", (own !== null) ? own.name : "", "A name for this telescope. It is written into exported files, so leave " +
                                             "out anything you would not share." );
          if ( !p.execute() )
             return null;
          text = p.edit.text;
       }
       this.m_TakeTyped();
+      // (D464: it takes the place of the one offered)
+      const t = this.mainDialog.imageTelescope();
+      if ( this.offered !== null && this.drafts[this.offered] === undefined )
+      {
+         delete this.fresh[this.offered];
+         delete this.missing[this.offered];
+         this.offered = null;
+      }
+      const id = this.m_New( text.trim(), t );
+      this.drafts[id] = this.fresh[id].train;
+      this.m_Fill();
+      this.selectTrain( id );
+      this.m_Say( "Check the values above." );
+      return id;
+   }
+
+   /*
+    * D364: a telescope of that name from what is known of the image's, into
+    * fresh; its id. D464: own: what the image's telescope is known by
+    * (MLRTelescopeOfPlan()), or null; an obstruction that neither the user, the
+    * reflections found nor the telescope's name gives is missing.
+    */
+   m_New( name, own )
+   {
       const seed = this.mainDialog.profileSeed();
       const taken = this.merged.trains.map( t => t.id ).concat( Object.keys( this.fresh ), this.merged.cameras.map( c => c.id ) );
-      const q = MLRNewTrainFromPlan( seed.plan, { name: text.trim(), taken, obstruction: seed.obstruction, epsilon: seed.epsilon } );
+      const typed = (seed.obstruction !== null || seed.fitted || own === null) ? seed.obstruction : own.obstruction;
+      const q = MLRNewTrainFromPlan( seed.plan, { name, taken, obstruction: typed, epsilon: seed.epsilon } );
       let train = Object.assign( JSON.parse( JSON.stringify( q.train ) ), { provenance: "user" } );
+      if ( train.apertureMm === null && own !== null )
+         train.apertureMm = own.apertureMm;
       train = (seed.vanes !== null) ? MLRTrainWithVanes( train, true, seed.vanes.anglesDeg ) : MLRNewOpticalTrain( train );
       this.fresh[train.id] = { train, camera: q.camera };
-      this.drafts[train.id] = train;
-      this.m_Fill();
-      this.selectTrain( train.id );
-      this.m_Say( "Check the values above." );
+      if ( typed === null && !seed.fitted )
+         this.missing[train.id] = true;
       return train.id;
    }
 
@@ -718,34 +846,57 @@ var MLRProfilesDialog = class extends Dialog
 
    /*
     * D337: Save: every draft kept. A shipped telescope left equal to the
-    * shipped one is no longer kept as a copy. The row stays selected.
+    * shipped one is no longer kept as a copy. The row stays selected. D464:
+    * the telescope offered too when its row is selected; false, and nothing
+    * kept, while a new one's obstruction is not known.
     */
    save()
    {
       this.m_TakeTyped();
+      const t = this.m_Selected();
+      if ( this.m_IsOffered( t ) )
+         this.drafts[t.id] = t;
       const names = this.m_Unsaved();
       if ( names.length === 0 )
-         return;
-      const t = this.m_Selected();
+         return true;
+      const unknown = Object.keys( this.drafts ).find( id => this.missing[id] === true );
+      if ( unknown !== undefined )
+      {
+         const name = this.drafts[unknown].name;
+         this.m_Fill();
+         this.selectTrain( unknown );
+         this.m_Say( "Nothing was saved: type the obstruction of " + name + " first." );
+         return false;
+      }
       let store = this.store;
       for ( const id in this.drafts )
          store = MLRProfileIsShipped( this.drafts[id], this.shipped.trains ) ? MLRProfileStoreRemove( store, id ) :
                                                                                MLRProfileStorePut( store, this.drafts[id],
                                                                                                    (this.fresh[id] !== undefined) ? this.fresh[id].camera : null );
-      this.made.push( ...Object.keys( this.fresh ) );
+      for ( const id in this.drafts )
+         if ( this.fresh[id] !== undefined )
+         {
+            this.made.push( id );
+            delete this.fresh[id];
+         }
       this.drafts = {};
-      this.fresh = {};
       this.m_Write( store );
       if ( t !== null )
          this.selectTrain( t.id );
       this.m_Say( "Saved: " + names.join( ", " ) + "." );
+      return true;
    }
 
    m_Write( store )
    {
       MLRProfileStoreSave( store, MLR_PROFILE_SETTINGS_PREFIX );
       this.changed = true;
-      this.m_Fill();
+      this.m_Load();
+      // (the image's telescope may have a profile now, or none any more)
+      if ( this.offered === null || this.drafts[this.offered] === undefined )
+         this.m_Offer();
+      else
+         this.m_Fill();
    }
 
    /*
@@ -759,13 +910,14 @@ var MLRProfilesDialog = class extends Dialog
       if ( names.length === 0 )
          return true;
       const answer = this.askUnsaved( "Save the changes to " + names.join( ", " ) + "?\n\nWith No they are lost." );
-      if ( answer === StdButton_Yes )
-         this.save();
-      else if ( answer === StdButton_No )
+      if ( answer === StdButton_Yes && !this.save() )
+         return false;
+      if ( answer === StdButton_No )
       {
          this.drafts = {};
          this.fresh = {};
-         this.m_Fill();
+         this.missing = {};
+         this.m_Offer();
          this.m_Say( "" );
       }
       return answer === StdButton_Yes || answer === StdButton_No;
@@ -783,6 +935,9 @@ var MLRProfilesDialog = class extends Dialog
    setOnImage()
    {
       const t = this.m_Selected();
+      // (one offered is to be kept first, as a new one is)
+      if ( this.m_IsOffered( t ) )
+         this.drafts[t.id] = t;
       if ( t === null || !this.leave() || !this.merged.trains.some( q => q.id === t.id ) )
          return;
       this.onImage = t.id;
@@ -812,6 +967,7 @@ var MLRProfilesDialog = class extends Dialog
          // (nothing of it was kept)
          delete this.fresh[t.id];
          delete this.drafts[t.id];
+         delete this.missing[t.id];
          this.m_Fill();
          this.m_Say( "Not added: " + t.name + "." );
          return;

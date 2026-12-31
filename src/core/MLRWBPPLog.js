@@ -47,7 +47,9 @@
 #define MLR_WBPP_MAX_TURN             5           // wbppMaxTurn, degrees: more is "turned"
 #define MLR_WBPP_HASH_MOD             2147483648
 
-var MLR_WBPP_BLOCK_FIELDS = [ "stars", "matches", "ransac", "inliers", "overlapping", "regularity", "quality", "rms", "rmsSigma",
+// (matches and ransac are kept where they are printed: WBPP 3.1.2 of
+// PixInsight 1.9.5 says "1719 star pair matches." and no iterations)
+var MLR_WBPP_BLOCK_FIELDS = [ "stars", "inliers", "overlapping", "regularity", "quality", "rms", "rmsSigma",
                               "peakX", "peakY", "tx", "ty", "rotation", "scale", "scaleX", "scaleY", "H", "interpolation",
                               "outName" ];
 
@@ -95,7 +97,7 @@ function MLRWBPPLogParse( text )
    {
       if ( (m = /^PixInsight Core ([0-9][0-9.]*)/.exec( lines[i] )) !== null )
          out.versions.core = m[1];
-      if ( (m = /^Weighted Batch Preprocessing Script ([0-9][0-9.]*)/.exec( lines[i] )) !== null )
+      if ( (m = /^Weighted Batch Preprocessing (?:Script )?([0-9][0-9.]*)/.exec( lines[i] )) !== null )
          out.versions.wbpp = m[1];
    }
    let phase = null;
@@ -175,10 +177,11 @@ function MLRWBPPLogParse( text )
             continue;
          if ( (m = /^(\d+) stars found\./.exec( l )) !== null )
             block.stars = Number( m[1] );
-         else if ( (m = /^(\d+) star pair matches in (\d+) RANSAC iterations/.exec( l )) !== null )
+         else if ( (m = /^(\d+) star pair matches(?: in (\d+) RANSAC iterations|\.)/.exec( l )) !== null )
          {
             block.matches = Number( m[1] );
-            block.ransac = Number( m[2] );
+            if ( m[2] !== undefined )
+               block.ransac = Number( m[2] );
          }
          else if ( (m = /^(Inliers|Overlapping|Regularity|Quality)\s*:\s*([-+0-9.eE]+)/.exec( l )) !== null )
             block[m[1].toLowerCase()] = MLRWBPPNumber( m[2] );

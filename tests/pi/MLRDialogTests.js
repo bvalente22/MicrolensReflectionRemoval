@@ -8092,7 +8092,7 @@ function MLRTestAutoSurveys( unsolved, planOptions, Best )
          const other = dlg.surveysCheck.toolTip;
          MLRSurveySourceKeep( source );
          dlg.m_ShowSurveys();
-         MLRTestAssert( other.indexOf( "The request goes to example.org, " ) > 0 && other.indexOf( "Strasbourg" ) < 0 &&
+         MLRTestAssert( other.indexOf( "The request goes to example.org, " ) > 0 && other.indexOf( "alasky.cds.unistra.fr" ) < 0 &&
                         MLRTestTip( dlg.surveysCheck ).indexOf( "Strasbourg" ) > 0, other );
       } );
       MLRTestCheck( "auto surveys (D340): turned off it is kept, and nothing is asked for", () =>
@@ -8137,6 +8137,75 @@ function MLRTestAutoSurveys( unsolved, planOptions, Best )
          for ( const v of [ a, b, c, d ] )
             v.s.release();
          return "something else: left " + c.s.surveys.left.toFixed( 2 );
+      } );
+      MLRTestCheck( "solve (D461): an image that is not plate solved is solved for them on a hidden copy, with the solver's default settings; the image has no solution afterwards; the hidden window is no other filter; a failure is said in words, and not tried twice", () =>
+      {
+         const real = ImageSolver;
+         const wrong = [];
+         let runs = 0;
+         let fault = "The image provides no valid initial center coordinates and image scale, and no blind solution is available. Specify the initial values.";
+         ImageSolver = class
+         {
+            initialize( w )
+            {
+               this.w = w;
+            }
+            solveImage( w )
+            {
+               ++runs;
+               if ( w !== this.w || this.useDefaultSettings !== true || this.noHistoryState !== true || this.interactive !== false || w.mainView.id === unsolved.id )
+                  wrong.push( w.mainView.id );
+               if ( fault !== "" )
+                  throw new Error( fault );
+               w.copyAstrometricSolution( own );
+            }
+         };
+         try
+         {
+            MLRSolutionsForget();
+            Clean();
+            const n = asked;
+            const a = Start( unsolved, { tool: "TestStars" } );
+            MLRTestAssert( runs === 1 && asked === n && a.s.surveys.state === "unsolved" && a.s.solved.ok === false && a.thrown.indexOf( "far enough" ) >= 0, "failed: " + a.thrown );
+            MLRTestAssert( MLRAutoSurveysLine( a.s.surveys ) === "This image is not plate solved, and solving a copy of it failed: its header does not say where the telescope " +
+                           "pointed, or at what scale. So no survey pictures were used. Solve it (Script > Astrometry > ImageSolver) and run the script again.",
+                           MLRAutoSurveysLine( a.s.surveys ) );
+            const b = Start( unsolved, { tool: "TestStars" } );
+            MLRTestAssert( runs === 1 && b.s.solved.reason === a.s.solved.reason && Windows() === before, "not twice: " + runs + "; " + Windows() );
+            fault = "";
+            MLRSolutionsForget();
+            const c = Start( unsolved, { tool: "TestStars" } );
+            MLRTestAssert( runs === 2 && c.s.solved.ok && c.s.solved.made && c.s.surveys.pictures === 3 && c.s.sky.less !== null, "solved: " + JSON.stringify( c.s.surveys ) + c.thrown );
+            MLRTestAssert( !unsolved.window.hasAstrometricSolution && MLRSolutionWindow( unsolved ).hasAstrometricSolution, "the image itself" );
+            const hidden = ImageWindow.windows.filter( w => MLRIsSolutionWindow( w ) );
+            MLRTestAssert( hidden.length === 1 && hidden[0].mainView.image.bitsPerSample === 8 && !hidden[0].visible, "hidden: " + hidden.length );
+            MLRTestAssert( !MLROtherFilterViews( unsolved ).some( q => q.id === hidden[0].mainView.id ), "listed as another filter" );
+            const p = MLRSolutionWindow( unsolved ).imageToCelestial( 10, 20 );
+            const q = own.imageToCelestial( 10, 20 );
+            MLRTestAssert( Math.hypot( p.x - q.x, p.y - q.y ) < 1e-9, "the place" );
+            const d = Start( unsolved, { tool: "TestStars" } );
+            MLRTestAssert( runs === 2 && d.s.solved === null && d.s.surveys.pictures === 3, "a second detection has it" );
+            MLRTestAssert( wrong.length === 0, "the solver's settings or its image: " + wrong.join() );
+            // the filters window: asked for when survey pictures are
+            let looked = 0;
+            const ask = new MLRFiltersDialog( [], [], null, null, () =>
+            {
+               ++looked;
+               return { field: null, reason: "its stars could not be matched with the catalog" };
+            } );
+            MLRTestAssert( ask.surveysButton.enabled && ask.surveysNote.text === MLR_FILTERS_NOT_SOLVED_TEXT, "the note" );
+            ask.surveysButton.onClick();
+            MLRTestAssert( looked === 1 && !ask.surveysButton.enabled && ask.surveysNote.text.indexOf( "failed: its stars could not be matched" ) > 0, ask.surveysNote.text );
+            for ( const v of [ a, b, c, d ] )
+               v.s.release();
+         }
+         finally
+         {
+            ImageSolver = real;
+            MLRSolutionsForget();
+         }
+         MLRTestAssert( Windows() === before, "left open: " + Windows() );
+         return [ "HTTP status 404: it did not answer the query with catalog data", "Failed to find a valid set of star pair matches.", "something else." ].map( MLRSolveReason ).join( "; " );
       } );
       MLRTestCheck( "auto surveys (D340): they never take the place of what the image shows by itself: the plates, a weak help and pictures whose stars nothing takes out are asked for only when nothing was found; nothing found with the narrowband ones: the image as it is", () =>
       {
@@ -10041,7 +10110,7 @@ function MLRTestSetUp( entry, logFolder )
          const w = new MLRProfilesDialog( d );
          const id = w.create( "  My new scope " );
          MLRTestAssert( id === "my-new-scope" && w.m_Selected().name === "My new scope" && w.list.currentNode.text( 5 ) === "new, not saved" && Kept() === "", "made: " + id + ", kept " + Kept() );
-         MLRTestAssert( /My new scope is new and not saved yet\. Press Save to keep it\.$/.test( w.note.text ) && w.saveButton.enabled && w.deleteButton.enabled, w.note.text );
+         MLRTestAssert( /My new scope is new and not saved yet\. Press Save to keep it\.$/m.test( w.note.text ) && w.saveButton.enabled && w.deleteButton.enabled, w.note.text );
          const shot = MLRTestScreenshot( w, "profiles-new" );
          // changed and changed back it is still there
          w.setFields( id, { obstruction: 0.42 } );
@@ -10068,6 +10137,85 @@ function MLRTestSetUp( entry, logFolder )
          MLRProfileStoreClear( prefix );
          MLRPersistenceClear( prefix );
          return shot;
+      } );
+
+      MLRTestCheck( "setUp, the image's telescope without a profile (D464): named under the Profile list and offered in the Profiles window; left alone it is no change; an obstruction that is not known is asked for; Save keeps it and it is this image's", () =>
+      {
+         MLRPersistenceClear( prefix );
+         MLRProfileStoreClear( prefix );
+         const Kept = () => MLRProfileStoreLoad( prefix ).store.trains;
+         const shots = [], opened = [], text = "Takahashi TOA-130, 992 mm, f/7.6";
+         const With = ( scope, focal ) =>
+         {
+            const w = MLRTestScopeWindow( "MLRDlg_newScope" );
+            w.keywords = w.keywords.filter( k => [ "TELESCOP", "FOCALLEN", "FOCRATIO", "APTDIA", "INSTRUME" ].indexOf( k.name ) < 0 ).concat( [
+               new FITSKeyword( "TELESCOP", "'" + scope + "'", "" ), new FITSKeyword( "FOCALLEN", String( focal ), "" ),
+               new FITSKeyword( "INSTRUME", "'ZWO ASI6200MM Pro'", "" ) ] );
+            opened.push( w );
+            return w;
+         };
+         try
+         {
+            // a refractor known by its name: nothing is missing
+            const A = With( "TOA_130", 991.87 );
+            const a = new MLRDialog( A.mainView, { autoDetect: false, rememberFocal: false } );
+            MLRTestAssert( a.newScopeLabel.text === text + ": no profile yet", "the line: " + a.newScopeLabel.text );
+            MLRTestAssert( a.profilesButton.text === "Profiles...", "the button" );
+            shots.push( MLRTestScreenshot( a, "profiles-offer-main" ) );
+            const w = new MLRProfilesDialog( a );
+            MLRTestAssert( w.selectOffer(), "offered" );
+            const t = w.m_Selected();
+            MLRTestAssert( t.name === "Takahashi TOA-130" && Math.abs( t.apertureMm - 130 ) < 0.1 && Math.abs( t.focalLengthMm - 991.87 ) < 0.01 && t.obstruction === 0 &&
+                           w.obstructionEdit.edit.text === "0" && w.saveButton.enabled, JSON.stringify( [ t.name, t.apertureMm, t.focalLengthMm, w.obstructionEdit.edit.text ] ) );
+            MLRTestAssert( w.note.text === "This image was taken with " + text + ", which has no profile yet. Check the values above and press Save.", w.note.text );
+            shots.push( MLRTestScreenshot( w, "profiles-offer" ) );
+            w.askUnsaved = () => { throw new Error( "asked" ); };
+            MLRTestAssert( w.leave() && Kept().length === 0 && !w.changed, "left alone" );
+            w.save();
+            MLRTestAssert( Kept().length === 1 && w.madeSelected() === t.id && w.offered === null && w.list.currentNode.text( 5 ) === "saved", "saved: " + w.note.text );
+            a.m_ProfilesClosed( w );
+            MLRTestAssert( a.chosenTrain().name === "Takahashi TOA-130" && a.newScopeLabel.text === "", "this image's" );
+            a.onClose();
+            // the next image of this telescope has its profile
+            MLRPersistenceClear( prefix );
+            const b = new MLRDialog( A.mainView, { autoDetect: false, rememberFocal: false } );
+            MLRTestAssert( b.newScopeLabel.text === "" && b.imageTelescope() === null, "known now: " + b.newScopeLabel.text );
+            b.onClose();
+            // a name the tool does not know: the obstruction and the aperture are asked for
+            MLRProfileStoreClear( prefix );
+            const B = With( "My_big scope", 2400 );
+            const c = new MLRDialog( B.mainView, { autoDetect: false, rememberFocal: false } );
+            MLRTestAssert( c.newScopeLabel.text === "My big scope, 2400 mm: no profile yet", c.newScopeLabel.text );
+            const v = new MLRProfilesDialog( c );
+            v.selectOffer();
+            const id = v.m_Selected().id;
+            MLRTestAssert( v.obstructionEdit.edit.text === "" && /\nNot known yet: the obstruction \(type it, 0 for a refractor\), the aperture\.$/.test( v.note.text ), v.note.text );
+            shots.push( MLRTestScreenshot( v, "profiles-offer-missing" ) );
+            // going through the empty field leaves it empty
+            v.obstructionEdit.edit.onEditCompleted();
+            MLRTestAssert( v.obstructionEdit.edit.text === "" && v.missing[id] === true, "empty: " + v.obstructionEdit.edit.text );
+            MLRTestAssert( v.save() === false && Kept().length === 0 && /^Nothing was saved: type the obstruction of My big scope first\./.test( v.note.text ), v.note.text );
+            // a change of another telescope is not lost by it, and Close stays here
+            v.askUnsaved = () => StdButton_Yes;
+            MLRTestAssert( v.leave() === false, "stays" );
+            v.obstructionEdit.edit.text = "0";
+            v.obstructionEdit.edit.onEditCompleted();
+            MLRTestAssert( v.missing[id] === undefined && v.obstructionEdit.edit.text === "0" && !/obstruction/.test( v.note.text ), "a 0 typed: " + v.note.text );
+            v.obstructionEdit.edit.text = "38";
+            v.apertureEdit.edit.text = "400";
+            MLRTestAssert( v.save() === true && Kept().length === 1 && Kept()[0].obstruction === 0.38 && Kept()[0].apertureMm === 400, "saved: " + JSON.stringify( Kept().map( q => [ q.name, q.obstruction, q.apertureMm ] ) ) );
+            c.m_ProfilesClosed( v );
+            MLRTestAssert( c.chosenTrain() !== null && Math.abs( c.focalEdit.value - 6 ) < 0.01 && Math.abs( c.obstructionEdit.value - 38 ) < 0.5, "f/" + c.focalEdit.value );
+            c.onClose();
+         }
+         finally
+         {
+            for ( const w of opened )
+               w.forceClose();
+            MLRProfileStoreClear( prefix );
+            MLRPersistenceClear( prefix );
+         }
+         return text + "; " + shots.join( ", " );
       } );
 
       MLRTestCheck( "setUp, brought back on another image (D365): the telescope, the log and the images of the other filters, opened and closed by the tool; the image itself is not one of them, the last session's is; no areas and no adjustments", () =>
@@ -10394,6 +10542,22 @@ function MLRTestSetUp( entry, logFolder )
          MLRPersistenceClear( prefix );
          const f = Open( H );
          MLRTestAssert( f.solutionCheck.checked && !f.solutionCheck.enabled && /none to copy/.test( MLRTestTip( f.solutionCheck ) ), "not solved: " + f.solutionCheck.toolTip );
+         // D461: one that was solved on a copy: the new image gets that solution
+         const kept = MLRTestSkyWindow( new Float32Array( W*scene.height ), W, scene.height, "MLRDlg_setUpKept", null, W/2, scene.height/2, 4e-4, 80 );
+         s_MLRSolutions[H.mainView.id] = { width: W, height: scene.height, window: kept, reason: "" };
+         try
+         {
+            MLRTestAssert( f.runDetection(), "detected" );
+            MLRTestAssert( f.solutionCheck.enabled && /A copy was/.test( MLRTestTip( f.solutionCheck ) ), "solved here: " + f.solutionCheck.toolTip );
+            const g = ImageWindow.windowById( f.apply( "newWindow" ).windows.corrected );
+            s_MLRTestWindows.push( g );
+            MLRTestAssert( g.hasAstrometricSolution && !H.hasAstrometricSolution && At( g ) === At( kept ), "the new image: " + g.hasAstrometricSolution );
+            g.forceClose();
+         }
+         finally
+         {
+            MLRSolutionsForget();
+         }
          f.onClose();
          return place;
       } );

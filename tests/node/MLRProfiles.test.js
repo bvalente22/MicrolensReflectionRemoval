@@ -262,6 +262,33 @@ Test( "R25's fixes: another pitch drops the offset too; savedResults false uses 
    assert.ok( text.indexOf( shipped.trains[1].provenance ) < 0 && /a copy of a shipped profile/.test( text ), "plain provenance" );
 }, { slow: true } );
 
+Test( "imageTelescope (D464): the telescope of an image that no profile fits: by its name or its focal length, with what is not known; none when a profile fits, or for a name alone that may be the mount's", () =>
+{
+   const Of = ( keywords, trains, options ) =>
+      R.MLRTelescopeOfPlan( { metadata: R.MLRReadMetadata( Object.keys( keywords ).map( k => ( { name: k, value: String( keywords[k] ) } ) ), [], {} ), camera: null,
+                              instrument: { focalRatio: (options || {}).N || 0 }, summary: { focalRatioFrom: (options || {}).from } }, trains || [] );
+   const toa = { TELESCOP: "'TOA_130'", FOCALLEN: 991.87 };
+   const t = Of( toa, [], { N: 991.87/130 } );
+   assert.deepEqual( [ t.name, t.known, t.obstruction, t.missing.length ], [ "Takahashi TOA-130", true, 0, 0 ] );
+   assert.ok( Math.abs( t.apertureMm - 130 ) < 1e-9 );
+   assert.equal( R.MLRTelescopeText( t ), "Takahashi TOA-130, 992 mm, f/7.6" );
+   const Train = ( name, focalLengthMm ) => R.MLRNewOpticalTrain( { id: "x", name, focalLengthMm, cameraId: null } );
+   assert.equal( Of( toa, [ Train( "My refractor", 1000 ) ] ), null, "a profile within 2 % of the focal length" );
+   // the same telescope with its reducer
+   assert.equal( Of( { TELESCOP: "'TOA_130'", FOCALLEN: 698 }, [ Train( "takahashi toa-130", 992 ) ] ).name, "Takahashi TOA-130, 698 mm" );
+   assert.equal( Of( { TELESCOP: "'TOA_130'" }, [ Train( "Takahashi TOA-130", 992 ) ] ), null, "no focal length, but a profile of this name" );
+   assert.deepEqual( Of( { TELESCOP: "'TOA_130'" } ).missing.join(), "focal length" );
+   // a reflector known by its name: its obstruction is not kept here
+   assert.equal( Of( { TELESCOP: "'EdgeHD 8'", FOCALLEN: 2032 }, [], { N: 10 } ).missing.join(), "obstruction" );
+   const own = Of( { TELESCOP: "'My_big  scope'", FOCALLEN: 2400 } );
+   assert.deepEqual( [ own.name, own.missing.join(), R.MLRTelescopeText( own ) ], [ "My big scope", "obstruction,aperture", "My big scope, 2400 mm" ] );
+   assert.equal( Of( { FOCALLEN: 600 } ).name, "Telescope 600 mm" );
+   assert.equal( R.MLRTelescopeText( Of( { FOCALLEN: 600 } ) ), "Telescope 600 mm" );
+   assert.equal( Of( { TELESCOP: "'EQMOD Mount'" } ), null );
+   assert.equal( Of( {} ), null );
+   assert.equal( Of( { FOCALLEN: 600 }, [], { N: 6, from: "profile" } ).apertureMm, null, "R25: no aperture from a profile's focal ratio" );
+} );
+
 // ----------------------------------------------------------------------------
 // EOF MLRProfiles.test.js - Released 2026-12-01
 // ----------------------------------------------------------------------------

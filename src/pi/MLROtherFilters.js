@@ -41,6 +41,7 @@
 #include "MLRCellStore.js"
 #include "MLRImageAccess.js"
 #include "MLRPersistence.js"
+#include "MLRSolve.js"
 #include "MLRStarRemoval.js"
 #include "MLRSurveyFetch.js"
 #include "../core/MLRMetadata.js"
@@ -141,7 +142,7 @@ function MLROtherFilterGrid( window, other, factor )
  */
 function MLROtherFilterField( view )
 {
-   const w = view.window;
+   const w = MLRSolutionWindow( view );
    if ( !w.hasAstrometricSolution )
       return null;
    try
@@ -174,7 +175,7 @@ function MLROtherFilterViews( view )
    for ( const w of ImageWindow.windows )
    {
       const v = w.mainView;
-      if ( v.id === view.window.mainView.id )
+      if ( v.id === view.window.mainView.id || MLRIsSolutionWindow( w ) )
          continue;
       const same = v.image.width === W && v.image.height === H;
       const filter = MLRViewFilterName( v );
@@ -182,7 +183,7 @@ function MLROtherFilterViews( view )
                   solved: false, other: false, reason: same ? "" : v.image.width + " x " + v.image.height + " px, this image " + W + " x " + H };
       out.push( q );
       // D328: of another size, but both know where on the sky they are
-      const grid = same ? null : MLROtherFilterGrid( view.window, w, MLRSkyFactor( W ) );
+      const grid = same ? null : MLROtherFilterGrid( MLRSolutionWindow( view ), w, MLRSkyFactor( W ) );
       if ( grid === null )
          continue;
       q.solved = grid.covered >= MLR_OTHERS_COVERED;
@@ -226,7 +227,7 @@ function MLROtherFilterPlace( view )
  */
 function MLROtherFilterFieldFault( view, other )
 {
-   const grid = MLROtherFilterGrid( view.window, other.window, MLRSkyFactor( view.image.width ) );
+   const grid = MLROtherFilterGrid( MLRSolutionWindow( view ), other.window, MLRSkyFactor( view.image.width ) );
    if ( grid !== null )
       return (grid.covered >= MLR_OTHERS_SAME_FIELD) ? "" : "it shows another part of the sky";
    return MLROthersFieldFault( MLROtherFilterPlace( view ), MLROtherFilterPlace( other ) );
@@ -352,7 +353,7 @@ function MLROtherFilterPicture( view, picture, factor )
    const W = picture.image.width;
    const H = picture.image.height;
    const channels = MLRReadChannels( picture.image );
-   const grid = MLROtherFilterGrid( view.window, picture.window, factor );
+   const grid = MLROtherFilterGrid( MLRSolutionWindow( view ), picture.window, factor );
    const key = [ "picture", factor, grid.columns, grid.rows, grid.x[0], grid.y[0], grid.x[grid.x.length - 1], grid.y[grid.y.length - 1], MLRStarsKey( channels ) ].join( "/" );
    if ( s_MLROtherCells[key] === undefined )
    {

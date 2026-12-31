@@ -16,8 +16,9 @@
  * The survey pictures taken without being asked for (D340; design 7.57): a
  * detection with the plan option surveys ({ tool }) gets the public surveys'
  * pictures of the image's field, uses them as it uses other filters
- * (MLROtherFilterSky()) and closes them again. They need an image that is
- * plate solved. Nothing of this can stop a detection but its Cancel: without
+ * (MLROtherFilterSky()) and closes them again. They need the image's place on
+ * the sky: its own solution, or the one the session works out (D461,
+ * MLRSolve.js). Nothing of this can stop a detection but its Cancel: without
  * the pictures it runs on the image as it is.
  *
  * Two kinds: "lines", the narrowband survey, is used from the start (it tells
@@ -209,7 +210,8 @@ function MLRAutoSurveysLine( s )
    case "none":
       return "No public survey has pictures of this place.";
    case "unsolved":
-      return "Survey pictures could not be used: this image is not plate solved (Script > Astrometry > ImageSolver).";
+      return "This image is not plate solved" + ((s.note !== "") ? ", and solving a copy of it failed: " + s.note : "") +
+             ". So no survey pictures were used. Solve it (Script > Astrometry > ImageSolver) and run the script again.";
    case "fault":
       return "No survey pictures: " + s.note;
    }

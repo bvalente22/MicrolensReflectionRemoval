@@ -46,8 +46,12 @@ var MLR_FILTERS_NOTHING_TEXT =
    "one, or plate solved pictures of this field by another telescope. Survey pictures... downloads some of this field.";
 
 var MLR_FILTERS_NOT_SOLVED_TEXT =
-   "Survey pictures cannot be used yet: this image is not plate solved, so its place on the sky is not known. Close the script, " +
-   "solve the image (Script > Astrometry > ImageSolver) and start again.";
+   "This image is not plate solved. Survey pictures... first finds its place on the sky, on a copy, which takes some seconds. The " +
+   "image itself is not changed.";
+
+// D461: reason: MLRSolveView()'s
+var MLRFiltersFailedText = reason => "Survey pictures cannot be used: this image is not plate solved, and solving a copy of it failed: " + reason +
+   ". Close the script, solve the image (Script > Astrometry > ImageSolver) and start again.";
 
 // D454: with more images than this the list of them scrolls, so that the
 // buttons stay on a small screen
@@ -67,8 +71,10 @@ var MLRFiltersDialog = class extends Dialog
    /*
     * list: MLROtherFilterViews(); chosen: the ids ticked at first; with
     * none, those that are likely to help (a known filter, not too near).
+    * field: the image's place on the sky, or null; Solve (D461): called when
+    * survey pictures are asked for without one: { field, reason }.
     */
-   constructor( list, chosen, field, clear )
+   constructor( list, chosen, field, clear, Solve )
    {
       super();
       const self = this;
@@ -124,14 +130,16 @@ var MLRFiltersDialog = class extends Dialog
       };
       this.surveysButton = new PushButton( this );
       this.surveysButton.text = "Survey pictures...";
-      this.surveysButton.enabled = MLRSurveysFor( field ).length > 0;
+      // (without its place, D461: it is looked for when the button is pressed)
+      const unsolved = field === null || field === undefined;
+      this.surveysButton.enabled = unsolved ? typeof Solve === "function" : MLRSurveysFor( field ).length > 0;
       // D395 (the owner, 2026-12-28): the reason in view, not only in the tooltip
       this.surveysNote = null;
-      if ( !this.surveysButton.enabled )
+      if ( unsolved || !this.surveysButton.enabled )
       {
          this.surveysNote = new Label( this );
          this.surveysNote.wordWrapping = true;
-         this.surveysNote.text = (field === null || field === undefined) ? MLR_FILTERS_NOT_SOLVED_TEXT : MLR_FILTERS_NO_SURVEY_TEXT;
+         this.surveysNote.text = unsolved ? MLR_FILTERS_NOT_SOLVED_TEXT : MLR_FILTERS_NO_SURVEY_TEXT;
          this.surveysNote.setScaledMinWidth( 520 );
       }
       this.surveysButton.toolTip = MLRTip( this.surveysButton.enabled ?
@@ -139,7 +147,9 @@ var MLRFiltersDialog = class extends Dialog
          this.surveysNote.text );
       this.surveysButton.onClick = function()
       {
-         self.m_SurveyPictures( new MLRSurveysDialog( field ) );
+         const at = unsolved ? self.m_Solve( Solve ) : field;
+         if ( at !== null )
+            self.m_SurveyPictures( new MLRSurveysDialog( at ) );
       };
       // D363 (the owner, 2026-12-27)
       this.clearButton = new PushButton( this );
@@ -294,6 +304,25 @@ var MLRFiltersDialog = class extends Dialog
       this.ok();
    }
 
+   /*
+    * D461: the image's place on the sky, looked for now; null, with the reason
+    * in view and the button off, where it cannot be found or no survey has it.
+    */
+   m_Solve( Solve )
+   {
+      this.surveysNote.text = "Finding this image's place on the sky ...";
+      this.surveysButton.enabled = false;
+      CoreApplication.processEvents( true );
+      const r = Solve();
+      const has = r.field !== null && MLRSurveysFor( r.field ).length > 0;
+      this.surveysNote.text = has ? "" : ((r.field === null) ? MLRFiltersFailedText( r.reason ) : MLR_FILTERS_NO_SURVEY_TEXT);
+      this.surveysButton.enabled = has;
+      this.surveysButton.toolTip = MLRTip( has ? "Downloads pictures of this field from public sky surveys, to tell nebula from reflections. They " +
+                                                 "are ticked here when they have come." : this.surveysNote.text );
+      this.adjustToContents();
+      return has ? r.field : null;
+   }
+
    ask()
    {
       return this.execute() ? ((this.left !== undefined) ? this.left : this.chosen()) : null;
@@ -306,10 +335,13 @@ var MLRFiltersDialog = class extends Dialog
  */
 function MLRAskFilters( view, chosen, clear )
 {
-   const field = MLROtherFilterField( view );
    for ( let now = chosen;; )
    {
-      const w = new MLRFiltersDialog( MLROtherFilterViews( view ), now, field, clear );
+      const w = new MLRFiltersDialog( MLROtherFilterViews( view ), now, MLROtherFilterField( view ), clear, () =>
+      {
+         const r = MLRSolveView( view, true );
+         return { field: r.ok ? MLROtherFilterField( view ) : null, reason: r.reason };
+      } );
       const ids = w.ask();
       if ( ids === null || w.opened === null )
          return ids;

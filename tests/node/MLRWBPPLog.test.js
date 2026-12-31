@@ -153,6 +153,20 @@ Test( "wbppTraps: CR LF, no time stamps, a block cut short, a log with no regist
    assert.ok( !Q.MLRStackingFromLog( "", Master() ).ok, "an empty text" );
 } );
 
+Test( "wbppWords (D460): WBPP 3.1.2 of PixInsight 1.9.5 names no \"Script\" and no RANSAC iterations: its log is read all the same", () =>
+{
+   const older = LOG.replace( "Weighted Batch Preprocessing Script 2.9.1", "Weighted Batch Preprocessing 3.1.2" )
+                    .replace( /(\d+) star pair matches in \d+ RANSAC iterations.*/g, "$1 star pair matches." );
+   assert.ok( !/RANSAC iterations/.test( older ) && / star pair matches\.\r?\n/.test( older ), "the log has the other words" );
+   const log = Q.MLRWBPPLogParse( older );
+   assert.equal( log.versions.wbpp, "3.1.2" );
+   assert.equal( log.problems.length, 0, "no problems: " + log.problems.join( "; " ) );
+   assert.ok( log.groups[0].blocks.every( b => b.whole && b.matches > 0 && b.ransac === undefined ), "whole blocks without the iterations" );
+   // what the tool takes from it is the same but for the version
+   const Same = s => JSON.stringify( Object.assign( {}, s, { versions: null, wbpp: null } ) );
+   assert.equal( Same( Stacking( older ) ), Same( Stacking() ) );
+} );
+
 Test( "wbppMatch: the image's files and weights pick the HA integration; another list, order or weights are refused with the reason", () =>
 {
    const log = Q.MLRWBPPLogParse( LOG );

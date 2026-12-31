@@ -31,6 +31,7 @@
 
 #include <pjsr/UndoFlag.jsh>
 #include "MLRImageAccess.js"
+#include "MLRSolve.js"
 
 #ifndef VERSION
 #define VERSION "0.0.1"
@@ -209,10 +210,12 @@ function MLRWriteCorrected( view, channels, plan, options )
    const w = MLRNewOutputWindow( W, plan.height, nc, view.id + "_mlr", 32, true );
    MLRWriteStrips( w.mainView, UndoFlag_NoSwapFile, Strip, { stripRows } );
    MLRCopyMetadata( view, w.mainView );
-   if ( options.solution !== false && view.window.hasAstrometricSolution )
+   // (D461: its own, or the one worked out here)
+   const solved = MLRSolutionWindow( view );
+   if ( options.solution !== false && solved.hasAstrometricSolution )
       try
       {
-         w.copyAstrometricSolution( view.window );
+         w.copyAstrometricSolution( solved );
       }
       catch ( x )
       {

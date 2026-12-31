@@ -417,6 +417,8 @@ function MLRGridMeasure( maps, result, adjust, options )
    const lights = out.known.map( q => q.light ).sort( ( a, b ) => a - b );
    if ( lights.length > 0 )
       out.usual = lights[lights.length >> 1];
+   for ( const q of out.known )
+      q.usual = MLRGridExpected( out.known, q.order, q.cls );
 
    const wanted = MLROption( options, "orders", null );
    for ( const p of MLRGridPlaces( result, a0, maps.fullWidth, maps.fullHeight ) )
@@ -424,9 +426,39 @@ function MLRGridMeasure( maps, result, adjust, options )
       if ( p.key !== key || (wanted !== null && wanted.indexOf( p.order ) < 0) )
          continue;
       const r = MLREdgesReflection( grid, { m: p.m, n: p.n }, base, R, scale, E );
-      out.rows.push( (r !== null) ? Look( r ) : { order: p.order, cls: p.cls, share: 0, light: 0, slope: 0, drawn: 0, on: 0, beside: 0, ratio: 0 } );
+      const row = (r !== null) ? Look( r ) : { order: p.order, cls: p.cls, share: 0, light: 0, slope: 0, drawn: 0, on: 0, beside: 0, ratio: 0 };
+      row.usual = MLRGridExpected( out.known, p.order, p.cls );
+      out.rows.push( row );
    }
    return out;
+}
+
+/*
+ * D462 (design 7.105): the brightness to expect at the place "m,n" from the
+ * measured reflections (known) of the nearest ring that is not farther out:
+ * the light falls outward, so in a pattern of which mostly the faint outer
+ * reflections are seen the usual one says too little for the inner places.
+ * 0 without any.
+ */
+function MLRGridExpected( known, order, cls )
+{
+   const Far = q => Math.hypot( ...q.split( "," ).map( Number ) );
+   const at = Far( order ) + 1e-9;
+   const list = known.filter( q => q.cls !== cls && q.light > 0 && Far( q.order ) <= at );
+   if ( list.length === 0 )
+      return 0;
+   const near = Math.max( ...list.map( q => Far( q.order ) ) ) - 1e-9;
+   const lights = list.filter( q => Far( q.order ) >= near ).map( q => q.light ).sort( ( a, b ) => a - b );
+   return lights[lights.length >> 1];
+}
+
+/*
+ * The brightness a measured place is judged by: that of its ring, where this
+ * is more than the usual one of the pattern.
+ */
+function MLRGridUsual( row, usual )
+{
+   return (row.usual > usual) ? row.usual : usual;
 }
 
 /*
@@ -436,7 +468,7 @@ function MLRGridMeasure( maps, result, adjust, options )
 function MLRGridSeen( row, usual, options )
 {
    const o = Object.assign( {}, MLR_GRID_OPTIONS, options || {} );
-   return row.share >= o.seen && row.light > 0 && usual > 0 && row.light <= o.never*usual &&
+   return row.share >= o.seen && row.light > 0 && usual > 0 && row.light <= o.never*MLRGridUsual( row, usual ) &&
           row.ratio >= ((row.drawn > 0) ? o.ratioWeak : o.ratio);
 }
 
@@ -484,7 +516,7 @@ function MLRGridLook( scene, kept )
             continue;
          const sw = at.reduce( ( s, q ) => s + q.on*q.on, 0 );
          const Mean = name => at.reduce( ( s, q ) => s + q.on*q.on*q[name], 0 )/sw;
-         const light = Math.min( Mean( "light" ), MLR_GRID_OPTIONS.most*usual );
+         const light = Math.min( Mean( "light" ), MLR_GRID_OPTIONS.most*MLRGridUsual( at[0], usual ) );
          const was = Math.max( 0, main.amplitudes[j] );
          if ( !(light > was) )
             continue;
@@ -544,7 +576,7 @@ function MLRGridText( lattice )
  * options: key (the pattern's), order, ref (the channel, 0), starless.
  *
  * Returns { adjust (with it), order, light (its brightness in ref, image
- * units), usual (the pattern's), row (MLRGridMeasure()'s, or null), how: "seen"
+ * units), usual (the pattern's, there: MLRGridUsual()), row (MLRGridMeasure()'s, or null), how: "seen"
  * (its edges are there), "faint" (they stand out little), "dark" (hardly any
  * light: drawn at MLR_GRID_FAINT of the usual one, to be set by eye) or
  * "guess" (too little of it can be measured: the usual one) }; { adjust,
@@ -569,7 +601,8 @@ function MLRGridAdd( maps, result, adjust, options )
    const row = (seen.reason === "" && seen.rows.length > 0) ? seen.rows[0] : null;
    const Drawn = c => item.amplitudes[c].filter( ( a, j ) => a > 0 && item.classes[j].orders.length > 0 ).sort( ( a, b ) => a - b );
    const Middle = list => (list.length > 0) ? list[list.length >> 1] : 0;
-   const usual = (seen.usual > 0) ? seen.usual : Middle( Drawn( ref ) );
+   const all = (seen.usual > 0) ? seen.usual : Middle( Drawn( ref ) );
+   const usual = (row !== null) ? MLRGridUsual( row, all ) : all;
    const o = MLR_GRID_OPTIONS;
    let how = "guess";
    let light = usual;
@@ -613,7 +646,7 @@ function MLRGridAdd( maps, result, adjust, options )
  */
 function MLRGridAddText( label, found )
 {
-   const part = (100*found.light/found.usual).toFixed( 0 ) + " % of the usual brightness of this pattern";
+   const part = (100*found.light/found.usual).toFixed( 0 ) + " % of the usual brightness there";
    switch ( found.how )
    {
    case "seen":

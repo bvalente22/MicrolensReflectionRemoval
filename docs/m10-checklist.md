@@ -145,7 +145,7 @@ The second form also times the controls on a full-size 9544 × 6361 × 3 synthet
 - [ ] Escape's four meanings: during a drag the circle goes back; after Add Reflection it disarms; with a circle selected it finishes it (as Done); otherwise it leaves Manual lattice, and the dialog stays open.
 - [ ] An icon saved with the old marks (before M11r) still fits, and **Edit manual lattice** opens its marks as circles at the fitted size.
 - [ ] A refractor shows no hole and no Vanes (the box cleared and greyed); its circles are filled discs.
-- [ ] **Profile**: choosing a saved telescope sets the optic, the hole and Vanes. In the Profile line's **Edit...**, the box **Vanes (spider)** beside the obstruction is saved with the telescope; a telescope with no vanes makes the search look for none.
+- [ ] **Profile**: choosing a saved telescope sets the optic, the hole and Vanes. In the Profile line's **Profiles...**, the box **Vanes (spider)** beside the obstruction is saved with the telescope; a telescope with no vanes makes the search look for none.
 - [ ] The run log holds the session: `manualStart`, `manualStar`, one `manualReflection` per circle (with its key presses and its first size), `manualGhost`, `manualFit` (`node tools/read-run-logs.js --brief <file>`).
 - [ ] The bar's three rows fit at the dialog's smallest size with no label cut; every control has a tooltip.
 
@@ -260,11 +260,11 @@ The second form also times the controls on a full-size 9544 × 6361 × 3 synthet
 - [ ] With the WBPP log read, the line under the vane controls of the IC2220 master says that its frames are turned both ways. On a stack of one camera angle and one period the shadows are found, "crossing … px from the middle of each reflection".
 - [ ] With a telescope profile that has no vane angles, the M42-field SII and Hα masters (Other filters in use) show the vanes right after the detection, near 43° and 133° (D335).
 - [ ] **Draw vanes by hand** puts a cross with four round grips on a reflection. A grip turns both lines, with Shift one; the arrow keys turn it too; a click on another reflection moves the cross there; while it turns, the correction follows. **Keep angles in profile** says what it kept, and greys (D336).
-- [ ] In the Profiles window (**Edit...**), a typed angle marks the telescope "changes not saved" and **Save** becomes available; **Close** asks: Yes keeps, No drops, Cancel stays. **Set on image...** closes the window with the cross on the image (D337).
+- [ ] In the Profiles window (**Profiles...**), a typed angle marks the telescope "changes not saved" and **Save** becomes available; **Close** asks: Yes keeps, No drops, Cancel stays. **Set on image...** closes the window with the cross on the image (D337).
 - [ ] The window's close box and Escape close the window; during a search they stop it.
 - [ ] On the IC2220 master: **Save...** (Profile line) shows the pattern's numbers, the offset, the ghost and the vanes with their angles, with the matched telescope selected; **Save** writes it and the status line says so; **Cancel** writes nothing.
 - [ ] Open the next image from the same telescope and filter (or the same image again): the **Profile** line names it, and the console's plan lists a seed "saved …". Remove the focal ratio from the Telescope row and Detect again: the row reads "profile".
-- [ ] **Edit...**: the saved telescope is listed with its filter and binning, its obstruction, vanes, aperture and focal length can be changed; **Rename** and **Forget results** work; **Export...** writes a file that holds no file name, date or object name (open it in a text editor); **Import...** of that file shows what it would replace and asks first.
+- [ ] **Profiles...**: the saved telescope is listed with its filter and binning, its obstruction, vanes, aperture and focal length can be changed; **Rename** and **Forget results** work; **Export...** writes a file that holds no file name, date or object name (open it in a text editor); **Import...** of that file shows what it would replace and asks first.
 - [ ] Choose **None** in the Profile line and press Detect again: the search runs without the saved seeds.
 - [ ] **Plots...** opens the window: the search curve shows the fitted scale above the line at 6; the reflection profile of the first ring shows "left" near zero across the disc. **Write values to the console** prints the numbers.
 
@@ -287,7 +287,8 @@ The second form also times the controls on a full-size 9544 × 6361 × 3 synthet
 - [ ] Choose other filters' masters, Apply, close them and start the tool on the next filter's master: "Bringing back your last settings" is shown, the status line says what came back, the images are not seen as windows, those too near in colour are named as left out, and after closing the tool no window is left that was not there.
 - [ ] Start the tool again on the same image without an Apply over it: the left-out areas and the adjustments of the last session are there.
 - [ ] **Reset to defaults** asks; after Yes every control is as on the first start, **Detect again** is asked for when step 1 changed, and the saved telescopes are still in the Profile list.
-- [ ] **New...** (Profile line, and in the window of **Edit...**) asks for a name; the list has it with "new, not saved"; after **Save** and **Close** it is the profile in use.
+- [ ] On an image from a telescope without a profile (D464), the line under the Profile list names it ("Takahashi TOA-130, 992 mm, f/7.6: no profile yet"). **Profiles...** has it selected, filled in; **Close** without a change does not ask. **Save** keeps it and it is the profile in use. When the obstruction is not known its field is empty, and **Save** asks for it.
+- [ ] **New...** (Profile line, and in the window of **Profiles...**) asks for a name; the list has it with "new, not saved"; after **Save** and **Close** it is the profile in use.
 - [ ] **Clear** beside **Use survey pictures automatically** is grey without kept pictures; its tooltip says how many there are; pressing it empties `MicrolensReflectionRemoval/surveys` in the home folder.
 - [ ] A plate solved image, **Create a new image**, **Copy astrometric solution** ticked: the new image shows the same coordinates under the pointer. Unticked: it has none. With **Overwrite** the box is grey.
 

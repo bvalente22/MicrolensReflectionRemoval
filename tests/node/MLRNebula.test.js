@@ -499,5 +499,23 @@ Test( "ratioRetry (hard): slowRatio without the focal ratio and discSizeRetry on
    assert.equal( tries.result.retry, undefined, "D371: no retry" );
 }, { slow: true } );
 
+Test( "starAlone (D463): with no star bright by the rule, the one that outshines all others is tried: 10 times the median flux and 3 times the next; not at the border, not among equals, not in an image without stars", () =>
+{
+   const Star = ( flux, atBorder ) => ( { x: 0, y: 0, flux, atBorder: atBorder === true } );
+   const Alone = stars =>
+   {
+      const f = stars.map( q => q.flux ).sort( ( a, b ) => a - b ), n = f.length;
+      return P.MLRLocateStarAlone( stars, (n === 0) ? 0 : (f[(n - 1) >> 1] + f[n >> 1])/2 );
+   };
+   // the fluxes of a real short stack: the star is 17 times the median, 4 times the next
+   const field = [ 18.6, 9.8, 7.6, 10.1, 71.2, 4.8, 3.8, 3.3, 2.9, 3.1, 2.8, 2.7 ].map( f => Star( f ) );
+   assert.equal( Alone( field ), field[4] );
+   assert.equal( Alone( field.concat( Star( 30 ) ) ), null, "another one a third as bright: neither stands out" );
+   assert.equal( Alone( [ 9, 1, 1, 1, 1 ].map( f => Star( f ) ) ), null, "under 10 times the median" );
+   assert.equal( Alone( field.map( ( q, i ) => (i === 4) ? Star( 71.2, true ) : q ) ), null, "at the border: the edge stage's" );
+   assert.equal( Alone( [] ), null );
+   assert.equal( Alone( [ Star( 5 ) ] ), null, "one star alone is its own median" );
+} );
+
 // ----------------------------------------------------------------------------
 // EOF MLRNebula.test.js - Released 2026-12-02

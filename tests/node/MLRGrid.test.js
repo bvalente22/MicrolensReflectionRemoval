@@ -234,6 +234,32 @@ Test( "D341: places with nothing in them stay empty; one much weaker than it sho
    assert.equal( Look( One(), { accepted: false } ).filled, 0 );
 }, { slow: true } );
 
+Test( "D462: a bright inner group is not refused for being brighter than the faint outer reflections; a place is judged by its own ring", () =>
+{
+   // as on a refractor's master of a nebula: the inner ring much brighter than
+   // the outer reflections, of which there are more
+   const lights = [ 0.0042, 0.0045, 0.0009, 0.0009, 0.0008 ];
+   const scene = Scene( { lights: ( m, n ) => lights[ClassOf( m, n )] } );
+   const amplitudes = lights.map( ( a, j ) => (j === 1) ? 0 : a );
+   const { filled, L } = Look( scene, { amplitudes: Float64Array.from( amplitudes ),
+                                        perChannel: [ { channel: 0, accepted: true, amplitudes: Float64Array.from( amplitudes ), sigma: new Float64Array( 5 ).fill( 1e-5 ) } ] } );
+   const g = L.gridLook;
+   const row = g.rows.find( q => q.order === "1,1" );
+   assert.ok( row.light > Q.MLR_GRID_OPTIONS.never*g.usual, "brighter than three times the usual one: " + JSON.stringify( [ row.light, g.usual ] ) );
+   assert.ok( row.usual > 3*g.usual, "its ring's is the inner reflections': " + row.usual );
+   assert.equal( filled, 1 );
+   Near( L.amplitudes[1], 0.0045, 0.0007, "the group's brightness, not held at one and a half times the usual one" );
+   // the ring: the nearest one not farther out, never of its own group
+   const known = [ [ "1,0", "1,0", 5 ], [ "0,1", "1,0", 7 ], [ "-1,0", "1,0", 6 ], [ "2,0", "2,0", 2 ], [ "2,1", "2,1", 1 ] ]
+                 .map( q => ( { order: q[0], cls: q[1], light: q[2] } ) );
+   assert.equal( Q.MLRGridExpected( known, "1,1", "1,1" ), 6 );
+   assert.equal( Q.MLRGridExpected( known, "2,2", "2,2" ), 1 );
+   assert.equal( Q.MLRGridExpected( known, "2,1", "2,1" ), 2 );
+   assert.equal( Q.MLRGridExpected( known, "1,0", "1,0" ), 0, "nothing nearer the star" );
+   assert.equal( Q.MLRGridUsual( { usual: 6 }, 2 ), 6 );
+   assert.equal( Q.MLRGridUsual( { usual: 1 }, 2 ), 2, "never less than before" );
+} );
+
 Test( "D341: a colour image: the other channels take it in the pattern's own proportions", () =>
 {
    const scene = Kept( "colour", () => Scene( { channels: [ 1, 0.5 ] } ) );

@@ -39,6 +39,10 @@
 // the commit of a published copy: tools/publish.js writes it, in its own copy
 #define MLR_BUILD ""
 
+// D461: PixInsight's plate solver (pi/MLRSolve.js) wants its user's name for
+// the settings of its star catalogs (none are written)
+#define SETTINGS_MODULE "MicrolensReflectionRemoval"
+
 CoreApplication.ensureMinimumVersion( 1, 9, 6 );
 
 /*
@@ -269,7 +273,7 @@ function MLRRunHeadlessLogDetect( log, session, failed, seconds, kept, cancelled
    log.finish( () => MLRRunRecordDetect( {
       how: "first", ok, seconds: Math.round( 100*seconds )/100, cancelled: cancelled === true,
       problems: (failed !== null && failed !== undefined) ? failed.problems : null, plan: session.plan,
-      planOptions: session.options.plan, timings: session.timings, surveys: session.surveys,
+      planOptions: session.options.plan, timings: session.timings, surveys: session.surveys, solved: session.solved,
       found: ok ? log.found( session.result, session.plan, true ) : null,
       kept: (kept !== null && kept !== undefined) ? kept.notes : [] } ),
       (kept !== null && kept !== undefined) ? kept.adjust : session.options.adjust );
@@ -277,41 +281,49 @@ function MLRRunHeadlessLogDetect( log, session, failed, seconds, kept, cancelled
 
 function main()
 {
-   console.show();
-   console.writeln( "<end><cbr><b>" + TITLE + " " + VERSION + "</b>" );
-   if ( Parameters.isViewTarget )
-   {
-      MLRRunHeadless( Parameters.targetView, "replace" );
-      return;
-   }
-   const window = ImageWindow.activeWindow;
-   if ( window.isNull )
-   {
-      const text = TITLE + ": open an image (the linear master as it comes out of integration) and run the script again.";
-      if ( CoreApplication.automationMode )
-         console.warningln( text );
-      else
-         (new MessageBox( text, TITLE, StdIcon_Error, StdButton_Ok )).execute();
-      return;
-   }
-   if ( Parameters.isGlobalTarget || CoreApplication.automationMode )
-   {
-      MLRRunHeadless( window.currentView, "newWindow" );
-      return;
-   }
-   // D394: an image that was corrected already
-   const view = MLRAskCorrected( window.currentView );
-   if ( view === null )
-      return;
-   const dialog = new MLRDialog( view, {} );
    try
    {
-      dialog.execute();
+      console.show();
+      console.writeln( "<end><cbr><b>" + TITLE + " " + VERSION + "</b>" );
+      if ( Parameters.isViewTarget )
+      {
+         MLRRunHeadless( Parameters.targetView, "replace" );
+         return;
+      }
+      const window = ImageWindow.activeWindow;
+      if ( window.isNull )
+      {
+         const text = TITLE + ": open an image (the linear master as it comes out of integration) and run the script again.";
+         if ( CoreApplication.automationMode )
+            console.warningln( text );
+         else
+            (new MessageBox( text, TITLE, StdIcon_Error, StdButton_Ok )).execute();
+         return;
+      }
+      if ( Parameters.isGlobalTarget || CoreApplication.automationMode )
+      {
+         MLRRunHeadless( window.currentView, "newWindow" );
+         return;
+      }
+      // D394: an image that was corrected already
+      const view = MLRAskCorrected( window.currentView );
+      if ( view === null )
+         return;
+      const dialog = new MLRDialog( view, {} );
+      try
+      {
+         dialog.execute();
+      }
+      finally
+      {
+         // M11q (design 7.34): every way of closing the dialog passes here
+         dialog.endRunLog();
+      }
    }
    finally
    {
-      // M11q (design 7.34): every way of closing the dialog passes here
-      dialog.endRunLog();
+      // D461: the hidden window that holds a solution worked out here
+      MLRSolutionsForget();
    }
 }
 

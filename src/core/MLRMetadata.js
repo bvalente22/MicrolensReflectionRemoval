@@ -468,8 +468,9 @@ function MLRReadMetadata( keywords, properties, options )
  * the size of the reflections follows from the focal ratio. The telescopes
  * whose name alone gives the aperture: [ a pattern on the name in lower case
  * with everything but letters and digits removed, aperture in mm, native focal
- * length in mm, the name to show ]. Only names that stand for one aperture;
- * the patterns are tried in order.
+ * length in mm, the name to show, 0 for a refractor (no obstruction; left out
+ * for the others, whose obstruction is not kept here) ]. Only names that stand
+ * for one aperture; the patterns are tried in order.
  */
 const MLR_KNOWN_TELESCOPES = [
    [ /edgehd(1400|14)(?!\d)|(1400|14|14in|14inch)edgehd/, 355.6, 3910, "Celestron EdgeHD 14" ],
@@ -485,27 +486,27 @@ const MLR_KNOWN_TELESCOPES = [
    [ /cdk17(?!\d)/, 431.8, 2939, "PlaneWave CDK17" ],
    [ /cdk14(?!\d)/, 355.6, 2563, "PlaneWave CDK14" ],
    [ /cdk125(?!\d)/, 317.5, 2541, "PlaneWave CDK12.5" ],
-   [ /fsq106/, 106, 530, "Takahashi FSQ-106" ],
-   [ /fsq85/, 85, 450, "Takahashi FSQ-85" ],
-   [ /fsq130/, 130, 650, "Takahashi FSQ-130" ],
-   [ /toa150/, 150, 1100, "Takahashi TOA-150" ],
-   [ /toa130/, 130, 1000, "Takahashi TOA-130" ],
-   [ /tsa120/, 120, 900, "Takahashi TSA-120" ],
-   [ /tsa102/, 102, 816, "Takahashi TSA-102" ],
+   [ /fsq106/, 106, 530, "Takahashi FSQ-106", 0 ],
+   [ /fsq85/, 85, 450, "Takahashi FSQ-85", 0 ],
+   [ /fsq130/, 130, 650, "Takahashi FSQ-130", 0 ],
+   [ /toa150/, 150, 1100, "Takahashi TOA-150", 0 ],
+   [ /toa130/, 130, 1000, "Takahashi TOA-130", 0 ],
+   [ /tsa120/, 120, 900, "Takahashi TSA-120", 0 ],
+   [ /tsa102/, 102, 816, "Takahashi TSA-102", 0 ],
    [ /(epsilon|e)180(ed)?$/, 180, 500, "Takahashi Epsilon-180" ],
    [ /(epsilon|e)160(ed)?$/, 160, 530, "Takahashi Epsilon-160" ],
    [ /(epsilon|e)130d?$/, 130, 430, "Takahashi Epsilon-130" ],
-   [ /esprit150/, 150, 1050, "Sky-Watcher Esprit 150" ],
-   [ /esprit120/, 120, 840, "Sky-Watcher Esprit 120" ],
-   [ /esprit100/, 100, 550, "Sky-Watcher Esprit 100" ],
-   [ /esprit80/, 80, 400, "Sky-Watcher Esprit 80" ],
-   [ /redcat51|redcat$/, 51, 250, "William Optics RedCat 51" ],
-   [ /redcat61/, 61, 300, "William Optics RedCat 61" ],
-   [ /redcat71/, 71, 350, "William Optics RedCat 71" ],
-   [ /svx80t/, 80, 480, "Stellarvue SVX80T" ],
-   [ /svx102t/, 102, 714, "Stellarvue SVX102T" ],
-   [ /svx130t/, 130, 910, "Stellarvue SVX130T" ],
-   [ /svx152t/, 152, 1200, "Stellarvue SVX152T" ]
+   [ /esprit150/, 150, 1050, "Sky-Watcher Esprit 150", 0 ],
+   [ /esprit120/, 120, 840, "Sky-Watcher Esprit 120", 0 ],
+   [ /esprit100/, 100, 550, "Sky-Watcher Esprit 100", 0 ],
+   [ /esprit80/, 80, 400, "Sky-Watcher Esprit 80", 0 ],
+   [ /redcat51|redcat$/, 51, 250, "William Optics RedCat 51", 0 ],
+   [ /redcat61/, 61, 300, "William Optics RedCat 61", 0 ],
+   [ /redcat71/, 71, 350, "William Optics RedCat 71", 0 ],
+   [ /svx80t/, 80, 480, "Stellarvue SVX80T", 0 ],
+   [ /svx102t/, 102, 714, "Stellarvue SVX102T", 0 ],
+   [ /svx130t/, 130, 910, "Stellarvue SVX130T", 0 ],
+   [ /svx152t/, 152, 1200, "Stellarvue SVX152T", 0 ]
 ];
 
 /*
@@ -522,7 +523,8 @@ const MLR_KNOWN_FOCAL_MOST = 2.6;
 const MLR_FOCAL_FROM_NAME = "telescope name:";
 
 /*
- * D370: the telescope of a name: { name, apertureMm, focalLengthMm } or null.
+ * D370: the telescope of a name: { name, apertureMm, focalLengthMm, obstruction
+ * (D464: 0 for a refractor, else null: not known) } or null.
  */
 function MLRKnownTelescope( text )
 {
@@ -533,7 +535,7 @@ function MLRKnownTelescope( text )
       return null;
    for ( const k of MLR_KNOWN_TELESCOPES )
       if ( k[0].test( t ) )
-         return { name: k[3], apertureMm: k[1], focalLengthMm: k[2] };
+         return { name: k[3], apertureMm: k[1], focalLengthMm: k[2], obstruction: (k[4] === 0) ? 0 : null };
    return null;
 }
 

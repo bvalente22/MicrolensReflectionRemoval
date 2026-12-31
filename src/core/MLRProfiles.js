@@ -577,6 +577,64 @@ function MLRTrainSaveResult( train, key, record, measurement )
 }
 
 /*
+ * D464 (the owner, 2026-12-31; design 7.107): the telescope that took a plan's
+ * image, when none of the trains is its profile: what a new profile starts
+ * from, or null (it has one, or the image names neither a telescope known by
+ * its name nor a focal length: many headers give the mount's name).
+ * Returns { name (one that no train has), known (by its name), focalLengthMm,
+ * apertureMm, focalRatio, obstruction (null each: not known), missing [ words ] }.
+ */
+function MLRTelescopeOfPlan( plan, trains )
+{
+   const m = (plan !== null && plan !== undefined) ? plan.metadata : null;
+   if ( m === null || m === undefined )
+      return null;
+   const known = MLRKnownTelescope( m.telescopeName );
+   const focalLengthMm = (m.focalLengthMm > 0) ? m.focalLengthMm : null;
+   if ( known === null && focalLengthMm === null )
+      return null;
+   const camera = (plan.camera !== null && plan.camera !== undefined) ? plan.camera.id : null;
+   if ( MLRMatchOpticalTrain( trains, camera, m ).method === "focalLength" )
+      return null;
+   const text = (typeof m.telescopeName === "string") ? m.telescopeName.replace( /[_\s]+/g, " " ).trim().slice( 0, 40 ).trim() : "";
+   const plain = (known !== null) ? known.name : ((text.length > 0) ? text : "Telescope " + focalLengthMm.toFixed( 0 ) + " mm");
+   const Taken = name => trains.some( t => t.name.toLowerCase() === name.toLowerCase() );
+   if ( focalLengthMm === null && Taken( plain ) )
+      return null;
+   // (the same telescope with a reducer, or on another camera)
+   const names = [ plain ];
+   if ( focalLengthMm !== null )
+      names.push( plain + ", " + focalLengthMm.toFixed( 0 ) + " mm" );
+   if ( typeof m.instrumentName === "string" && m.instrumentName.length > 0 )
+      names.push( names[names.length - 1] + ", " + m.instrumentName );
+   const name = names.find( q => !Taken( q ) ) || names[names.length - 1];
+   // R25: never an aperture from a focal ratio that a profile supplied
+   const N = (plan.summary !== undefined && plan.summary.focalRatioFrom === "profile") ? 0 : plan.instrument.focalRatio;
+   const apertureMm = (focalLengthMm !== null && N > 0) ? focalLengthMm/N :
+                      ((m.apertureMm > 0) ? m.apertureMm : ((known !== null) ? known.apertureMm : null));
+   const obstruction = (known !== null) ? known.obstruction : null;
+   const missing = [];
+   if ( obstruction === null )
+      missing.push( "obstruction" );
+   if ( apertureMm === null )
+      missing.push( "aperture" );
+   if ( focalLengthMm === null )
+      missing.push( "focal length" );
+   return { name, known: known !== null, focalLengthMm, apertureMm, obstruction, missing,
+            focalRatio: (focalLengthMm !== null && apertureMm !== null) ? focalLengthMm/apertureMm : null };
+}
+
+/*
+ * D464: such a telescope in a few words ("Takahashi TOA-130, 992 mm, f/7.6").
+ */
+function MLRTelescopeText( t )
+{
+   const mm = (t.focalLengthMm !== null) ? t.focalLengthMm.toFixed( 0 ) + " mm" : "";
+   return t.name + ((mm.length > 0 && t.name.indexOf( mm ) < 0) ? ", " + mm : "") +
+          ((t.focalRatio !== null) ? ", f/" + t.focalRatio.toFixed( 1 ) : "");
+}
+
+/*
  * A new train (and camera, when the header names one that no profile
  * matches) from a plan, for Save to profile (design 7.23). options: name
  * (typed), taken (ids in use), obstruction (the Telescope row's value, or

@@ -73,7 +73,9 @@
  * result is that of the image as it is), "little" (they show little of it: not
  * used), "none" (no survey reaches the field), "unsolved" or "fault", kind
  * ("lines", "plates" or null), pictures, left, note, seconds, second (the
- * second look, when there was one: "with" or "without" them, or "") }.
+ * second look, when there was one: "with" or "without" them, or "") }. D461:
+ * an image that is not plate solved is solved for them on a hidden copy;
+ * session.solved is MLRSolveView()'s, or null where that was not needed.
  *
  * Choices made in M8 (design 8, memory check): the session holds every
  * channel as a whole Float32Array (Sirius: 3 x 243 MB), because
@@ -90,6 +92,7 @@
 #include "MLROtherFilters.js"
 #include "MLRExposureFiles.js"
 #include "MLRAutoSurveys.js"
+#include "MLRSolve.js"
 #include "MLRProfileStore.js"
 #include "MLRPersistence.js"
 #include "MLRFindOriginal.js"
@@ -195,6 +198,7 @@ var MLRSession = class
       this.plan = null;
       this.sky = null;
       this.surveys = null;
+      this.solved = null;
       this.m_AsDetected = null;   // D392: { sky, maps, work } of the detection with other filters
       this.m_Shown = null;     // D444: nebulaShown()'s, { of, list }
       this.m_Auto = null;      // MLRAutoSurveys()'s, while its windows are open
@@ -375,13 +379,44 @@ var MLRSession = class
       s.state = (a.state === "got") ? "used" : a.state;
       s.pictures = a.ids.length;
       s.kind = kind;
-      s.note = a.note;
+      s.note = (a.state === "unsolved" && this.solved !== null) ? this.solved.reason : a.note;
       s.seconds += T.value - t0;
       const line = (a.state === "none" && kind === "lines") ? "" : MLRAutoSurveysLine( s );
       if ( line !== "" )
          this.m_Log( "MLR: " + line );
       Lap( "surveys", t0 );
       return (a.ids.length > 0) ? a : null;
+   }
+
+   /*
+    * D461 (design 7.104): the image's place on the sky, where something of the
+    * plan needs it and the image does not say it: the survey pictures, or a
+    * chosen image of another size.
+    */
+   m_Solve( Lap, T )
+   {
+      this.solved = null;
+      const p = this.options.plan;
+      const W = this.view.image.width;
+      const H = this.view.image.height;
+      const Other = id =>
+      {
+         const v = View.viewById( id );
+         return v !== null && !v.isNull && (v.image.width !== W || v.image.height !== H) && v.window.hasAstrometricSolution;
+      };
+      const wanted = (p.surveys !== undefined && p.surveys !== null) ||
+                     (p.others !== undefined && p.others !== null && (p.others.views || []).some( Other ));
+      if ( !wanted || MLRSolutionWindow( this.view ).hasAstrometricSolution )
+         return;
+      const t0 = T.value;
+      if ( typeof this.options.progress === "function" )
+         this.options.progress( "solve", 0, 1 );
+      MLRHeartbeat( "solve" );
+      this.solved = MLRSolveView( this.view, false );
+      this.m_Log( "MLR: " + (this.solved.ok ? "the image is not plate solved: a copy was, for its place on the sky; the image itself is as it was" :
+                                              "! the image is not plate solved, and solving a copy failed: " + this.solved.reason) );
+      Lap( "solve", t0 );
+      MLRHeartbeat( "solve" );
    }
 
    /*
@@ -499,6 +534,7 @@ var MLRSession = class
       // D340: the narrowband survey's pictures of the field, before anything
       // else needs the time. The plates, and pictures whose stars nothing can
       // take out, only when nothing was found without them (below)
+      this.m_Solve( Lap, T );
       const asked = o.plan.surveys !== undefined && o.plan.surveys !== null;
       const byHand = o.plan.others !== undefined && o.plan.others !== null && (o.plan.others.views || []).length > 0;
       const early = asked && ((byHand ? o.plan.others.tool : o.plan.surveys.tool) || "") !== "";

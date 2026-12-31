@@ -47,7 +47,7 @@ function Texts( blobs )
 function CodeOf( files, entry, defines )
 {
    const dir = WriteTree( Object.fromEntries( Object.entries( files ).map( ( [ name, text ] ) => [ name,
-      text.replace( /^#include <pjsr\/(\w+)\.jsh>$/gm, "HEADER_$1;" ).replace( /^#ifeq (\w+) (\w+)$/gm, "#ifdef IS_$1_$2" ) ] ) ) );
+      text.replace( /^#include <pjsr\/([\w\/]+)\.jsh?>$/gm, ( m, n ) => "HEADER_" + n.replace( /\W/g, "_" ) + ";" ).replace( /^#ifeq (\w+) (\w+)$/gm, "#ifdef IS_$1_$2" ) ] ) ) );
    try
    {
       const p = PJSRNode.Preprocess( path.join( dir, entry ), { defines } );

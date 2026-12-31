@@ -403,11 +403,13 @@ var MLR_DIALOG_OTHERS_TIP = "Choose masters of this same target taken through ot
 // D438: receiver: MLRSurveyReceiver() of the source that is set
 var MLRDialogSurveysTip = receiver =>
    "Get pictures of this field from public sky surveys when they can help, with no question. They show " +
-   "the nebula without your telescope's reflections, so faint reflections in front of it are found and measured better. Your image " +
-   "must be plate solved.\n\n" +
+   "the nebula without your telescope's reflections, so faint reflections in front of it are found and measured better. An image " +
+   "that is not plate solved is solved first, on a copy, by PixInsight's own solver: that takes some seconds, and your image stays " +
+   "as it is.\n\n" +
    "This uses the internet at a detection. The request goes to " + receiver + ". It holds the position and the size of your field " +
    "and the surveys' names, nothing else; like every web server, that one sees your computer's internet address. The " +
-   "pictures are kept on this computer, so only the first image of a field waits for them. With this off, nothing is asked for.\n\n" +
+   "pictures are kept on this computer, so only the first image of a field waits for them. The solver asks VizieR (CDS, Strasbourg) " +
+   "for the stars of your field when PixInsight has no Gaia database here. With this off, nothing is asked for.\n\n" +
    "The narrowband survey (NSNS, S. Ziegenbalg) is for non-commercial use.";
 var MLR_DIALOG_CONTRAST_TIP = "Make faint reflections and small changes easy to see. The sky, the nebula's glow and the star's " +
    "glow are flattened to mid-grey and the grain is smoothed: light that is left shows lighter, light taken out in excess " +
@@ -459,7 +461,7 @@ function MLRFocalPromptText( profile )
 {
    return ((profile.length > 0) ? "Neither the telescope profile " + profile + " nor this image says" : "This image does not say") +
           " the telescope's focal ratio. The size of the reflections depends on it, and the search is much more reliable with it." +
-          ((profile.length > 0) ? " To keep it in the profile, give the telescope's aperture and focal length there (Edit...)." : "");
+          ((profile.length > 0) ? " To keep it in the profile, give the telescope's aperture and focal length there (Profiles...)." : "");
 }
 
 /*
@@ -1208,6 +1210,22 @@ var MLRDialog = class extends Dialog
       this.trainNote.textAlignment = TextAlign_Left|TextAlign_VertCenter;
       profileRow.add( this.trainNote );
       setUp.sizer.add( profileRow );
+      // D464 (the owner, 2026-12-31): the telescope that took the image, when
+      // it has no profile
+      const newScopeRow = new HorizontalSizer;
+      newScopeRow.spacing = 6;
+      this.newScopeSpace = new Label( setUp );
+      this.newScopeSpace.text = "";
+      newScopeRow.add( this.newScopeSpace );
+      this.newScopeLabel = new Label( setUp );
+      this.newScopeLabel.text = "";
+      this.newScopeLabel.textAlignment = TextAlign_Left|TextAlign_VertCenter;
+      this.newScopeLabel.toolTip = MLRTip( "The telescope that took this image, by the image's information. It has no profile yet: press " +
+                                   "Profiles... to make one. What the image says is filled in there, and you complete the rest. A " +
+                                   "profile keeps the telescope's obstruction, its vanes and the patterns you save, so that the " +
+                                   "search of the next image starts from them." );
+      newScopeRow.add( this.newScopeLabel, 100 );
+      setUp.sizer.add( newScopeRow );
       // D349: a telescope can be chosen before any detection has ended
       this.trainBefore = null;
       this.m_ShowScopeKind();
@@ -1220,9 +1238,11 @@ var MLRDialog = class extends Dialog
       buttonsLabel.text = "";
       profileButtons.add( buttonsLabel );
       this.profilesButton = new PushButton( setUp );
-      this.profilesButton.text = "Edit...";
-      this.profilesButton.toolTip = MLRTip( "Look at this telescope and change it: its obstruction, its vanes and their angles, its " +
-                                    "aperture and focal length. Also: rename, delete, export and import the saved telescopes." );
+      this.profilesButton.text = "Profiles...";
+      this.profilesButton.toolTip = MLRTip( "The telescopes the tool knows. Look at one and change it: its obstruction, its vanes and their " +
+                                    "angles, its aperture and focal length. When the telescope that took this image has no profile yet, " +
+                                    "it is in the list, filled in from the image, for you to complete and save. Also: rename, delete, " +
+                                    "export and import the saved telescopes." );
       this.profilesButton.onClick = function()
       {
          self.openProfiles();
@@ -1267,6 +1287,7 @@ var MLRDialog = class extends Dialog
       scopeLabel.setFixedWidth( rowLabelWidth );
       profileLabel.setFixedWidth( rowLabelWidth );
       buttonsLabel.setFixedWidth( rowLabelWidth );
+      this.newScopeSpace.setFixedWidth( rowLabelWidth );
       logRow.add( logLabel );
       this.logButton = new PushButton( setUp );
       this.logButton.text = "Read WBPP log...";
@@ -2679,7 +2700,9 @@ var MLRDialog = class extends Dialog
    {
       const sky = this.session.sky;
       // D340: why there were no survey pictures, where they might have helped
-      const surveys = nothing ? MLRAutoSurveysLine( this.session.surveys ) : "";
+      // (D461: always where the image could not be plate solved)
+      const s = this.session.surveys;
+      const surveys = (nothing || (s !== null && s !== undefined && s.state === "unsolved")) ? MLRAutoSurveysLine( s ) : "";
       if ( surveys !== "" )
          return [ surveys ].concat( this.m_OthersUsed( sky, nothing ) );
       return this.m_OthersUsed( sky, nothing );
@@ -3204,7 +3227,7 @@ var MLRDialog = class extends Dialog
       const info = this.m_DetectInfo || {};
       this.runLog.finish( () => MLRRunRecordDetect( {
          how, ok, seconds: Math.round( 100*seconds )/100, cancelled: info.cancelled === true, error: info.error,
-         problems: info.problems, plan: s.plan, planOptions: s.options.plan, timings: s.timings, surveys: s.surveys,
+         problems: info.problems, plan: s.plan, planOptions: s.options.plan, timings: s.timings, surveys: s.surveys, solved: s.solved,
          found: ok ? this.runLog.found( s.result, s.plan, true ) : null, kept: info.kept } ), this.adjust );
    }
 
@@ -3291,6 +3314,8 @@ var MLRDialog = class extends Dialog
          this.m_StepSaid = "";
          this.preview.setBusy( null );
          this.windowTitle = this.baseTitle;
+         // (D461: the detection may have worked it out)
+         this.m_ShowSolution();
       }
       this.detectSeconds = T.value;
       if ( error !== null )
@@ -3937,6 +3962,55 @@ var MLRDialog = class extends Dialog
                                                      "No known telescope has this image's camera and focal length."))) );
       // D384: the obstruction is the shown profile's
       this.m_ShowObstruction();
+      this.m_ShowNewScope();
+   }
+
+   /*
+    * D464 (the owner, 2026-12-31; design 7.107): the telescope that took the
+    * image, when it has no profile (MLRTelescopeOfPlan()), or null: also with a
+    * profile chosen by the user, now or before.
+    */
+   imageTelescope()
+   {
+      const made = (this.session.plan !== undefined) ? this.session.plan : null;
+      if ( this.chosenTrain() !== null || this.trainBefore !== null || (made !== null && made.train !== null) )
+         return null;
+      try
+      {
+         return MLRTelescopeOfPlan( this.m_ImagePlan(), MLRProfilesForPlan( MLR_PROFILE_SETTINGS_PREFIX ).trains );
+      }
+      catch ( x )
+      {
+         // (an image whose information cannot be read)
+         return null;
+      }
+   }
+
+   /*
+    * The last detection's plan, or one made from the image's information.
+    */
+   m_ImagePlan()
+   {
+      const s = this.session;
+      if ( s.plan !== null && s.plan !== undefined )
+         return s.plan;
+      if ( this.m_FocalInput === undefined )
+         this.m_FocalInput = MLRViewInput( this.targetView, { subHeaders: false } );
+      const known = MLRProfilesForPlan( MLR_PROFILE_SETTINGS_PREFIX );
+      return MLRPlanRun( this.m_FocalInput, { trainId: "none", cameras: known.cameras, trains: known.trains } );
+   }
+
+   /*
+    * D464: the line under the Profile list: that telescope, unless the user
+    * chose None.
+    */
+   m_ShowNewScope()
+   {
+      const t = (this.session.options.plan.trainId === "none") ? null : this.imageTelescope();
+      // (the panel has room for some 55 characters; the window of profiles has all)
+      const text = (t !== null) ? MLRTelescopeText( t ) : "";
+      this.newScopeLabel.text = (t !== null) ? ((text.length > 38) ? text.slice( 0, 37 ).trim() + "\u2026" : text) + ": no profile yet" : "";
+      this.newScopeLabel.visible = this.newScopeSpace.visible = t !== null;
    }
 
    /*
@@ -4306,7 +4380,7 @@ var MLRDialog = class extends Dialog
          Next( "The telescope's focal ratio is not known: type it in the f/ field and press Detect again for a better correction." );
       // D314: what was used, or could be
       for ( const line of this.m_OthersLines( n === 0 && deleted.length === 0 ) )
-         if ( n === 0 && /press Detect again|not plate solved/i.test( line ) )
+         if ( /not plate solved/i.test( line ) || (n === 0 && /press Detect again/i.test( line )) )
             Next( line );
          else
             lines.push( line );
@@ -6314,11 +6388,14 @@ var MLRDialog = class extends Dialog
       const vanes = { "": MLRProfileVanesOf( s.result, p.sourceId, this.adjust, null ) };
       for ( const t of merged.trains )
          vanes[t.id] = MLRProfileVanesOf( s.result, p.sourceId, this.adjust, t );
+      // D464: the image's telescope by its name
+      const own = MLRTelescopeOfPlan( plan, merged.trains );
       const w = new MLRSaveProfileDialog( {
          vanes, over,
          trains: merged.trains, matchedId: (plan.train !== null) ? plan.train.id : null, matchedHow: how, key: made.key,
          filterText, lines: MLRProfileRecordLines( made.record ), notes: made.notes, counts,
-         suggestedName: (plan.metadata.focalLengthMm > 0) ? "Telescope " + plan.metadata.focalLengthMm.toFixed( 0 ) + " mm" : "" } );
+         suggestedName: (own !== null) ? own.name :
+                        ((plan.metadata.focalLengthMm > 0) ? "Telescope " + plan.metadata.focalLengthMm.toFixed( 0 ) + " mm" : "") } );
       let answer = (choice !== undefined && choice !== null) ? choice : null;
       if ( answer === null )
       {
@@ -6371,8 +6448,8 @@ var MLRDialog = class extends Dialog
    }
 
    /*
-    * [Edit...] (Profiles, M11b): the list of telescopes, on the one shown in
-    * the profile line.
+    * [Profiles...] (M11b; Edit... until D464): the list of telescopes, on the
+    * one shown in the profile line, else on the image's own that has no profile.
     */
    openProfiles()
    {
@@ -6382,6 +6459,8 @@ var MLRDialog = class extends Dialog
       const k = this.trainCombo.currentItem;
       if ( k >= 0 && k < this.trainIds.length )
          w.selectTrain( this.trainIds[k] );
+      else
+         w.selectOffer();
       w.execute();
       this.m_ProfilesClosed( w );
    }
@@ -6419,19 +6498,18 @@ var MLRDialog = class extends Dialog
    /*
     * D364: what is known of this image's telescope, for a new profile: { plan
     * (the last detection's, or one made from the image's information),
-    * obstruction (typed, or null), epsilon (the fitted hole, or 0), vanes (what
-    * is drawn on the image, or null) }.
+    * obstruction (typed, or null), fitted (reflections were found: epsilon is
+    * measured), epsilon (the fitted hole, or 0), vanes (what is drawn on the
+    * image, or null) }.
     */
    profileSeed()
    {
       const s = this.session;
-      let plan = (s.plan !== null && s.plan !== undefined) ? s.plan : null;
-      if ( plan === null )
-         plan = MLRPlanRun( MLRViewInput( s.view, { subHeaders: false } ), { trainId: "none" } );
+      const plan = this.m_ImagePlan();
       const typed = s.options.plan.obstruction;
       const p = (this.model !== null && this.geometry !== undefined) ? this.geometry.current() : null;
       const vanes = (p !== null) ? MLRProfileVanesOf( s.result, p.sourceId, this.adjust, null ) : null;
-      return { plan, obstruction: (typeof typed === "number") ? typed : null, epsilon: (p !== null && p.lattice.epsilon > 0) ? p.lattice.epsilon : 0,
+      return { plan, obstruction: (typeof typed === "number") ? typed : null, fitted: p !== null, epsilon: (p !== null && p.lattice.epsilon > 0) ? p.lattice.epsilon : 0,
                vanes: (vanes !== null && vanes.vanes === true) ? vanes : null };
    }
 
@@ -6929,9 +7007,13 @@ var MLRDialog = class extends Dialog
     */
    m_ShowSolution()
    {
-      const solved = this.session.view.window.hasAstrometricSolution;
+      const own = this.session.view.window.hasAstrometricSolution;
+      const solved = MLRSolutionWindow( this.session.view ).hasAstrometricSolution;
       this.solutionCheck.enabled = solved && !this.inPlaceRadio.checked;
       this.solutionCheck.toolTip = MLRTip( !solved ? "This image has no astrometric solution, so there is none to copy." :
+                                   !own ? (this.inPlaceRadio.checked ? "An image that is overwritten does not get the solution that was worked out here." :
+                                           "This image is not plate solved. A copy was, for the survey pictures: the new image gets that solution, so that " +
+                                           "it need not be solved again. " + this.session.view.id + " itself is not changed.") :
                                    (this.inPlaceRadio.checked ? "An image that is overwritten keeps its own astrometric solution." :
                                     "The new image gets the astrometric solution (the plate solution) of " + this.session.view.id +
                                     ", so that it need not be solved again. The correction does not move the stars.") );
@@ -7934,7 +8016,7 @@ function MLRDialogScopeKind( plan, over )
  */
 var MLR_DIALOG_STEPS = [
    { stages: [ "", "maps" ],                     text: "Building the overview maps" },
-   { stages: [ "read", "surveys", "sky", "clean" ], text: "Reading the image" },
+   { stages: [ "read", "solve", "surveys", "sky", "clean" ], text: "Reading the image" },
    { stages: [ "check" ],                        text: "Checking the image" },
    { stages: [ "detect", "spikes" ],             text: "Finding the bright stars" },
    { stages: [ "star", "sizes", "bright", "edge", "blind", "edgeSearch", "retry", "retrySky", "joint" ], text: "Fitting the lattice" },
@@ -7968,6 +8050,10 @@ function MLRDialogStepText( s )
    case "gridLook":
       // D341 (design 7.60)
       what = "Looking for reflections the fit left out";
+      break;
+   case "solve":
+      // D461 (design 7.104)
+      what = "Finding this image's place on the sky (it is not plate solved)";
       break;
    case "surveys":
       // D340 (design 7.57)

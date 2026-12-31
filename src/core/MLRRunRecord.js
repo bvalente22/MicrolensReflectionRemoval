@@ -524,6 +524,9 @@ function MLRRunRecordDetect( o )
    if ( o.surveys !== undefined && o.surveys !== null )
       r.surveys = { state: o.surveys.state, kind: o.surveys.kind, pictures: o.surveys.pictures, left: o.surveys.left, second: o.surveys.second,
                     seconds: o.surveys.seconds };
+   // D461: whether the image had to be plate solved here
+   if ( o.solved !== undefined && o.solved !== null )
+      r.solved = { ok: o.solved.ok === true, reason: String( o.solved.reason || "" ), seconds: o.solved.seconds };
    r.set = null;
    if ( r.ok && o.found !== undefined && o.found !== null )
       r.found = o.found;

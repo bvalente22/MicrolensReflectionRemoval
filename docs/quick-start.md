@@ -15,7 +15,7 @@ You give the tool the log and the other masters in step 1. It works without them
 ## Before you start
 
 - **Also useful, if you have them:**
-  - your image plate solved (the ImageSolver script). The tool then gets sky survey pictures of the field by itself, which show the nebula without your reflections;
+  - your image plate solved (the ImageSolver script). The tool gets sky survey pictures of the field, which show the nebula without your reflections. An image that is not solved is solved by the tool itself, on a copy, when its header says where the telescope pointed;
   - a star removal tool (StarXTerminator, StarNet2 or MLStarExtraction).
 - **With several filters, start with the one whose reflections show best.** What the tool measures of the telescope there helps the next filters.
 - **Select the image and start the script:** Script > MLR > MicroLensReflection Removal. It starts searching at once. The first time it does not have the log and the other masters yet: press **Cancel detection** in step 2 (nothing is lost), do step 1, then press **Detect again**. The next time both come back by themselves, as far as they fit the image. To always set up first, untick **Detect when the script opens** in step 2: the script then only shows your image and waits until you press **Detect again**.
@@ -25,13 +25,13 @@ You give the tool the log and the other masters in step 1. It works without them
 
 Tell the tool what you know. The log and the other filters matter most; it works without any of these, but less well. What you set in your last session is already there, as far as it fits this image: the line under the preview says what came back. **Reset to defaults**, at the bottom of the window, starts afresh.
 
-- **Telescope and Profile:** choose **Profile** in the Telescope line and your telescope in the list under it, or leave **Auto**. When your telescope is not in the list, press **New...**, give it a name, check the values and press **Save**. A profile without vane angles is fine: the tool looks for the vanes itself.
+- **Telescope and Profile:** choose **Profile** in the Telescope line and your telescope in the list under it, or leave **Auto**. When the telescope that took the image has no profile yet, the tool says so under the list: press **Profiles...**, fill in what is missing there and press **Save**. **New...** makes one for any other telescope. A profile without vane angles is fine: the tool looks for the vanes itself.
 - **Check the two numbers beside Telescope,** because they set the size of the reflections and of their holes:
   - **%** is the diameter of the central obstruction as a share of the aperture. Correct it if it is wrong. It is empty for a refractor.
   - **f/** is the focal ratio, from the image or from the profile. When it is empty and says "needed", type it.
 - **Read WBPP log...:** always, when you have it. It matters most when the master covers several nights or both sides of a meridian flip. A window tells you when the log is not of this image. The file ProcessLogger.txt is accepted too, but does not say which exposures were turned: take the log named by date and time if you have it.
 - **Other filters > Choose images...:** always, when you have masters through other filters. They matter most when there is nebula in the field. Open them all in PixInsight first, accept the ticks that the window suggests, and press **Use**. For the next filter you need not choose them again: the tool opens them by itself and leaves out those that are too near in colour to the image you are working on.
-- **Use survey pictures automatically:** leave it ticked. It needs a plate solved image and an internet connection. The tool asks the CDS, the astronomical data centre in Strasbourg, for pictures of your field; the request holds the position and size of the field, nothing about you or your image. The pictures are kept on your computer, so each field is downloaded only once. **Clear** deletes them.
+- **Use survey pictures automatically:** leave it ticked. It needs an internet connection. When your image is not plate solved, the tool first lets PixInsight solve a copy of it, which takes some seconds; if that fails, the line under the preview says so. The tool asks the CDS, the astronomical data centre in Strasbourg, for pictures of your field; the request holds the position and size of the field, nothing about you or your image. The pictures are kept on your computer, so each field is downloaded only once. **Clear** deletes them.
 
 ## 2. Detect
 
@@ -40,7 +40,7 @@ Tell the tool what you know. The log and the other filters matter most; it works
 2. **Look at the list of sources.** It shows every star that was looked at. A green check under Used means that its reflections are removed, a red X that they are not. Usually only S1 has the check; the others are there in case you need them. **Enable** and **Disable** change that for the selected source. Selecting a source marks its star in the preview with an X, and shows only its reflections in step 4.
 
 3. **Only if the reflections were not found:** the section **If the reflections were not found** opens by itself. Its lines have the same numbers as these. Try them in order, and stop as soon as the reflections are found:
-   1. Press **Details**. If it says that the image is not plate solved, solve it (Script > Astrometry > ImageSolver) and start the script again.
+   1. Press **Details**. If it says that the image is not plate solved and that solving a copy failed, solve it (Script > Astrometry > ImageSolver) and start the script again.
    2. Open the masters of the field through your other filters, choose them in step 1, then press **Detect again**.
    3. **Use suggested area** (bright nebula to leave out), then **Detect again**. If it is greyed, press **Leave out area** and draw a rectangle over the bright nebula yourself.
    4. **Search harder.**

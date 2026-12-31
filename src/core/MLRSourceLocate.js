@@ -76,6 +76,10 @@
  *   at the frame border. Lattices are fitted about bright stars in rank
  *   order, and only bright stars are associated with blind lattices.
  *   Without this a starless frame would fit and associate field stars.
+ *   D463 (design 7.106): where no star is bright so, the one of the largest
+ *   flux is, when it has at least 10 times the median flux and 3 times that
+ *   of any other candidate: in a short stack nothing is saturated, and where
+ *   only a few stars stand out the median is one of them.
  * - A star whose core looks replaced (no saturation and its central pixels
  *   below half the brightest pixel near it, or a flat noise-free centre) or
  *   whose symmetry centre does not converge is located by its spikes when
@@ -140,6 +144,8 @@
 #define MLR_LOCATE_FIT_K_STEP         0.03     // K step of the fit of a blind candidate
 #define MLR_LOCATE_STAR_SATURATED     5        // saturated pixels for a star fit
 #define MLR_LOCATE_STAR_OUTSTANDING   20       // or this many times the median candidate flux
+#define MLR_LOCATE_STAR_ALONE         10       // D463: with no star bright so, the brightest from this many times on
+#define MLR_LOCATE_STAR_ALONE_NEXT    3        // D463: ... and this many times the next one's flux
 #define MLR_LOCATE_ZERO_ORDER_OFFSET  0.05     // of R0: a tilted reflector's zero order
 #define MLR_LOCATE_ZERO_MIN_OFFSET    15       // px of a real frame (divided by lengthScale)
 #define MLR_LOCATE_GHOST_OFFSET       0.3      // maxOffsetFraction of the ghost search (design 4.3)
@@ -189,6 +195,28 @@
 // ----------------------------------------------------------------------------
 // Working maps and lattice models
 // ----------------------------------------------------------------------------
+
+/*
+ * D463 (design 7.106): the one candidate star that outshines all others, for
+ * an image without a star that is bright by the rule at the top of this file:
+ * the largest flux inside the frame, at least MLR_LOCATE_STAR_ALONE times the
+ * median and MLR_LOCATE_STAR_ALONE_NEXT times any other candidate's; or null.
+ */
+function MLRLocateStarAlone( stars, medianFlux )
+{
+   let best = null, next = 0;
+   for ( const c of stars )
+      if ( best === null || c.flux > best.flux )
+      {
+         next = (best !== null) ? best.flux : 0;
+         best = c;
+      }
+      else if ( c.flux > next )
+         next = c.flux;
+   if ( best === null || best.atBorder || !(medianFlux > 0) )
+      return null;
+   return (best.flux >= MLR_LOCATE_STAR_ALONE*medianFlux && best.flux >= MLR_LOCATE_STAR_ALONE_NEXT*next) ? best : null;
+}
 
 /*
  * A copy of MLRMaps whose mean and suppressed maps can be modified.
@@ -2087,6 +2115,14 @@ function MLRLocateSources( channels, width, height, options )
          flatTopFirst = Object.assign( {}, b, { flatTopStar: true, flatTopMeasure: mt } );
    }
    const bright = (flatTopFirst !== null) ? [ flatTopFirst ].concat( brightToday ) : brightToday;
+   // D463: the star that outshines all others is never passed over
+   // (flatTopStar false leaves out both rules beyond the first)
+   if ( flatTopStarOn && bright.length === 0 )
+   {
+      const alone = MLRLocateStarAlone( detection.candidates, medianFlux );
+      if ( alone !== null )
+         bright.push( alone );
+   }
    // the full-resolution spike refinement, its lengths in px of a real frame
    // (divided by lengthScale for a resampled image)
    function SpikeRefineOptions( extra )
