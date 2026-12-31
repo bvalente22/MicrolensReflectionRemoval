@@ -4,7 +4,7 @@
 // MLRFixStarGlow.js - Released 2026-12-31
 // ----------------------------------------------------------------------------
 //
-// This file is part of MicrolensReflectionRemoval script version 1.0.40
+// This file is part of MicrolensReflectionRemoval script version 1.0.41
 //
 // Copyright (c) 2026 Brian Valente
 //
@@ -28,7 +28,7 @@
    own colour: by photometry with PixInsight's Gaia databases, or as measured \
    close to the star.<br/>
 
-#define VERSION "1.0.40"
+#define VERSION "1.0.41"
 #define TITLE   "MLR FixStarGlow"
 #define MLR_BUILD ""
 
