@@ -18,8 +18,9 @@
  * (HEAD by default; never the working tree's uncommitted edits) is written
  * to dist/MicrolensReflectionRemoval/ (git-ignored), with the version and
  * the date in each script's description, the commit in MLR_BUILD (the run
- * log and a tooltip show it), and a PUBLISHED.txt that says what it is. Run
- * it from the project root:
+ * log and a tooltip show it), and a PUBLISHED.txt that says what it is. The
+ * scripts are in the flat form of the package (tools/flat-scripts.js, D459).
+ * Run it from the project root:
  *
  *    node tools/publish.js [ref] [--to <folder>] [--allow-dirty] [--root <dir>]
  *
@@ -40,6 +41,7 @@ const fs = require( "node:fs" );
 const path = require( "node:path" );
 const { execFileSync } = require( "node:child_process" );
 const { ENTRIES, ParseVersion, CompareVersions } = require( "./set-version.js" );
+const { GitBlobs, FlatScripts } = require( "./flat-scripts.js" );
 
 /*
  * Throws when the version of ref cannot be published to the folder: Git
@@ -107,18 +109,22 @@ function Main()
       throw new Error( "publish: no VERSION define in the entry script" );
    CheckVersion( Git, ref, version[1], to );
 
-   // the folder replaced as a whole, from the commit's src/ tree
+   // the commit's src/ tree (its bytes, never the working tree's)
+   const names = Git( [ "ls-tree", "-r", "--name-only", ref, "--", "src" ] ).split( "\n" ).filter( s => s.length > 0 );
+   const blobs = GitBlobs( ROOT, ref, names.concat( [ "LICENSE" ] ) );
+   const flat = FlatScripts( blobs, ENTRIES );
+
+   // the folder replaced as a whole
    if ( fs.existsSync( to ) )
       fs.rmSync( to, { recursive: true, force: true } );
    fs.mkdirSync( to, { recursive: true } );
-   // each file read from the commit (binary-safe), never from the working tree
-   for ( const name of Git( [ "ls-tree", "-r", "--name-only", ref, "--", "src" ] ).split( "\n" ).filter( s => s.length > 0 ) )
+   for ( const name of names )
    {
       const out = path.join( to, path.relative( "src", name ) );
       fs.mkdirSync( path.dirname( out ), { recursive: true } );
-      fs.writeFileSync( out, execFileSync( "git", [ "show", ref + ":" + name ], { cwd: ROOT, maxBuffer: 64 << 20 } ) );
+      fs.writeFileSync( out, flat.get( name ) || blobs.get( name ) );
    }
-   fs.writeFileSync( path.join( to, "LICENSE" ), execFileSync( "git", [ "show", ref + ":LICENSE" ], { cwd: ROOT } ) );
+   fs.writeFileSync( path.join( to, "LICENSE" ), blobs.get( "LICENSE" ) );
 
    // the stamp: the description says the version and its date, MLR_BUILD the commit
    for ( const name of ENTRIES )

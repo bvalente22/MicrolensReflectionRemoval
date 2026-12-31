@@ -140,23 +140,5 @@ Test( "signatures (D383): each goes to its own entry script whatever its file is
       assert.throws( () => Match( [ main, anim, [ "b.xsgn", bad ] ] ), /not a signature file/ );
 } );
 
-Test( "signatures: --xsgn takes files and folders; a folder without any and a missing file are refused", () =>
-{
-   const dir = WriteTree( { "s/a.xsgn": "1", "s/b.xsgn": "2", "s/c.js": "3", "t/c.js": "3" } );
-   try
-   {
-      const Names = args => P.SignatureFiles( args.map( a => path.join( dir, a ) ) ).map( f => path.basename( f ) );
-      assert.deepEqual( Names( [ "s" ] ), [ "a.xsgn", "b.xsgn" ] );
-      assert.deepEqual( Names( [ "s/b.xsgn", "s/a.xsgn" ] ), [ "b.xsgn", "a.xsgn" ] );
-      assert.deepEqual( Names( [] ), [] );
-      assert.throws( () => Names( [ "t" ] ), /no \.xsgn/ );
-      assert.throws( () => Names( [ "s/d.xsgn" ] ), /no signature file/ );
-   }
-   finally
-   {
-      RemoveTree( dir );
-   }
-} );
-
 // ----------------------------------------------------------------------------
 // EOF package.test.js - Released 2026-12-06

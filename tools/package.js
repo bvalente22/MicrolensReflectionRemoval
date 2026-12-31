@@ -17,23 +17,24 @@
  * pack, describe, check. Run it from the project root after
  * node tools/build-doc.js:
  *
- *    node tools/package.js [stage | pack] [--xsgn <file or folder>]... [--allow-dirty]
+ *    node tools/package.js [stage | pack] [--allow-dirty]
  *
  * With no step both run. Into dist/package/<version>/:
  *
  * stage  tree/ with the folders the package owns:
  *           src/scripts/MicrolensReflectionRemoval/  the entry scripts, core/, pi/, ui/, LICENSE
- *                                                    (the bytes HEAD holds, not the working copy's)
- *                                                    (and the .xsgn of each entry script the owner
- *                                                    made, with --xsgn: all of them or none)
+ *                                                    (what HEAD holds, not the working copy; the
+ *                                                    scripts in the flat form of
+ *                                                    tools/flat-scripts.js)
  *           rsc/icons/script/MicrolensReflectionRemoval/MicrolensReflectionRemoval.svg
  *           doc/scripts/MicrolensReflectionRemoval/  the guide's page and its images
  *           doc/scripts/MLRFixStarGlow/              the second script's (D408)
  *           doc/scripts/MLRCompare/              the third script's (D415)
  *        Refused: a tree that is not clean, a stamped or malformed version,
  *        a file under src/ that git does not track, a file over 2 MB, an
- *        icon that fails its checks, a guide built from other sources, and
- *        any find of the public scan (tools/check-public.js) on the tree.
+ *        icon that fails its checks, a guide built from other sources, any
+ *        find of the public scan (tools/check-public.js) on the tree, and a
+ *        tree that holds signatures (they would be lost).
  * pack   MicrolensReflectionRemoval-<version>.zip, written here with
  *        Node's zlib only: entries in name order, forward slashes, the
  *        release date as every entry's time, no extra fields; so the same
@@ -44,11 +45,14 @@
  *        updates.xri parsed and compared with what was packed, every path
  *        under one of the folders.
  *
- * CodeSign writes a signature beside its script, so --xsgn src takes both.
- * Refused: a signature of no entry script, two of the same, one missing,
- * one older than the last commit of src/, and a working copy that is not
- * the commit's, byte for byte (the signature covers the working copy, the
- * package holds the commit).
+ * Signing (D459). A signature covers the scripts as they are handed out, so
+ * the owner signs the entry scripts in the staged tree itself, never those of
+ * src/ (CodeSign cannot read them): CodeSign writes X.xsgn beside X.js, and
+ * pack takes them along, all or none. Then the owner signs updates.xri; pack
+ * run once more keeps a signed updates.xri that describes the archive.
+ * Refused by pack: scripts in the tree that are not those of HEAD, byte for
+ * byte, a signature of no entry script, two of the same, one missing, and
+ * one older than the last commit of src/.
  *
  * Nothing is signed, uploaded or installed here (design 11 (b)).
  */
@@ -65,6 +69,7 @@ const ROOT = path.resolve( __dirname, ".." );
 const ID = "MicrolensReflectionRemoval";
 const NAME = "MicroLensReflection Removal";   // as people read it
 const ENTRIES = require( "./set-version.js" ).ENTRIES;   // the entry scripts: each has a signature of its own
+const { GitBlobs, FlatScripts } = require( "./flat-scripts.js" );
 const PAGES = require( "./guide-to-pidoc.js" ).PAGES.map( p => p.id );   // the documentation pages, one per script
 const FOLDERS = [ "src/scripts/" + ID, "rsc/icons/script/" + ID ].concat( PAGES.map( id => "doc/scripts/" + id ) );
 const PLATFORM = { os: "all", arch: "noarch", version: "1.9.6:1.9.6" };
@@ -412,34 +417,8 @@ function Release()
 }
 
 // ----------------------------------------------------------------------------
-// the signatures (D279, D383)
+// the signatures (D279, D383, D459)
 // ----------------------------------------------------------------------------
-
-/*
- * The files of the --xsgn arguments: each a signature, or a folder whose own
- * signatures are taken.
- */
-function SignatureFiles( args )
-{
-   const files = [];
-   for ( const a of args )
-   {
-      const p = path.resolve( a );
-      if ( !fs.existsSync( p ) )
-         throw new Error( "package: no signature file or folder " + a );
-      if ( !fs.statSync( p ).isDirectory() )
-         files.push( p );
-      else
-      {
-         const found = fs.readdirSync( p ).filter( n => /\.xsgn$/i.test( n ) ).sort();
-         if ( found.length === 0 )
-            throw new Error( "package: no .xsgn in the folder " + a );
-         for ( const n of found )
-            files.push( path.join( p, n ) );
-      }
-   }
-   return files;
-}
 
 /*
  * Which signature belongs to which entry script. signatures: [ { file, text } ],
@@ -500,27 +479,38 @@ function WriteBytes( to, bytes )
 }
 
 /*
- * The bytes of files (repository paths) as HEAD holds them, read by one git
- * process: the package is the commit, whatever line endings the working
- * copy has (core.autocrlf checks files out with CRLF on Windows).
+ * The script's folder as the package holds it: a Map of path in the tree to
+ * bytes. Every file of src/, each tracked by git, with the bytes of the
+ * commit (so the archive does not depend on this checkout), in the flat form
+ * that CodeSign can read (tools/flat-scripts.js, D459), and the licence.
  */
-function GitBlobs( paths )
+function ScriptFiles()
 {
-   const input = paths.map( p => "HEAD:" + p ).join( "\n" ) + "\n";
-   const out = execFileSync( "git", [ "cat-file", "--batch" ], { cwd: ROOT, input, maxBuffer: 256*1024*1024 } );
-   const blobs = new Map();
-   let at = 0;
-   for ( const p of paths )
-   {
-      const nl = out.indexOf( 10, at );
-      const head = out.toString( "utf8", at, nl ).split( " " );
-      if ( nl < 0 || head.length !== 3 || head[1] !== "blob" )
-         throw new Error( "package: " + p + " is not a file of HEAD" );
-      const size = Number( head[2] );
-      blobs.set( p, out.subarray( nl + 1, nl + 1 + size ) );
-      at = nl + 1 + size + 1;
-   }
-   return blobs;
+   const tracked = Git( [ "ls-files", "-z", "--", "src" ] ).split( "\0" ).filter( s => s.length > 0 );
+   for ( const rel of ListTree( path.join( ROOT, "src" ) ) )
+      if ( tracked.indexOf( "src/" + rel ) < 0 )
+         throw new Error( "package: src/" + rel + " is not in git" );
+   const blobs = GitBlobs( ROOT, "HEAD", tracked.concat( [ "LICENSE" ] ) );
+   const flat = FlatScripts( blobs, ENTRIES );
+   const out = new Map();
+   for ( const rel of tracked )
+      out.set( FOLDERS[0] + "/" + rel.slice( "src/".length ), flat.get( rel ) || blobs.get( rel ) );
+   out.set( FOLDERS[0] + "/LICENSE", blobs.get( "LICENSE" ) );
+   return out;
+}
+
+/*
+ * The public scan of the tree; the number of files it read.
+ */
+function Scan( tree )
+{
+   const patterns = path.join( ROOT, "tools", "private-patterns.local.txt" );
+   if ( !fs.existsSync( patterns ) )
+      throw new Error( "package: no private list (tools/private-patterns.local.txt) for the public scan" );
+   const scan = require( "./check-public.js" ).CheckPublic( { root: ROOT, mode: "tree", arg: tree, patterns } );
+   if ( scan.finds.length > 0 )
+      throw new Error( "package: the public scan found:\n" + scan.finds.map( f => f.file + ":" + f.line + ": " + f.what ).join( "\n" ) );
+   return scan.count;
 }
 
 /*
@@ -551,33 +541,18 @@ function Stage( options )
       throw new Error( "package: the tree is not clean; commit first:\n" + dirty );
    const out = path.join( ROOT, "dist", "package", release.version );
    const tree = path.join( out, "tree" );
+   if ( fs.existsSync( tree ) && ListTree( tree ).some( f => /\.xsgn$/i.test( f ) ) )
+      throw new Error( "package: the scripts in " + path.relative( ROOT, tree ) + " are signed: node tools/package.js pack makes the package " +
+                       "with them. To stage anew, and sign again, first delete " + path.relative( ROOT, out ) );
    fs.rmSync( out, { recursive: true, force: true } );
    fs.mkdirSync( tree, { recursive: true } );
 
-   // the script: every file of src/, each tracked by git, with the bytes
-   // of the commit (so the archive does not depend on this checkout)
-   const tracked = Git( [ "ls-files", "-z", "--", "src" ] ).split( "\0" ).filter( s => s.length > 0 );
-   for ( const rel of ListTree( path.join( ROOT, "src" ) ) )
-      if ( tracked.indexOf( "src/" + rel ) < 0 && !/^[^\/]+\.xsgn$/i.test( rel ) )   // CodeSign's, git-ignored: only --xsgn takes them
-         throw new Error( "package: src/" + rel + " is not in git" );
-   const iconPath = "rsc/" + ID + ".svg";
-   const blobs = GitBlobs( tracked.concat( [ "LICENSE", iconPath ] ) );
-   for ( const rel of tracked )
-      WriteBytes( path.join( tree, FOLDERS[0], rel.slice( "src/".length ) ), blobs.get( rel ) );
-   WriteBytes( path.join( tree, FOLDERS[0], "LICENSE" ), blobs.get( "LICENSE" ) );
-   const signatures = MatchSignatures( SignatureFiles( options.xsgn ).map( file => ( { file, text: fs.readFileSync( file, "utf8" ) } ) ),
-                                       ENTRIES.map( e => ( { name: path.basename( e ), text: blobs.get( e ).toString( "utf8" ) } ) ),
-                                       new Date( Git( [ "log", "-1", "--format=%cI", "--", "src" ] ).trim() ) );
-   if ( signatures.length > 0 )
-      for ( const rel of tracked )
-         if ( !fs.readFileSync( path.join( ROOT, rel ) ).equals( blobs.get( rel ) ) )
-            throw new Error( "package: the working copy of " + rel + " differs from the commit (line endings?), so its signature " +
-                             "would not hold: restore the file, and sign again" );
-   for ( const s of signatures )
-      Copy( s.file, path.join( tree, FOLDERS[0], s.name ) );
+   for ( const [ name, bytes ] of ScriptFiles() )
+      WriteBytes( path.join( tree, name ), bytes );
 
    // the icon
-   const icon = blobs.get( iconPath );
+   const iconPath = "rsc/" + ID + ".svg";
+   const icon = GitBlobs( ROOT, "HEAD", [ iconPath ] ).get( iconPath );
    const iconProblems = CheckIcon( icon.toString( "utf8" ), icon.length );
    if ( iconProblems.length > 0 )
       throw new Error( "package: the icon: " + iconProblems.join( "; " ) );
@@ -594,13 +569,7 @@ function Stage( options )
    for ( const rel of files )
       if ( fs.statSync( path.join( tree, rel ) ).size > MAX_FILE )
          throw new Error( "package: " + rel + " is larger than 2 MB" );
-   const patterns = path.join( ROOT, "tools", "private-patterns.local.txt" );
-   if ( !fs.existsSync( patterns ) )
-      throw new Error( "package: no private list (tools/private-patterns.local.txt) for the public scan" );
-   const scan = require( "./check-public.js" ).CheckPublic( { root: ROOT, mode: "tree", arg: tree, patterns } );
-   if ( scan.finds.length > 0 )
-      throw new Error( "package: the public scan found:\n" + scan.finds.map( f => f.file + ":" + f.line + ": " + f.what ).join( "\n" ) );
-   console.log( "stage: " + files.length + " files in " + path.relative( ROOT, tree ) + "; the public scan read " + scan.count +
+   console.log( "stage: " + files.length + " files in " + path.relative( ROOT, tree ) + "; the public scan read " + Scan( tree ) +
                 " files and found nothing" );
    return { release, out, tree, files };
 }
@@ -636,20 +605,52 @@ function CheckUnpacked( zipFile, tree, dir )
    return a.length;
 }
 
+/*
+ * Whether the file is an updates.xri with a signature that describes the
+ * archive: it is kept then, since any change breaks its signature.
+ */
+function SignedFor( file, zipName, sha1 )
+{
+   if ( !fs.existsSync( file ) )
+      return false;
+   const text = fs.readFileSync( file, "utf8" );
+   if ( !/<Signature\s/.test( text ) )
+      return false;
+   const x = XriRead( text );
+   return x.package.fileName === zipName && x.package.sha1 === sha1;
+}
+
 function Pack( staged )
 {
    const { release, out, tree } = staged;
    const files = ListTree( tree );
-   const signed = files.filter( f => f.endsWith( ".xsgn" ) );
-   if ( signed.length !== 0 && signed.length !== ENTRIES.length )
-      throw new Error( "package: " + signed.length + " of " + ENTRIES.length + " entry scripts signed in the tree: stage it again" );
+
+   // the scripts still those of HEAD, and the owner's signatures beside them
+   const scripts = ScriptFiles();
+   for ( const name of files )
+      if ( name.startsWith( FOLDERS[0] + "/" ) && !/\.xsgn$/i.test( name ) && !scripts.has( name ) )
+         throw new Error( "package: " + name + " in the tree is not a file of the commit: stage it again" );
+   for ( const [ name, bytes ] of scripts )
+      if ( !files.includes( name ) || !fs.readFileSync( path.join( tree, name ) ).equals( bytes ) )
+         throw new Error( "package: " + name + " in the tree is not the commit's: stage it again" );
+   const signatures = MatchSignatures( files.filter( f => /\.xsgn$/i.test( f ) ).map( file => ( { file, text: fs.readFileSync( path.join( tree, file ), "utf8" ) } ) ),
+                                       ENTRIES.map( e => ( { name: path.basename( e ), text: scripts.get( FOLDERS[0] + "/" + path.basename( e ) ).toString( "utf8" ) } ) ),
+                                       new Date( Git( [ "log", "-1", "--format=%cI", "--", "src" ] ).trim() ) );
+   for ( const s of signatures )
+      if ( s.file !== FOLDERS[0] + "/" + s.name )
+         throw new Error( "package: " + s.file + " must lie beside its script, as " + FOLDERS[0] + "/" + s.name );
+   if ( signatures.length > 0 )
+      Scan( tree );
+
    const zipName = ID + "-" + release.version + ".zip";
    const zipFile = path.join( out, zipName );
    const zip = ZipWrite( files.map( name => ( { name, data: fs.readFileSync( path.join( tree, name ) ) } ) ), release.date );
    fs.writeFileSync( zipFile, zip );
    const sha1 = Sha1( fs.readFileSync( zipFile ) );
-   const xri = XriText( { fileName: zipName, sha1, releaseDate: release.date.replace( /-/g, "" ), version: release.version } );
-   fs.writeFileSync( path.join( out, "updates.xri" ), xri );
+   const xriFile = path.join( out, "updates.xri" );
+   const xriSigned = SignedFor( xriFile, zipName, sha1 );
+   if ( !xriSigned )
+      fs.writeFileSync( xriFile, XriText( { fileName: zipName, sha1, releaseDate: release.date.replace( /-/g, "" ), version: release.version } ) );
 
    // the checks
    if ( Sha1( ZipWrite( files.map( name => ( { name, data: fs.readFileSync( path.join( tree, name ) ) } ) ), release.date ) ) !== sha1 )
@@ -660,7 +661,7 @@ function Pack( staged )
          throw new Error( "package: " + e.name + " lies outside the package's folders" );
    const n = CheckUnpacked( zipFile, tree, path.join( out, "unpacked" ) );
    fs.rmSync( path.join( out, "unpacked" ), { recursive: true, force: true } );
-   const x = XriRead( fs.readFileSync( path.join( out, "updates.xri" ), "utf8" ) );
+   const x = XriRead( fs.readFileSync( xriFile, "utf8" ) );
    if ( x.package.fileName !== zipName || x.package.sha1 !== Sha1( fs.readFileSync( zipFile ) ) ||
         x.package.type !== "script" || x.package.releaseDate !== release.date.replace( /-/g, "" ) ||
         JSON.stringify( x.remove ) !== JSON.stringify( FOLDERS ) ||
@@ -669,8 +670,8 @@ function Pack( staged )
    const size = fs.statSync( zipFile ).size;
    const report = [
       ID + " " + release.version + " (released " + release.date + ")" +
-      ((signed.length > 0) ? ", with the owner's signatures (" + signed.map( f => path.basename( f ) ).join( ", " ) + ")" : ", unsigned") +
-      "; updates.xri unsigned",
+      ((signatures.length > 0) ? ", signed by " + signatures[0].developer + " (" + signatures.map( s => s.name ).join( ", " ) + ")" : ", unsigned") +
+      "; updates.xri " + (xriSigned ? "signed" : "unsigned"),
       "archive  " + zipName + ", " + size + " bytes, SHA-1 " + sha1,
       "entries  " + entries.length + ", all under " + FOLDERS.join( ", " ),
       "checks   the same tree gave the same bytes twice; tar -xf (" + path.basename( TarProgram() ) + ") unpacked " + n +
@@ -679,18 +680,21 @@ function Pack( staged )
       "" ].join( "\n" );
    fs.writeFileSync( path.join( out, "package.txt" ), report );
    process.stdout.write( report );
+   if ( signatures.length === 0 )
+      console.log( "To sign it: with Script > Development > CodeSign, " + ENTRIES.map( e => path.basename( e ) ).join( ", " ) + " in\n   " +
+                   path.join( tree, FOLDERS[0] ) + "\nthen node tools/package.js pack, then sign " + xriFile );
+   else if ( !xriSigned )
+      console.log( "Left to sign, with Script > Development > CodeSign:\n   " + xriFile );
    return { zipFile, sha1, size, entries: entries.length };
 }
 
 function Main()
 {
    const args = process.argv.slice( 2 );
-   const options = { step: "all", xsgn: [], allowDirty: false };
+   const options = { step: "all", allowDirty: false };
    for ( let i = 0; i < args.length; ++i )
       if ( args[i] === "stage" || args[i] === "pack" )
          options.step = args[i];
-      else if ( args[i] === "--xsgn" && i + 1 < args.length && !args[i + 1].startsWith( "--" ) )
-         options.xsgn.push( args[++i] );
       else if ( args[i] === "--allow-dirty" )
          options.allowDirty = true;   // for trying the tool only (it packs HEAD as committed): never for a package handed out
       else
@@ -722,7 +726,7 @@ function Main()
 if ( require.main === module )
    Main();
 
-module.exports = { SignatureFiles, MatchSignatures, ENTRIES, CheckIcon, Crc32, ZipWrite, ZipRead, XriText, XriRead, XmlParse, TarProgram, CheckUnpacked, Sha1, Release, FOLDERS, PLATFORM };
+module.exports = { MatchSignatures, ENTRIES, CheckIcon, Crc32, ZipWrite, ZipRead, XriText, XriRead, XmlParse, TarProgram, CheckUnpacked, Sha1, Release, FOLDERS, PLATFORM };
 
 // ----------------------------------------------------------------------------
 // EOF package.js - Released 2026-12-31

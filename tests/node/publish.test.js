@@ -45,8 +45,12 @@ Test( "nextVersion (D331): the last number one higher; a pre-release's own relea
 Test( "publish (D331): the copy has the plain version and its commit apart; a used number, a lower one and one without a changelog section are refused", () =>
 {
    const files = { "LICENSE": "MIT\n", "CHANGELOG.md": "# Changelog\n\n## [9.0.0] - 2026-12-26\n" };
-   for ( const name of [ ENTRY, SECOND, THIRD, "src/core/MLRStore.js" ] )
-      files[name] = fs.readFileSync( path.join( ROOT, name ), "utf8" );
+   // the real scripts, each including only a small file and what that one needs
+   for ( const name of [ ENTRY, SECOND, THIRD ] )
+      files[name] = fs.readFileSync( path.join( ROOT, name ), "utf8" ).replace( /\r\n/g, "\n" )
+                      .replace( /^#include .*\n/gm, "" ).replace( "#define MLR_BUILD \"\"\n", "$&#include \"core/MLRStore.js\"\n" );
+   files["src/core/MLRStore.js"] = "#ifndef __MLRStore_js\n#define __MLRStore_js\n#include \"MLRMask.js\"\nvar a = 1;\n#endif\n";
+   files["src/core/MLRMask.js"] = "#ifndef __MLRMask_js\n#define __MLRMask_js\nvar b = 1;\n#endif\n";
    const dir = WriteTree( files );
    const Commit = text =>
    {
@@ -82,6 +86,10 @@ Test( "publish (D331): the copy has the plain version and its commit apart; a us
          assert.ok( /#feature-info[\s\S]*<br\/>Version 9\.0\.0 \(\d{4}-\d{2}-\d{2}\)\.\n\n#define VERSION/.test( text ), name + ": the description" );
       }
       assert.ok( fs.readFileSync( path.join( to, "PUBLISHED.txt" ), "utf8" ).startsWith( "MicrolensReflectionRemoval 9.0.0\nCommit " + first ) );
+
+      // in the flat form that CodeSign can read (D459)
+      assert.ok( text.includes( "\n#include \"core/MLRMask.js\"\n#include \"core/MLRStore.js\"\n" ), "the includes" );
+      assert.ok( !fs.readFileSync( path.join( to, "core", "MLRStore.js" ), "utf8" ).includes( "#include" ), "an include in another file" );
 
       // the same src/ again, after a commit of something else: allowed
       fs.writeFileSync( path.join( dir, "notes.md" ), "text\n" );

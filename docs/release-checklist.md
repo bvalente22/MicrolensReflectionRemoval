@@ -25,7 +25,7 @@ Versions are plain numbers (owner, 2026-12-26; D331): 1.0.0 first, and every cop
    - inspects the pages;
    - opens the pages in PixInsight's web view.
    It must end with "build-doc: passed" and "inspected ... and opened in PixInsight's web view (14 checks, 0 failed)". `dist/doc/build.json` holds the record.
-6. **The package.** Run `node tools/package.js`. It stages the four install folders into `dist/package/<version>/tree/`, runs the public scan on them, writes `MicrolensReflectionRemoval-<version>.zip` and `updates.xri`, and checks them both. `dist/package/<version>/package.txt` gives the archive's size and SHA-1. Run it a second time: the SHA-1 must be the same.
+6. **The package.** Run `node tools/package.js`. It stages the install folders into `dist/package/<version>/tree/` (the scripts in the flat form that CodeSign can sign), runs the public scan on them, writes `MicrolensReflectionRemoval-<version>.zip` and `updates.xri`, and checks them both. `dist/package/<version>/package.txt` gives the archive's size and SHA-1. Run it a second time: the SHA-1 must be the same.
 7. **The package, tried.** Run `node tests/pi/package-prepare.js`, then:
 
    `powershell -ExecutionPolicy Bypass -File tools/run-pi.ps1 -Script tests/pi/output/package/package.scp -Out tests/pi/output/package/package.txt -TimeoutMinutes 10`
@@ -65,9 +65,12 @@ Each step names what it needs. An agent prepares the files and the commands and 
 The order is fixed, because each step seals the one before:
 
 - [ ] The version is set and committed (part (a), step 3): `node tools/set-version.js next`, then part (a) steps 4 to 9 on it.
-- [ ] Sign **all three** entry scripts with **Script > Development > CodeSign**, using the keys file and the password: `src/MicrolensReflectionRemoval.js`, `src/MLRFixStarGlow.js` and `src/MLRCompare.js`. CodeSign writes a `.xsgn` beside each; leave them there (git ignores them). A signature covers every file its script includes. An included file must not be signed itself. Sign after the last commit of `src/`.
-- [ ] `node tools/package.js --xsgn src`: puts the three signatures beside their scripts in the package (`--xsgn <file>`, once for each, when they lie elsewhere). It refuses to go on when one is missing, belongs to another script, or is older than the last commit of `src/`; then sign again.
-- [ ] Sign `dist/package/<version>/updates.xri` in place, with CodeSign too (it signs `.xri` files). Its signature is an element of the file, so any later edit breaks it. The command line `PixInsight.exe --sign-xml-file=<file> --xssk-file=<file> --xssk-password=<password>` does the same, but leaves the password in the shell's history.
+- [ ] The package is staged (part (a), step 6), and nothing under `src/` is changed or committed after that.
+- [ ] Sign **all three** entry scripts with **Script > Development > CodeSign**, using the keys file and the password. They are in the staged package, not in `src/`: the folder is `dist/package/<version>/tree/src/scripts/MicrolensReflectionRemoval/`, the files `MicrolensReflectionRemoval.js`, `MLRFixStarGlow.js` and `MLRCompare.js`. CodeSign writes a `.xsgn` beside each; leave them there. A signature covers every file its script includes, and an included file must not be signed itself.
+
+  CodeSign cannot sign the scripts of `src/` ("Exceeded maximum allowed nesting level in include directive"): it follows every `#include`, 16 deep at most, and knows no include guards. `tools/flat-scripts.js` writes the package's scripts so that each one includes every file itself, once; the code is the same, line by line (D459).
+- [ ] `node tools/package.js pack`: makes the archive again with the three signatures in it, and a new `updates.xri`. It refuses to go on when a signature is missing or belongs to another script, and when a script in the staged package is not what the commit gives. Do not run `node tools/package.js` alone after signing: it would stage anew, and refuses as long as there are signatures.
+- [ ] Sign `dist/package/<version>/updates.xri` in place, with CodeSign too (it signs `.xri` files). Its signature is an element of the file, so any later edit breaks it. The command line `PixInsight.exe --sign-xml-file=<file> --xssk-file=<file> --xssk-password=<password>` does the same, but leaves the password in the shell's history. `node tools/package.js pack` once more says "signed by ... updates.xri signed" when all is there, and leaves the signed file as it is.
 - [ ] An agent may then check without the keys: `run --require-signature -c+` on the three unpacked entry scripts, in a new automation instance.
 
 ### 4. The public repository (D280; question 138)
