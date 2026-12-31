@@ -1,5 +1,7 @@
 # MicroLensReflection Removal
 
+<a href="https://www.buymeacoffee.com/bvalente"><img src="https://cdn.buymeacoffee.com/buttons/v2/default-yellow.png" alt="Buy Me A Coffee" height="40"></a>
+
 Three PixInsight scripts for the reflections that a camera window or a filter adds around bright stars. The first one removes the pattern from your linear images, the second one evens out the star's glow in the combined colour image, and the third one shows what a correction did.
 
 ![An animation of three frames: a bright star with a grid of ring-shaped reflections around it, the same image after the correction, and the reflections that were removed.](docs/figures/readme-animation.gif)
