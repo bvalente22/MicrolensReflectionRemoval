@@ -109,6 +109,17 @@ Test( "xri: updates.xri of a made-up archive parses; fileName, sha1, releaseDate
    assert.throws( () => P.XriRead( text.replace( "version=\"1.0\">", "version=\"2.0\">" ) ), /root/ );
 } );
 
+Test( "xri (D459): a signed updates.xri is read as without its signature, which PixInsight writes after the root element", () =>
+{
+   const text = P.XriText( { fileName: "MicrolensReflectionRemoval-1.0.0.zip", sha1: P.Sha1( Buffer.from( "made-up archive" ) ), releaseDate: "20261206", version: "1.0.0" } );
+   assert.deepEqual( P.SplitXri( text ), { text, developer: "" } );
+   const Signed = attributes => text + "<Signature " + attributes + " encoding=\"Base64\">bWFkZSB1cA==</Signature>\n";
+   const s = P.SplitXri( Signed( "developerId=\"MadeUp\" timestamp=\"2026-12-31T12:00:00.000Z\"" ) );
+   assert.deepEqual( s, { text, developer: "MadeUp" } );
+   assert.deepEqual( P.XriRead( s.text ), P.XriRead( text ) );
+   assert.throws( () => P.SplitXri( Signed( "timestamp=\"2026-12-31T12:00:00.000Z\"" ) ), /without a developer/ );
+} );
+
 function MadeUpSignature( id, o )
 {
    const q = Object.assign( { developer: "MadeUp", time: "2026-12-28T12:00:00.000Z", code: "bWFkZSB1cA==" }, o || {} );

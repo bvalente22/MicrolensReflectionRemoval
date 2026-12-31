@@ -606,18 +606,33 @@ function CheckUnpacked( zipFile, tree, dir )
 }
 
 /*
- * Whether the file is an updates.xri with a signature that describes the
- * archive: it is kept then, since any change breaks its signature.
+ * An updates.xri apart from its signature: { text, developer ("" when it is
+ * not signed) }. PixInsight writes the signature after the root element.
+ */
+function SplitXri( text )
+{
+   const m = /<Signature\s([^>]*)>[^<]+<\/Signature>\s*$/.exec( text );
+   if ( m === null )
+      return { text, developer: "" };
+   const id = /\bdeveloperId="([^"]+)"/.exec( m[1] );
+   if ( id === null )
+      throw new Error( "xri: a signature without a developer" );
+   return { text: text.slice( 0, m.index ), developer: id[1] };
+}
+
+/*
+ * The developer who signed the updates.xri in file, when it describes the
+ * archive (it is kept then, since any change breaks its signature); else "".
  */
 function SignedFor( file, zipName, sha1 )
 {
    if ( !fs.existsSync( file ) )
-      return false;
-   const text = fs.readFileSync( file, "utf8" );
-   if ( !/<Signature\s/.test( text ) )
-      return false;
-   const x = XriRead( text );
-   return x.package.fileName === zipName && x.package.sha1 === sha1;
+      return "";
+   const xri = SplitXri( fs.readFileSync( file, "utf8" ) );
+   if ( xri.developer === "" )
+      return "";
+   const x = XriRead( xri.text );
+   return (x.package.fileName === zipName && x.package.sha1 === sha1) ? xri.developer : "";
 }
 
 function Pack( staged )
@@ -649,7 +664,7 @@ function Pack( staged )
    const sha1 = Sha1( fs.readFileSync( zipFile ) );
    const xriFile = path.join( out, "updates.xri" );
    const xriSigned = SignedFor( xriFile, zipName, sha1 );
-   if ( !xriSigned )
+   if ( xriSigned === "" )
       fs.writeFileSync( xriFile, XriText( { fileName: zipName, sha1, releaseDate: release.date.replace( /-/g, "" ), version: release.version } ) );
 
    // the checks
@@ -661,7 +676,7 @@ function Pack( staged )
          throw new Error( "package: " + e.name + " lies outside the package's folders" );
    const n = CheckUnpacked( zipFile, tree, path.join( out, "unpacked" ) );
    fs.rmSync( path.join( out, "unpacked" ), { recursive: true, force: true } );
-   const x = XriRead( fs.readFileSync( xriFile, "utf8" ) );
+   const x = XriRead( SplitXri( fs.readFileSync( xriFile, "utf8" ) ).text );
    if ( x.package.fileName !== zipName || x.package.sha1 !== Sha1( fs.readFileSync( zipFile ) ) ||
         x.package.type !== "script" || x.package.releaseDate !== release.date.replace( /-/g, "" ) ||
         JSON.stringify( x.remove ) !== JSON.stringify( FOLDERS ) ||
@@ -671,7 +686,7 @@ function Pack( staged )
    const report = [
       ID + " " + release.version + " (released " + release.date + ")" +
       ((signatures.length > 0) ? ", signed by " + signatures[0].developer + " (" + signatures.map( s => s.name ).join( ", " ) + ")" : ", unsigned") +
-      "; updates.xri " + (xriSigned ? "signed" : "unsigned"),
+      "; updates.xri " + ((xriSigned !== "") ? "signed by " + xriSigned : "unsigned"),
       "archive  " + zipName + ", " + size + " bytes, SHA-1 " + sha1,
       "entries  " + entries.length + ", all under " + FOLDERS.join( ", " ),
       "checks   the same tree gave the same bytes twice; tar -xf (" + path.basename( TarProgram() ) + ") unpacked " + n +
@@ -683,7 +698,7 @@ function Pack( staged )
    if ( signatures.length === 0 )
       console.log( "To sign it: with Script > Development > CodeSign, " + ENTRIES.map( e => path.basename( e ) ).join( ", " ) + " in\n   " +
                    path.join( tree, FOLDERS[0] ) + "\nthen node tools/package.js pack, then sign " + xriFile );
-   else if ( !xriSigned )
+   else if ( xriSigned === "" )
       console.log( "Left to sign, with Script > Development > CodeSign:\n   " + xriFile );
    return { zipFile, sha1, size, entries: entries.length };
 }
@@ -726,7 +741,7 @@ function Main()
 if ( require.main === module )
    Main();
 
-module.exports = { MatchSignatures, ENTRIES, CheckIcon, Crc32, ZipWrite, ZipRead, XriText, XriRead, XmlParse, TarProgram, CheckUnpacked, Sha1, Release, FOLDERS, PLATFORM };
+module.exports = { MatchSignatures, SplitXri, ENTRIES, CheckIcon, Crc32, ZipWrite, ZipRead, XriText, XriRead, XmlParse, TarProgram, CheckUnpacked, Sha1, Release, FOLDERS, PLATFORM };
 
 // ----------------------------------------------------------------------------
 // EOF package.js - Released 2026-12-31
