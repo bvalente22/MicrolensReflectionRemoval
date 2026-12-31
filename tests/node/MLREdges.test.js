@@ -700,7 +700,7 @@ Test( "a copy without stars that lacks some of the pattern's light (D457): told 
               " % or more of the light of the reflections near the star, so they were measured on the image itself." ), Q.MLRStackText( found ) );
    assert.ok( Q.MLRStackText( Object.assign( {}, found, { took: whole } ) ).endsWith( "fit as well." ) );
    console.log( "      taken: " + [ whole, lost, one ].map( q => (100*q.share).toFixed( 1 ) + " +- " + (100*q.error).toFixed( 1 ) + " %" ).join( ", " ) );
-} );
+}, { slow: true } );
 
 Test( "the texts (D306): what was fitted, the report's line, the stale rows, and the hint of a log still there after a fit of single donuts", () =>
 {
