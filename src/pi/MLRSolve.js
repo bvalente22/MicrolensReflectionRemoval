@@ -33,15 +33,16 @@
  *
  * The solver takes the reference stars from the Gaia databases that
  * PixInsight's Gaia process knows, and where there are none from VizieR
- * (CDS, Strasbourg), which is then told the image's place on the sky. The
- * library asks the script that uses it for the macros SETTINGS_MODULE and TITLE
- * (MicrolensReflectionRemoval.js).
+ * (CDS, Strasbourg), which is then told the image's place on the sky.
+ *
+ * The library is included by the script that solves, before this file, and not
+ * here: it asks that script for the macros SETTINGS_MODULE and TITLE, and the
+ * other two scripts, which read this file too, never solve and would not start
+ * with it (MicrolensReflectionRemoval.js alone has it).
  */
 
 #ifndef __MLRSolve_js
 #define __MLRSolve_js
-
-#include <pjsr/astrometry/ImageSolverEngine.js>
 
 #include "MLRImageAccess.js"
 

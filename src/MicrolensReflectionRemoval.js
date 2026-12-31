@@ -39,8 +39,8 @@
 // the commit of a published copy: tools/publish.js writes it, in its own copy
 #define MLR_BUILD ""
 
-// D461: PixInsight's plate solver (pi/MLRSolve.js) wants its user's name for
-// the settings of its star catalogs (none are written)
+// D461: PixInsight's plate solver (included below, used by pi/MLRSolve.js)
+// wants its user's name for the settings of its star catalogs (none are written)
 #define SETTINGS_MODULE "MicrolensReflectionRemoval"
 
 CoreApplication.ensureMinimumVersion( 1, 9, 6 );
@@ -106,6 +106,7 @@ CoreApplication.ensureMinimumVersion( 1, 9, 6 );
  */
 #ifndef MLR_CORE_ONLY
 
+#include <pjsr/astrometry/ImageSolverEngine.js>
 #include "pi/MLRRunLog.js"
 #include "ui/MLRDialog.js"
 #include "ui/MLRCorrectedDialog.js"

@@ -111,6 +111,44 @@ Test( "flat scripts (D459): each entry script includes every file it needs itsel
    }
 } );
 
+Test( "plate solver (D461): PixInsight's solver library is included by the script that solves, with the two macros it asks for, and reaches neither of the other two scripts, which would not start", () =>
+{
+   const files = {};
+   for ( const f of ListTree( path.join( ROOT, "src" ) ) )
+      if ( /\.js$/.test( f ) )
+         files["src/" + f.replace( /\\/g, "/" )] = fs.readFileSync( path.join( ROOT, "src", f ), "utf8" );
+   const Reached = entry =>
+   {
+      const seen = new Set(), found = [];
+      const Go = f =>
+      {
+         if ( seen.has( f ) )
+            return;
+         seen.add( f );
+         for ( const m of files[f].matchAll( /^#include (?:"([^"]+)"|<(pjsr\/astrometry\/[^>]+)>)/gm ) )
+            if ( m[2] !== undefined )
+               found.push( f );
+            else
+               Go( path.posix.normalize( path.posix.join( path.posix.dirname( f ), m[1] ) ) );
+      };
+      Go( entry );
+      return found;
+   };
+   for ( const entry of ENTRIES )
+   {
+      const by = Reached( entry );
+      if ( entry === "src/MicrolensReflectionRemoval.js" )
+      {
+         assert.deepEqual( by, [ entry ] );
+         const at = files[entry].indexOf( "#include <pjsr/astrometry/" );
+         for ( const macro of [ "SETTINGS_MODULE", "TITLE" ] )
+            assert.ok( files[entry].search( new RegExp( "^#define " + macro + "\\s", "m" ) ) >= 0 && files[entry].indexOf( "#define " + macro ) < at, macro );
+      }
+      else
+         assert.deepEqual( by, [], entry );
+   }
+} );
+
 Test( "flat scripts: a circle of includes, PixInsight's headers before the code that uses them, and what is refused", () =>
 {
    const Part = ( name, includes, code ) => "/*\n * " + name + "\n * #include \"in a comment.js\"\n */\n\n#ifndef __" + name + "_js\n#define __" + name + "_js\n\n" +

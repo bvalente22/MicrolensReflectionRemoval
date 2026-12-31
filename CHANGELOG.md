@@ -4,7 +4,9 @@ All notable changes to this project are documented here. The format follows [Kee
 
 Every copy that is handed out has the next number: 1.0.0, 1.0.1, 1.0.2. The number is in the title of the tool's window and beside the buttons at its bottom.
 
-## [1.0.40] - 2026-12-31
+## [1.0.41] - 2026-12-31
+
+1.0.40 was not handed out: MLR FixStarGlow and MLR Compare did not start in it.
 
 ### Added
 
