@@ -77,6 +77,10 @@ Once it is, open **Resources > Updates > Manage Repositories** in PixInsight, pr
 
 Press **Report a problem...** at the bottom of any of the three windows, best while the problem is still there. It makes one file on your desktop with the session's log, a summary and a picture of the window. Attach that file to a [GitHub issue](https://github.com/bvalente22/MicrolensReflectionRemoval/issues) and say what you expected. Nothing is sent by itself, and the file holds no folders and no account name. The user guide says [what is in it](docs/user-guide.md#report-a-problem).
 
+## Support the project
+
+The scripts are free. If they helped you with an image, you can [buy me a coffee](https://buymeacoffee.com/bvalente).
+
 ## Network and files
 
 Only MicroLensReflection Removal uses the network, and for one thing: it downloads sky survey pictures of the field, which you can switch off. All three keep a log of each session on your computer, which you can switch off too. The user guide says [what is kept on your computer](docs/user-guide.md#what-is-kept-on-your-computer).
