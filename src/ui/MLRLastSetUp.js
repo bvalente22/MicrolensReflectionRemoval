@@ -4,7 +4,7 @@
 // MLRLastSetUp.js - Released 2026-12-31
 // ----------------------------------------------------------------------------
 //
-// This file is part of MicrolensReflectionRemoval script version 1.0.37
+// This file is part of MicrolensReflectionRemoval script version 1.0.38
 //
 // Copyright (c) 2026 Brian Valente
 //
