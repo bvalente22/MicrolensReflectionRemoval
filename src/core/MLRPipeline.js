@@ -1,10 +1,10 @@
 // ----------------------------------------------------------------------------
 // MicrolensReflectionRemoval - PixInsight JavaScript Runtime (PJSR) script
 // ----------------------------------------------------------------------------
-// MLRPipeline.js - Released 2026-12-30
+// MLRPipeline.js - Released 2026-12-31
 // ----------------------------------------------------------------------------
 //
-// This file is part of MicrolensReflectionRemoval script version 1.0.35
+// This file is part of MicrolensReflectionRemoval script version 1.0.36
 //
 // Copyright (c) 2026 Brian Valente
 //
@@ -3692,4 +3692,4 @@ function MLRRunPipeline( channels, width, height, options )
 #endif   // __MLRPipeline_js
 
 // ----------------------------------------------------------------------------
-// EOF MLRPipeline.js - Released 2026-12-30
+// EOF MLRPipeline.js - Released 2026-12-31

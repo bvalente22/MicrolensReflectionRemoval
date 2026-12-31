@@ -1,10 +1,10 @@
 // ----------------------------------------------------------------------------
 // MicrolensReflectionRemoval - PixInsight JavaScript Runtime (PJSR) script
 // ----------------------------------------------------------------------------
-// MLRVaneLines.js - Released 2026-12-30
+// MLRVaneLines.js - Released 2026-12-31
 // ----------------------------------------------------------------------------
 //
-// This file is part of MicrolensReflectionRemoval script version 1.0.35
+// This file is part of MicrolensReflectionRemoval script version 1.0.36
 //
 // Copyright (c) 2026 Brian Valente
 //
@@ -514,5 +514,5 @@ function MLRFitVaneLines( discs, vanes, geom, options )
 #endif   // __MLRVaneLines_js
 
 // ----------------------------------------------------------------------------
-// EOF MLRVaneLines.js - Released 2026-12-30
+// EOF MLRVaneLines.js - Released 2026-12-31
 // ----------------------------------------------------------------------------

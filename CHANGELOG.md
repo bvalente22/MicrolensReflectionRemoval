@@ -20,7 +20,7 @@ Every copy that is handed out has the next number: 1.0.0, 1.0.1, 1.0.2. The numb
 
 After a last look over every window of the three scripts, at their smallest size and with long image names (D454 to D456):
 
-- **MicroLensReflection Removal:** in step 4 the buttons lay over each other once **Analyse finely** appeared, and long lines of the summary were cut. An image with a long name, as WBPP gives it, made the window much wider: the name beside **Overwrite** now loses its middle, and its tooltip has it whole. With many images open, the window **Other filters** scrolls instead of growing out of the screen. The text in the box over the preview is no longer drawn under its Cancel button.
+- **MicroLensReflection Removal:** in step 4 the buttons lay over each other once **Analyse finely** appeared, and long lines of the summary were cut. An image with a long name, as WBPP gives it, made the window much wider: the name beside **Overwrite** now loses its middle, and its tooltip has it whole. With many images open, the window **Other filters** scrolls instead of growing out of the screen. In step 2 the sizes of several ghosts no longer bring a sideways scroll bar over the rows of the list. The text in the box over the preview is no longer drawn under its Cancel button.
 - **MLR FixStarGlow:** with **Details** open, or on a small screen, the rows of the panel lay over each other.
 - **MLR Compare:** in the list of open images a long name hid the size and the kind, and an image and its corrected copy looked the same. Names now lose their middle, in the list and in the line under the preview.
 - **All three:** when the screen changed while a window opened, its buttons could get wrong widths and lie over each other.

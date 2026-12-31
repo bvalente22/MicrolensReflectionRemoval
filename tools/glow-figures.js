@@ -1,10 +1,10 @@
 // ----------------------------------------------------------------------------
 // MicrolensReflectionRemoval - PixInsight and Node test tooling (not shipped)
 // ----------------------------------------------------------------------------
-// glow-figures.js - Released 2026-12-30
+// glow-figures.js - Released 2026-12-31
 // ----------------------------------------------------------------------------
 //
-// This file is part of MicrolensReflectionRemoval script version 1.0.35
+// This file is part of MicrolensReflectionRemoval script version 1.0.36
 //
 // Copyright (c) 2026 Brian Valente
 //
@@ -163,7 +163,6 @@ function Main()
       dlg.session.scale = { colourOf: () => ( { ok: true, reason: "", colour: [ 0.52, 1, 1.52 ], error: 0.04, by: "spectrum", G: 5.12, index: -0.16, release: 4, stars: 212 } ) };
       if ( !dlg.start() )
          throw new Error( dlg.statusLabel.text );
-      dlg.resize( 1240, 800 );
       dlg.show();
       CoreApplication.processEvents();
       return dlg.statusLabel.text;
@@ -227,5 +226,5 @@ function Main()
 Main();
 
 // ----------------------------------------------------------------------------
-// EOF glow-figures.js - Released 2026-12-30
+// EOF glow-figures.js - Released 2026-12-31
 // ----------------------------------------------------------------------------

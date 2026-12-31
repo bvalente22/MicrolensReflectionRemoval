@@ -1,10 +1,10 @@
 // ----------------------------------------------------------------------------
 // MicrolensReflectionRemoval - PixInsight JavaScript Runtime (PJSR) script
 // ----------------------------------------------------------------------------
-// MLRVaneLook.js - Released 2026-12-30
+// MLRVaneLook.js - Released 2026-12-31
 // ----------------------------------------------------------------------------
 //
-// This file is part of MicrolensReflectionRemoval script version 1.0.35
+// This file is part of MicrolensReflectionRemoval script version 1.0.36
 //
 // Copyright (c) 2026 Brian Valente
 //
@@ -130,4 +130,4 @@ function MLRNewVaneLook()
 #endif   // __MLRVaneLook_js
 
 // ----------------------------------------------------------------------------
-// EOF MLRVaneLook.js - Released 2026-12-30
+// EOF MLRVaneLook.js - Released 2026-12-31

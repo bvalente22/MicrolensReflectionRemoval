@@ -1,10 +1,10 @@
 // ----------------------------------------------------------------------------
 // MicrolensReflectionRemoval - PixInsight JavaScript Runtime (PJSR) script
 // ----------------------------------------------------------------------------
-// MLRCorrectedDialog.js - Released 2026-12-30
+// MLRCorrectedDialog.js - Released 2026-12-31
 // ----------------------------------------------------------------------------
 //
-// This file is part of MicrolensReflectionRemoval script version 1.0.35
+// This file is part of MicrolensReflectionRemoval script version 1.0.36
 //
 // Copyright (c) 2026 Brian Valente
 //
@@ -137,5 +137,5 @@ function MLRAskCorrected( view, ask )
 #endif   // __MLRCorrectedDialog_js
 
 // ----------------------------------------------------------------------------
-// EOF MLRCorrectedDialog.js - Released 2026-12-30
+// EOF MLRCorrectedDialog.js - Released 2026-12-31
 // ----------------------------------------------------------------------------

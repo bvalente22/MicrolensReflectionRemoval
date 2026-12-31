@@ -1,10 +1,10 @@
 // ----------------------------------------------------------------------------
 // MicrolensReflectionRemoval - PixInsight JavaScript Runtime (PJSR) script
 // ----------------------------------------------------------------------------
-// MLRExposureFiles.js - Released 2026-12-30
+// MLRExposureFiles.js - Released 2026-12-31
 // ----------------------------------------------------------------------------
 //
-// This file is part of MicrolensReflectionRemoval script version 1.0.35
+// This file is part of MicrolensReflectionRemoval script version 1.0.36
 //
 // Copyright (c) 2026 Brian Valente
 //
@@ -212,5 +212,5 @@ function MLRExposuresOfView( session, adjust, key, ref )
 #endif   // __MLRExposureFiles_js
 
 // ----------------------------------------------------------------------------
-// EOF MLRExposureFiles.js - Released 2026-12-30
+// EOF MLRExposureFiles.js - Released 2026-12-31
 // ----------------------------------------------------------------------------

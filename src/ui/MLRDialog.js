@@ -1,10 +1,10 @@
 // ----------------------------------------------------------------------------
 // MicrolensReflectionRemoval - PixInsight JavaScript Runtime (PJSR) script
 // ----------------------------------------------------------------------------
-// MLRDialog.js - Released 2026-12-30
+// MLRDialog.js - Released 2026-12-31
 // ----------------------------------------------------------------------------
 //
-// This file is part of MicrolensReflectionRemoval script version 1.0.35
+// This file is part of MicrolensReflectionRemoval script version 1.0.36
 //
 // Copyright (c) 2026 Brian Valente
 //
@@ -4132,14 +4132,13 @@ var MLRDialog = class extends Dialog
            (ghosts.length > 0) ? ghosts.map( g => g.R0.toFixed( 0 ) ).join( ", " ) + " px" : (q.used ? "none" : "-") ].forEach( ( t, k ) =>
          {
             node.setText( k, t );
-            node.setToolTip( k, MLRTip( q.id + ": " + use.reason ) );
+            node.setToolTip( k, MLRTip( q.id + ": " + use.reason + ((k === 6 && ghosts.length > 1) ? "\nReflections around the star: " + t : "") ) );
             if ( !q.used )
                node.setTextColor( k, 0xff808080 );
          } );
          node.setIcon( 1, this.scaledResource( q.used ? MLR_DIALOG_USED_ICON : MLR_DIALOG_NOT_USED_ICON ) );
       }
-      for ( let k = 0; k < 7; ++k )
-         this.sourceTree.adjustColumnWidthToContents( k );
+      MLRFitColumns( this.sourceTree, this.panel.width );
       const was = this.sourceShown;
       if ( this.sourceRow() === null )
       {
@@ -8079,4 +8078,4 @@ function MLRDialogDetailText( label )
 #endif   // __MLRDialog_js
 
 // ----------------------------------------------------------------------------
-// EOF MLRDialog.js - Released 2026-12-30
+// EOF MLRDialog.js - Released 2026-12-31

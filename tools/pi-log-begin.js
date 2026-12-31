@@ -1,10 +1,10 @@
 // ----------------------------------------------------------------------------
 // MicrolensReflectionRemoval - PixInsight test driver (not shipped)
 // ----------------------------------------------------------------------------
-// pi-log-begin.js - Released 2026-12-30
+// pi-log-begin.js - Released 2026-12-31
 // ----------------------------------------------------------------------------
 //
-// This file is part of MicrolensReflectionRemoval script version 1.0.35
+// This file is part of MicrolensReflectionRemoval script version 1.0.36
 //
 // Copyright (c) 2026 Brian Valente
 //
@@ -25,4 +25,4 @@ console.writeln( "run-pi: console log started" );
 console.flush();
 
 // ----------------------------------------------------------------------------
-// EOF pi-log-begin.js - Released 2026-12-30
+// EOF pi-log-begin.js - Released 2026-12-31

@@ -1,10 +1,10 @@
 // ----------------------------------------------------------------------------
 // MicrolensReflectionRemoval - Node.js development tooling (not shipped)
 // ----------------------------------------------------------------------------
-// png-node.js - Released 2026-12-30
+// png-node.js - Released 2026-12-31
 // ----------------------------------------------------------------------------
 //
-// This file is part of MicrolensReflectionRemoval script version 1.0.35
+// This file is part of MicrolensReflectionRemoval script version 1.0.36
 //
 // Copyright (c) 2026 Brian Valente
 //
@@ -192,4 +192,4 @@ function ReadPNG( filePath )
 module.exports = { CRC32, EncodePNG, WritePNG, DecodePNG, ReadPNG, PNG_SIGNATURE };
 
 // ----------------------------------------------------------------------------
-// EOF png-node.js - Released 2026-12-30
+// EOF png-node.js - Released 2026-12-31

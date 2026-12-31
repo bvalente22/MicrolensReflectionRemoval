@@ -1,10 +1,10 @@
 // ----------------------------------------------------------------------------
 // MicrolensReflectionRemoval - PixInsight JavaScript Runtime (PJSR) script
 // ----------------------------------------------------------------------------
-// MLRAnimWebM.js - Released 2026-12-30
+// MLRAnimWebM.js - Released 2026-12-31
 // ----------------------------------------------------------------------------
 //
-// This file is part of MicrolensReflectionRemoval script version 1.0.35
+// This file is part of MicrolensReflectionRemoval script version 1.0.36
 //
 // Copyright (c) 2026 Brian Valente
 //
@@ -314,5 +314,5 @@ function MLRWebMVideo( frames, rounds )
 #endif   // __MLRAnimWebM_js
 
 // ----------------------------------------------------------------------------
-// EOF MLRAnimWebM.js - Released 2026-12-30
+// EOF MLRAnimWebM.js - Released 2026-12-31
 // ----------------------------------------------------------------------------

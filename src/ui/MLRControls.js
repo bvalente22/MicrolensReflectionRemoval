@@ -1,10 +1,10 @@
 // ----------------------------------------------------------------------------
 // MicrolensReflectionRemoval - PixInsight JavaScript Runtime (PJSR) script
 // ----------------------------------------------------------------------------
-// MLRControls.js - Released 2026-12-30
+// MLRControls.js - Released 2026-12-31
 // ----------------------------------------------------------------------------
 //
-// This file is part of MicrolensReflectionRemoval script version 1.0.35
+// This file is part of MicrolensReflectionRemoval script version 1.0.36
 //
 // Copyright (c) 2026 Brian Valente
 //
@@ -183,6 +183,27 @@ function MLRFitName( font, name, width )
 }
 
 /*
+ * A list's columns as wide as what stands in them (D454), but the last one no
+ * wider than the list leaves (width physical px in all): a long text there
+ * loses its middle, and no bar lies over the rows.
+ */
+#define MLR_LIST_BAR              22    // the list's own scroll bar and frame (logical px)
+
+function MLRFitColumns( tree, width )
+{
+   const last = tree.numberOfColumns - 1;
+   let room = width - tree.logicalPixelsToPhysical( MLR_LIST_BAR );
+   for ( let k = 0; k <= last; ++k )
+   {
+      tree.adjustColumnWidthToContents( k );
+      if ( k < last )
+         room -= tree.columnWidth( k );
+   }
+   if ( tree.columnWidth( last ) > room )
+      tree.setColumnWidth( last, Math.max( room, tree.logicalPixelsToPhysical( 30 ) ) );
+}
+
+/*
  * The width a button needs for its current text by the rule above.
  */
 function MLRButtonTextWidth( button )
@@ -206,5 +227,5 @@ function MLRFormatElapsed( seconds )
 #endif   // __MLRControls_js
 
 // ----------------------------------------------------------------------------
-// EOF MLRControls.js - Released 2026-12-30
+// EOF MLRControls.js - Released 2026-12-31
 // ----------------------------------------------------------------------------

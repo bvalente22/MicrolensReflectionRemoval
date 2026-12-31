@@ -4131,8 +4131,19 @@ function MLRTestSources( entry )
          dlg.show();
          CoreApplication.processEvents();
          const shot = MLRTestScreenshot( dlg, "dialog-sources" );
+         // D454: a long text in the last column brings no sideways bar over the rows
+         const T = dlg.sourceTree;
+         const was = T.child( 0 ).text( 6 );
+         T.child( 0 ).setText( 6, "44, 58, 71, 86, 102, 118, 133 px" );
+         MLRFitColumns( T, dlg.panel.width );
+         let wide = 0;
+         for ( let k = 0; k < 7; ++k )
+            wide += T.columnWidth( k );
+         MLRTestAssert( T.columnWidth( 6 ) > 0 && wide <= T.width - T.logicalPixelsToPhysical( 12 ), "columns " + wide + " px in a list of " + T.width + " px" );
+         T.child( 0 ).setText( 6, was );
+         MLRFitColumns( T, dlg.panel.width );
          dlg.hide();
-         return rows.map( q => q.id + " " + MLRDialogSourceUse( q ).text ).join( ", " ) + "; " + shot;
+         return "columns " + wide + " of " + T.width + " px; " + rows.map( q => q.id + " " + MLRDialogSourceUse( q ).text ).join( ", " ) + "; " + shot;
       } );
 
       MLRTestCheck( "sources: one disabled leaves its reflections in the image and keeps its place; the values set on both stay; enabled again, the correction is as before", () =>
