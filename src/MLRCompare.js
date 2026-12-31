@@ -4,7 +4,7 @@
 // MLRCompare.js - Released 2026-12-30
 // ----------------------------------------------------------------------------
 //
-// This file is part of MicrolensReflectionRemoval script version 1.0.34
+// This file is part of MicrolensReflectionRemoval script version 1.0.35
 //
 // Copyright (c) 2026 Brian Valente
 //
@@ -24,7 +24,7 @@
    sizes. Each frame has its own time, can show the name of its file, and can \
    be shown without its stars.<br/>
 
-#define VERSION "1.0.34"
+#define VERSION "1.0.35"
 #define TITLE   "MLR Compare"
 #define MLR_BUILD ""
 

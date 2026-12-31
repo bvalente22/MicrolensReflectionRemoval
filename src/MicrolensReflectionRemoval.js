@@ -4,7 +4,7 @@
 // MicrolensReflectionRemoval.js - Released 2026-12-30
 // ----------------------------------------------------------------------------
 //
-// This file is part of MicrolensReflectionRemoval script version 1.0.34
+// This file is part of MicrolensReflectionRemoval script version 1.0.35
 //
 // Copyright (c) 2026 Brian Valente
 //
@@ -31,7 +31,7 @@
    PixInsight's documentation browser, once the tool is installed from its \
    update repository.
 
-#define VERSION "1.0.34"
+#define VERSION "1.0.35"
 #define TITLE   "MicroLensReflection Removal"
 // the commit of a published copy: tools/publish.js writes it, in its own copy
 #define MLR_BUILD ""
