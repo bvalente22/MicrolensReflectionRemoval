@@ -161,23 +161,19 @@ function MLRGuardEvents( window, log, told )
 }
 
 /*
- * The windows that a main window opens: guarded each time they are shown, with
- * the log of the main window that is open (MLRReportOwner).
+ * The windows that a main window opens: each guards itself at the end of its
+ * constructor, with the log of the main window that is open (MLRReportOwner);
+ * nothing without one. (Until D456 their execute() was wrapped on the class,
+ * which did nothing: PixInsight gives every window its own.) Returns the
+ * window.
  */
 var MLRReportOwner = { log: null, told: null };
 
-function MLRGuardWindows( classes )
+function MLRGuardWindow( window )
 {
-   for ( const c of classes )
-   {
-      const show = c.prototype.execute;
-      c.prototype.execute = function()
-      {
-         if ( MLRReportOwner.log !== null )
-            MLRGuardEvents( this, MLRReportOwner.log, MLRReportOwner.told );
-         return show.apply( this, arguments );
-      };
-   }
+   if ( MLRReportOwner.log !== null )
+      MLRGuardEvents( window, MLRReportOwner.log, MLRReportOwner.told );
+   return window;
 }
 
 /*
@@ -356,7 +352,7 @@ var MLRReportDialog = class extends Dialog
       this.imageCheck.visible = this.imageCheck.enabled;
       this.makeButton = Button( "Make the report", "Writes the file on your desktop and shows it there.", () => this.make() );
       this.makeButton.icon = this.scaledResource( ":/icons/ok.png" );
-      this.makeButton.setMinWidth( MLRButtonTextWidth( this.makeButton ) + this.logicalPixelsToPhysical( 20 ) );
+      MLRSetButtonWidth( this.makeButton, MLRButtonTextWidth( this.makeButton ) + this.logicalPixelsToPhysical( 20 ) );
       this.fileEdit = new Edit( this );
       this.fileEdit.readOnly = true;
       this.fileEdit.toolTip = MLRTip( "The file that was made. Ctrl+C copies where it is." );

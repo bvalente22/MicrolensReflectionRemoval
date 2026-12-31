@@ -4,6 +4,29 @@ All notable changes to this project are documented here. The format follows [Kee
 
 Every copy that is handed out has the next number: 1.0.0, 1.0.1, 1.0.2. The number is in the title of the tool's window and beside the buttons at its bottom.
 
+## [1.0.36] - 2026-12-31
+
+### Added
+
+- **MicroLensReflection Removal: Detect when the script opens** (D452), a box in step 2, ticked at first. Untick it when you want to set up first: the script then only shows your image, and nothing is searched, read or downloaded until you press **Detect again**. What you had set in your last session comes back at that moment, but for what you have set yourself in the meantime. The box is remembered.
+
+### Changed
+
+- **Detect again and Cancel detection are one button** (D453). While a search or a fit runs it says **Cancel detection**, otherwise **Detect again**. A double click only starts the search.
+- **Analyse finely** stands on a row of its own under Analyse, with its estimated time.
+- **MLR FixStarGlow: the panel on the right scrolls** when the window is small, and the window can be made lower than before.
+
+### Fixed
+
+After a last look over every window of the three scripts, at their smallest size and with long image names (D454 to D456):
+
+- **MicroLensReflection Removal:** in step 4 the buttons lay over each other once **Analyse finely** appeared, and long lines of the summary were cut. An image with a long name, as WBPP gives it, made the window much wider: the name beside **Overwrite** now loses its middle, and its tooltip has it whole. With many images open, the window **Other filters** scrolls instead of growing out of the screen. The text in the box over the preview is no longer drawn under its Cancel button.
+- **MLR FixStarGlow:** with **Details** open, or on a small screen, the rows of the panel lay over each other.
+- **MLR Compare:** in the list of open images a long name hid the size and the kind, and an image and its corrected copy looked the same. Names now lose their middle, in the list and in the line under the preview.
+- **All three:** when the screen changed while a window opened, its buttons could get wrong widths and lie over each other.
+- **The run log no longer holds the names of the other filters' images,** only how many there are. Since 1.0.35 they stood in it with what the window said ("The nebula was worked out from ...").
+- **An error in one of the small windows,** such as Profiles or Other filters, is now said in the main window and written to the log, as the notes of 1.0.35 said. It was not.
+
 ## [1.0.35] - 2026-12-30
 
 ### Added

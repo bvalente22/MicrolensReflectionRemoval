@@ -468,6 +468,7 @@ var MLRPlotsDialog = class extends Dialog
       this.classCombo.currentItem = k;
       this.updating = false;
       this.showPlot( (this.data.plot === "profile") ? "profile" : "scan" );
+      MLRGuardWindow( this );
    }
 
    /*

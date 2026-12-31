@@ -94,7 +94,6 @@
 
 #define MLR_REFLECTIONS_LIST_ROWS    8
 #define MLR_REFLECTIONS_INFO_HEIGHT  78      // scaled px: about four lines
-#define MLR_REFLECTIONS_SUMMARY_CHARS 62     // a line of the summary (D297)
 
 /*
  * The list's tooltip: what its columns and the Analysis words mean (the
@@ -364,7 +363,7 @@ var MLRReflectionsPanel = class
          self.analyse( true );
       };
       this.fineButton.visible = false;
-      top.add( this.fineButton );
+      this.fineOffered = false;
       this.clearSuggestionsButton = new PushButton( this.section );
       this.clearSuggestionsButton.text = "Clear suggested";
       this.clearSuggestionsButton.toolTip = MLRTip( "Remove every value that Analyse set. Values you set by hand stay." );
@@ -389,6 +388,11 @@ var MLRReflectionsPanel = class
       top.add( this.centreCheck );
       top.addStretch();
       sizer.add( top );
+      // D454: on a line of its own: with its time it ran over its neighbours
+      const fine = new HorizontalSizer;
+      fine.add( this.fineButton );
+      fine.addStretch();
+      sizer.add( fine );
       const all = new HorizontalSizer;
       all.spacing = 6;
       // D342 (design 7.60): a reflection the detection does not have
@@ -415,6 +419,7 @@ var MLRReflectionsPanel = class
       this.summary = new Label( this.section );
       this.summary.wordWrapping = false;
       this.summary.text = "";
+      this.summaryText = "";
       sizer.add( this.summary );
 
       this.list = new TreeBox( this.section );
@@ -1032,9 +1037,14 @@ var MLRReflectionsPanel = class
       if ( offer )
       {
          this.fineButton.text = "Analyse finely (about " + MLRFormatElapsed( this.analysis.fine.estimate ) + ")";
-         this.fineButton.setMinWidth( MLRButtonTextWidth( this.fineButton ) );
+         MLRSetButtonWidth( this.fineButton, MLRButtonTextWidth( this.fineButton ) );
       }
-      this.fineButton.visible = offer;
+      if ( this.fineOffered !== offer )
+      {
+         this.fineOffered = offer;
+         this.fineButton.visible = offer;
+         this.m_LayOut();
+      }
       this.fineButton.enabled = ready && offer;
       let suggested = false;
       for ( const id in (this.dialog.adjust.reflections || {}) )
@@ -1343,7 +1353,7 @@ var MLRReflectionsPanel = class
       {
          if ( !MLRIsCancel( x ) )
             throw x;
-         this.summary.text = "Analyse was cancelled: nothing was changed.";
+         this.m_ShowSummary( "Analyse was cancelled: nothing was changed." );
          return undefined;
       }
       if ( an === null )
@@ -1572,9 +1582,34 @@ var MLRReflectionsPanel = class
    m_Tell( text, shown )
    {
       this.told = text;
-      this.dialog.runLog.said( text, "reflections" );
-      this.summary.text = (shown !== undefined) ? shown : MLRReflectionsWrapped( text, MLR_REFLECTIONS_SUMMARY_CHARS );
+      this.dialog.runLog.said( this.dialog.withoutNames( text ), "reflections" );
+      this.m_ShowSummary( (shown !== undefined) ? shown : text );
       this.summary.toolTip = MLRTip( text );
+   }
+
+   /*
+    * D454: the summary's text in lines that fit the panel, with room for all of
+    * them: the list below moves down. (The label does not wrap by itself: it
+    * would claim the height of its longest text, D297.) summaryText: the text
+    * without the breaks.
+    */
+   m_ShowSummary( text )
+   {
+      this.summaryText = text;
+      const font = this.summary.font;
+      const lines = MLRWrapText( font, text, this.dialog.panel.width - this.dialog.logicalPixelsToPhysical( 4 ) );
+      this.summary.text = lines.join( "\n" );
+      this.summary.setMinHeight( lines.length*font.lineSpacing );
+      this.m_LayOut();
+   }
+
+   /*
+    * The panel laid out again after a change of this section's height.
+    */
+   m_LayOut()
+   {
+      if ( this.section.visible )
+         this.dialog.m_PanelLayout( true );
    }
 
    /*
@@ -1786,7 +1821,7 @@ var MLRReflectionsPanel = class
       const kept = d.adjust;
       const base = placed ? MLRAdjustSetStack( d.adjust, key, null ) : MLRAdjustWithoutFittedEdges( d.adjust, key );
       const found = this.m_FitEdges( key, base, "About a minute on a full-size master" + (placed ? ", a few with the exposures" : "") +
-                                     ". Cancel detection keeps the reflections as they were detected.", placed ? true : undefined );
+                                     ". Cancel keeps the reflections as they were detected.", placed ? true : undefined );
       if ( found === undefined || found === null )
          return found;
       if ( placed )
@@ -2431,7 +2466,7 @@ var MLRReflectionsPanel = class
       const d = this.dialog;
       const r = MLRClearSuggestions( d.adjust );
       d.adjust = r.adjust;
-      this.summary.text = r.cleared + " suggested value" + ((r.cleared === 1) ? "" : "s") + " removed.";
+      this.m_ShowSummary( r.cleared + " suggested value" + ((r.cleared === 1) ? "" : "s") + " removed." );
       this.refreshList();
       this.refreshControls();
       d.reflectionsChanged( "adjust" );
@@ -2788,28 +2823,6 @@ function MLRReflectionsLogInfo( panel )
 {
    const r = panel.selected;
    return (r !== null && r !== undefined) ? { source: r.sourceId, key: r.key, label: r.label } : null;
-}
-
-/*
- * D297: text in lines of at most width characters, broken at spaces (the
- * summary's label does not wrap: wrapped, it would claim the height of its
- * longest text).
- */
-function MLRReflectionsWrapped( text, width )
-{
-   const lines = [ "" ];
-   for ( const word of text.split( " " ) )
-   {
-      const k = lines.length - 1;
-      if ( lines[k].length === 0 )
-         lines[k] = word;
-      // a number stays with its unit
-      else if ( lines[k].length + 1 + word.length <= width || word.charAt( 0 ) === "%" )
-         lines[k] += " " + word;
-      else
-         lines.push( word );
-   }
-   return lines.join( "\n" );
 }
 
 /*

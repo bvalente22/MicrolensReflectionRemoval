@@ -854,6 +854,19 @@ function MLRRunRecordNoFolders( text )
 }
 
 /*
+ * D313 (the owner, 2026-12-25), D456: a text of the window without the names of
+ * the other filters' images: "image 1" and so on, in the order of names, for
+ * each where it stands as a whole word.
+ */
+function MLRRunRecordNoNames( text, names )
+{
+   return names.map( ( name, k ) => ( { name: String( name ), k } ) ).filter( q => q.name.length > 0 )
+               .sort( ( a, b ) => b.name.length - a.name.length )
+               .reduce( ( t, q ) => t.replace( new RegExp( "(^|[^A-Za-z0-9_])" + q.name.replace( /[^A-Za-z0-9_]/g, "\\$&" ) + "(?![A-Za-z0-9_])", "g" ),
+                                               "$1image " + (q.k + 1) ), String( text ) );
+}
+
+/*
  * D449: where in the code an error was thrown: the functions of its stack,
  * innermost first, each with its line and column, without the script's folder. []
  * for a thrown text. PixInsight counts the lines of all the script's files

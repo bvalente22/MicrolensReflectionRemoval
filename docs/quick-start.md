@@ -11,7 +11,7 @@ This is the short version. The steps have the same numbers and names as the sect
   - WBPP's log of the run that made this master (in the folder "logs" beside the folder "master"; its name is the date and time of the run);
   - a star removal tool (StarXTerminator, StarNet2 or MLStarExtraction).
 - **With several filters, start with the one whose reflections show best.** What the tool measures of the telescope there helps the next filters.
-- **Select the image and start the script:** Script > MLR > MicroLensReflection Removal. It starts searching at once. If your image is plate solved, this first search often finds everything: when the line under the preview says "Found ... reflections around S1 ... Ready to apply", make the reflections easy to see (end of step 2) and go on with step 3. If you already know that you have something to set in step 1, press **Cancel detection** in step 2; nothing is lost.
+- **Select the image and start the script:** Script > MLR > MicroLensReflection Removal. It starts searching at once. If your image is plate solved, this first search often finds everything: when the line under the preview says "Found ... reflections around S1 ... Ready to apply", make the reflections easy to see (end of step 2) and go on with step 3. If you already know that you have something to set in step 1, press **Cancel detection** in step 2; nothing is lost. To always set up first, untick **Detect when the script opens** there: the script then only shows your image and waits until you press **Detect again**.
 - **Start from the original, not from an image this tool has corrected before.** If you select a corrected one, a small window says so and offers the original where it finds it: press **Use the original**.
 
 ## 1. Set Up
@@ -28,7 +28,7 @@ Tell the tool what you know. All of these are optional. What you set in your las
 
 ## 2. Detect
 
-1. **Press Detect again** after any change in step 1, and wait for the line under the preview. **Cancel detection**, beside it, stops the search. "Found 21 reflections around S1, with their edges fitted. Ready to apply." means that the pattern was found. The edges of the reflections are fitted by themselves; that takes up to a minute and a half more (a large colour image: about three minutes). **Details** shows everything else the tool has to say.
+1. **Press Detect again** after any change in step 1, and wait for the line under the preview. While it searches the same button says **Cancel detection** and stops it. "Found 21 reflections around S1, with their edges fitted. Ready to apply." means that the pattern was found. The edges of the reflections are fitted by themselves; that takes up to a minute and a half more (a large colour image: about three minutes). **Details** shows everything else the tool has to say.
 
 2. **Look at the list of sources.** It shows every star that was looked at. A green check under Used means that its reflections are removed, a red X that they are not. Usually only S1 has the check; the others are there in case you need them. **Enable** and **Disable** change that for the selected source. Selecting a source marks its star in the preview with an X, and shows only its reflections in step 4.
 

@@ -164,6 +164,7 @@ var MLRSurveysDialog = class extends Dialog
       this.m_ShowSource();
       this.m_Update();
       this.adjustToContents();
+      MLRGuardWindow( this );
    }
 
    m_ShowSource()
@@ -406,6 +407,7 @@ var MLRSurveySourceDialog = class extends Dialog
       this.set( source );
       this.setScaledMinWidth( 640 );
       this.adjustToContents();
+      MLRGuardWindow( this );
    }
 
    set( source )

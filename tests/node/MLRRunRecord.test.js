@@ -271,6 +271,11 @@ Test( "D449: an error's record says what and where: the functions of its stack w
    assert.equal( JSON.parse( R.MLRRunRecordLine( R.MLRRunRecordStep( "Detecting", "step 2 of 9" ) ) ).step, "step 2 of 9" );
    assert.equal( R.MLRRunRecordSaid( "Read \\\\nas\\my images\\x.log; see https://a.b/c/d", "reflections" ).text, "Read x.log; see https://a.b/c/d" );
    assert.equal( R.MLRRunRecordNoFolders( "Read /home/me/my logs/y.log" ), "Read y.log" );
+   // D313: how many other images, never their names; whole words only
+   assert.equal( R.MLRRunRecordNoNames( "The nebula was worked out from M42_Red, M42_Red_2 and OIII; my_OIII and OIII2 stay. OIII: too near.", [ "M42_Red", "M42_Red_2", "OIII" ] ),
+                 "The nebula was worked out from image 1, image 2 and image 3; my_OIII and OIII2 stay. image 3: too near." );
+   assert.equal( R.MLRRunRecordNoNames( "Red, Red.", [ "Red" ] ), "image 1, image 1." );
+   assert.equal( R.MLRRunRecordNoNames( "Found 1 source", [] ), "Found 1 source" );
    assert.ok( !("in" in JSON.parse( R.MLRRunRecordLine( R.MLRRunRecordSaid( "x", "status" ) ) )) );
    assert.deepEqual( Plain( R.MLRRunRecordState( { a: [ 1 ] } ) ), { e: "state", state: { a: [ 1 ] } } );
    const end = Plain( R.MLRRunRecordEnd( { outcome: "closed", state: { frames: [] }, counts: {} } ) );

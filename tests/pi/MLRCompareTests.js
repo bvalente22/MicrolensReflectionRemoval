@@ -902,6 +902,25 @@ function Synthetic()
       PickFrames( [ 0 ] );
       CoreApplication.processEvents();
       const files = [ Shot( dlg, "compare-window" ) ];
+      // D454, D455: long names keep their two ends; the buttons' widths are set
+      // again when the window is shown, should PixInsight have dropped them
+      const long = "masterLight_BIN_1_6248x4176_EXPOSURE_300_00s_FILTER_Ha_mono_autocrop";
+      const f = dlg.session.frames[0];
+      const caption = f.caption;
+      f.caption = long;
+      dlg.m_ShowFrameText();
+      const cut = dlg.frameLabel.text;
+      f.caption = caption;
+      dlg.m_ShowFrameText();
+      Assert( !dlg.visible || (cut.indexOf( "..." ) > 0 && cut.endsWith( "autocrop" ) && dlg.frameLabel.font.width( cut ) <= dlg.frameLabel.width), "the frame's name: " + cut );
+      const row = [ dlg.upButton, dlg.downButton, dlg.duplicateButton, dlg.removeButton, dlg.clearButton ];
+      const kept = row.map( b => b.mlrWidth[0] );
+      for ( const b of row )
+         b.setMinWidth( 2*b.mlrWidth[0] );
+      dlg.onShow();
+      Assert( row.every( ( b, k ) => b.minWidth === kept[k] ), "the widths: " + row.map( b => b.minWidth ) + "; " + kept );
+      const back = dlg.backButton.width;
+      Assert( back === dlg.logicalPixelsToPhysical( 36 ), "the button <: " + back );
       const room = dlg.availableScreenRect;
       const least = [ dlg.width, dlg.height ];
       dlg.resize( 100, 100 );

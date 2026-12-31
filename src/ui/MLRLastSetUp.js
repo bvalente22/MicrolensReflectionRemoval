@@ -18,6 +18,7 @@
  * is kept) and pi/MLROtherFilters.js (the images opened again).
  *
  *    s = new MLRLastSetUp( dialog )
+ *    s.wait()           D452: the script opened without a search
  *    s.bringBack()      before the first detection of a session
  *    s.save()           when the session ends
  *    s.release()        closes the images it opened
@@ -48,6 +49,38 @@ var MLRLastSetUp = class
       this.out = [];           // lines: which images were left out, and why
       this.forgotten = false;  // the other filters were forgotten by the user
       this.opened = [];        // the ids of the images opened here, not shown
+      this.start = null;       // D452: how step 1 was when the script opened, if it did not search
+   }
+
+   /*
+    * D452 (the owner, 2026-12-31): the script opened without a search and only
+    * shows the image, so nothing is read or opened yet. The settings come back
+    * before the first detection; what the user has set by then stays. Returns
+    * whether there is anything to come back.
+    */
+   wait()
+   {
+      this.start = this.m_Now();
+      return MLRPersistenceLoadSetUp() !== null;
+   }
+
+   m_Now()
+   {
+      const d = this.dialog;
+      return d.m_PlanTexts().concat( [ MLRAdjustToJSON( d.adjust ) ] );
+   }
+
+   /*
+    * What the user has set since wait(): { telescope, log, exclude, others,
+    * adjust }, each true or false.
+    */
+   m_SetByHand()
+   {
+      const d = this.dialog;
+      const now = this.m_Now();
+      const Changed = k => this.start !== null && now[k] !== this.start[k];
+      return { telescope: Changed( 0 ), log: Changed( 1 ) || this.log !== null, exclude: Changed( 2 ),
+               others: Changed( 3 ) || this.forgotten, adjust: Changed( 4 ) || d.m_PendingSources !== null };
    }
 
    /*
@@ -75,16 +108,23 @@ var MLRLastSetUp = class
       const r = MLRPersistenceLoadSetUp();
       if ( r === null )
          return got;
-      this.log = r.log;
-      this.before = r.others;
       const own = this.image();
       got.same = MLRSetUpSameImage( own, r.image );
-      this.m_Telescope( r, own, got );
-      if ( got.same && r.exclude !== null )
+      const byHand = this.m_SetByHand();
+      if ( byHand.log )
+         r.log = null;
+      else
+         this.log = r.log;
+      if ( byHand.others )
+         r.others = [];
+      this.before = r.others;
+      if ( !byHand.telescope )
+         this.m_Telescope( r, own, got );
+      if ( got.same && r.exclude !== null && !byHand.exclude )
          got.exclude = d.m_LoadPlanOptions( { exclude: r.exclude }, [] ).indexOf( "exclude" ) >= 0;
       if ( r.log !== null || r.others.length > 0 )
          this.m_Files( r, own, got );
-      if ( got.same && r.adjusted && !got.stopped )
+      if ( got.same && r.adjusted && !got.stopped && !byHand.adjust )
          got.adjusted = this.m_Adjustments( own );
       d.m_ShowPlanOptions();
       this.m_Say( got );
@@ -135,7 +175,7 @@ var MLRLastSetUp = class
       const Step = text =>
       {
          d.m_ShowBusy( { title: "Bringing back your last settings", word: "opening", step: text, detail: "", seconds: T.value,
-                         note: "Cancel detection stops it." } );
+                         note: "" } );
          CoreApplication.processEvents();
          return !Stopped();
       };

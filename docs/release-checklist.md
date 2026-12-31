@@ -54,9 +54,9 @@ Each step names what it needs. An agent prepares the files and the commands and 
 
 ### 2. The signing identity (D7, D279)
 
-- [ ] In your own PixInsight, make the keys file with **Script > Development > SigningKeys** (`.xssk`, with a password). Keep it outside the repository: `*.xssk` is git-ignored, and the public scan finds one anyway. Keep a copy of the keys file and its password somewhere safe: a lost key cannot sign the next version.
-- [ ] Send the developer's identifier, the public key and a contact address to PixInsight with **Script > Development > SubmitCPD**, under the Certified Developer rules.
-- [ ] Wait for the approval, and for a PixInsight update that carries the identity to users. Until then a package is **not signed**: PixInsight refuses a signature it cannot check, but it runs an unsigned script.
+- [x] In your own PixInsight, make the keys file with **Script > Development > SigningKeys** (`.xssk`, with a password). Keep it outside the repository: `*.xssk` is git-ignored, and the public scan finds one anyway. Keep a copy of the keys file and its password somewhere safe: a lost key cannot sign the next version.
+- [x] Send the developer's identifier, the public key and a contact address to PixInsight with **Script > Development > SubmitCPD**, under the Certified Developer rules.
+- [x] (2026-12-31: `BValente` is in `etc/security/certified-developers.xcdev` of the installed PixInsight, status 0, entitled to sign scripts and modules. Users have it once they install PixInsight's update of that date.) Wait for the approval, and for a PixInsight update that carries the identity to users. Until then a package is **not signed**: PixInsight refuses a signature it cannot check, but it runs an unsigned script.
 
 - [ ] Say in the application that the tool uses the network for one thing: the sky survey pictures, by itself at a detection unless the user unticks the box, and on a click (D334, D340). The guide states what is asked for, where and what is kept ("What is kept on your computer"), as the rules want. Say too that the scripts keep a run log of each session in the home folder (a box switches it off), that **Report a problem...** writes one file on the desktop when the user asks for it, and that they start the system's file browser and web browser from that window and from MLR Compare; each script's page lists these places and programs. The narrowband survey's licence is non-commercial (CC BY-NC-SA 4.0); the owner accepted that on 2026-12-26, and the window and the guide give the credit.
 

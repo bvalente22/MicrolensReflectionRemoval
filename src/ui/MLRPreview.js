@@ -731,19 +731,23 @@ var MLRPreviewControl = class extends Control
    }
 
    /*
-    * The busy display's place: { lines (the texts shown), x0, y0, width,
-    * height, lineH }.
+    * The busy display's place: { lines (the texts shown), footer (its lines),
+    * x0, y0, width, height, lineH }.
     */
    m_BusyBox()
    {
       const b = this.busy;
       const fh = this.font.ascent + this.font.descent;
       const lineH = Math.round( fh*1.6 );
-      const lines = b.lines.filter( l => typeof l === "string" && l.length > 0 );
       const width = Math.min( this.width - 20, Math.max( 520, Math.round( this.width*0.7 ) ) );
+      // D454: each text on as many lines as it needs, so that none is drawn
+      // over the button
+      const Lines = l => (typeof l === "string" && l.length > 0) ? MLRWrapText( this.font, l, width - lineH ) : [];
+      const lines = [].concat( ...b.lines.map( Lines ) );
+      const footer = Lines( b.footer );
       const stop = (typeof b.stop === "string" && b.stop.length > 0) ? this.stopButton.height + Math.round( lineH/2 ) : 0;
-      const height = (lines.length + 2)*lineH + Math.max( 8, Math.round( fh*0.7 ) ) + stop;
-      return { lines, x0: Math.round( (this.width - width)/2 ), y0: Math.max( 4, Math.round( (this.height - height)/2 ) ), width, height, lineH };
+      const height = (lines.length + 1 + Math.max( 1, footer.length ))*lineH + Math.max( 8, Math.round( fh*0.7 ) ) + stop;
+      return { lines, footer, x0: Math.round( (this.width - width)/2 ), y0: Math.max( 4, Math.round( (this.height - height)/2 ) ), width, height, lineH };
    }
 
    /*
@@ -755,7 +759,7 @@ var MLRPreviewControl = class extends Control
    {
       const b = this.busy;
       const fh = this.font.ascent + this.font.descent;
-      const { lines, x0: px0, y0: py0, width: pw, height: ph, lineH } = this.m_BusyBox();
+      const { lines, footer, x0: px0, y0: py0, width: pw, height: ph, lineH } = this.m_BusyBox();
       const barW = Math.round( pw*0.7 );
       const barH = Math.max( 8, Math.round( fh*0.7 ) );
       g.antialiasing = false;
@@ -789,7 +793,11 @@ var MLRPreviewControl = class extends Control
       g.fillRect( x, y + 1, x + blockW, y + barH - 1, new Brush( 0xff3c8fd8 ) );
       y += barH + Math.round( lineH/4 );
       g.pen = new Pen( 0xffa8a8a8 );
-      g.drawTextRect( px0, y, px0 + pw, y + lineH, b.footer || "", TextAlign_Center );
+      for ( const text of footer )
+      {
+         g.drawTextRect( px0, y, px0 + pw, y + lineH, text, TextAlign_Center );
+         y += lineH;
+      }
    }
 
    /*

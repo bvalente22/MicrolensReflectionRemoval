@@ -192,7 +192,8 @@ var MLR_GHOSTS_DEFAULT = false;
  * mask (its first mode), no grid; the first two steps open, every other fold closed; Keep open after Apply
  * off; the size the dialog chooses (null). D303, D304: the contrast off at
  * its default strength, no star removal tool chosen (Starless itself is not
- * kept: it runs that tool). D369: Ghost correction off.
+ * kept: it runs that tool). D369: Ghost correction off. D452 (the owner,
+ * 2026-12-31): the search starts when the script opens.
  */
 function MLRDialogStateDefaults()
 {
@@ -203,6 +204,7 @@ function MLRDialogStateDefaults()
       overlay: { outlines: true, opacity: 0.5, markers: true },
       output: { inPlace: false, solution: true, mask: false, maskMode: MLR_MASK_MODES[0], grid: false },
       ghosts: MLR_GHOSTS_DEFAULT,
+      detectAtStart: true,
       folds: {},
       keepOpen: false,
       size: null
@@ -244,6 +246,7 @@ function MLRDialogStateClean( o )
       d.output.maskMode = output.maskMode;
    d.output.grid = Bool( output.grid, d.output.grid );
    d.ghosts = Bool( o.ghosts, d.ghosts );
+   d.detectAtStart = Bool( o.detectAtStart, d.detectAtStart );
    const folds = Obj( o.folds );
    for ( const name of MLR_DIALOG_STATE_FOLDS )
       if ( folds[name] === true )

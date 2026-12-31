@@ -49,6 +49,10 @@ var MLR_FILTERS_NOT_SOLVED_TEXT =
    "Survey pictures cannot be used yet: this image is not plate solved, so its place on the sky is not known. Close the script, " +
    "solve the image (Script > Astrometry > ImageSolver) and start again.";
 
+// D454: with more images than this the list of them scrolls, so that the
+// buttons stay on a small screen
+#define MLR_FILTERS_ROWS   16
+
 var MLR_FILTERS_NO_SURVEY_TEXT = "Survey pictures cannot be used: none of the public surveys has this part of the sky.";
 
 function MLRFiltersRowText( q )
@@ -73,9 +77,11 @@ var MLRFiltersDialog = class extends Dialog
       this.opened = null;
       const ticked = (chosen || []).filter( id => list.some( q => q.usable && q.id === id ) );
       this.list = list;
+      this.listScroll = (list.length > MLR_FILTERS_ROWS) ? new ScrollBox( this ) : null;
+      this.listRows = (this.listScroll !== null) ? new Control( this.listScroll.viewport ) : this;
       this.boxes = list.map( q =>
       {
-         const b = new CheckBox( this );
+         const b = new CheckBox( this.listRows );
          b.text = MLRFiltersRowText( q );
          b.enabled = q.usable;
          b.checked = q.usable && ((ticked.length > 0) ? ticked.indexOf( q.id ) >= 0 : (q.other || (q.known && !q.close)));
@@ -158,14 +164,61 @@ var MLRFiltersDialog = class extends Dialog
       this.sizer.spacing = 6;
       this.sizer.add( text );
       this.sizer.addSpacing( 4 );
-      for ( const b of this.boxes )
-         this.sizer.add( b );
+      if ( this.listScroll !== null )
+         this.sizer.add( this.m_Scrolled(), 100 );
+      else
+         for ( const b of this.boxes )
+            this.sizer.add( b );
       this.sizer.addSpacing( 4 );
       this.sizer.add( buttons );
       if ( this.surveysNote !== null )
          this.sizer.add( this.surveysNote );
       this.adjustToContents();
       this.m_Update();
+      MLRGuardWindow( this );
+   }
+
+   /*
+    * D454: the images in a box that shows MLR_FILTERS_ROWS of them.
+    */
+   m_Scrolled()
+   {
+      const S = this.listScroll;
+      const P = this.listRows;
+      P.sizer = new VerticalSizer;
+      P.sizer.margin = 4;
+      P.sizer.spacing = 6;
+      for ( const b of this.boxes )
+         P.sizer.add( b );
+      P.adjustToContents();
+      const least = P.width;
+      const tall = P.height;
+      S.horizontalScrollBarVisible = false;
+      S.setMinSize( least + this.logicalPixelsToPhysical( 24 ), Math.round( tall*MLR_FILTERS_ROWS/this.boxes.length ) );
+      const To = pos =>
+      {
+         const p = Math.max( 0, Math.min( S.maxVerticalScrollPosition, Math.round( pos ) ) );
+         if ( S.verticalScrollPosition !== p )
+            S.verticalScrollPosition = p;
+         P.move( 0, -p );
+      };
+      S.onVerticalScrollPosUpdated = pos => P.move( 0, -pos );
+      S.viewport.onResize = () =>
+      {
+         const h = S.viewport.height;
+         P.resize( Math.max( least, S.viewport.width ), Math.max( tall, h ) );
+         S.setVerticalScrollRange( 0, Math.max( 0, tall - h ) );
+         S.pageHeight = Math.max( 1, h );
+         S.lineHeight = Math.round( tall/this.boxes.length );
+         To( S.verticalScrollPosition );
+      };
+      for ( const c of [ S.viewport, P ].concat( this.boxes ) )
+         c.onMouseWheel = ( x, y, delta ) =>
+         {
+            To( S.verticalScrollPosition - delta/40*S.lineHeight );
+            return true;
+         };
+      return S;
    }
 
    m_Update()

@@ -35,8 +35,37 @@ function MLRFitButtonWidth( button, texts )
 {
    const all = [ button.text ].concat( texts || [] );
    const w = all.reduce( ( m, t ) => Math.max( m, button.font.width( t ) ), 0 );
-   button.setMinWidth( w + button.logicalPixelsToPhysical( MLR_DIALOG_BUTTON_PAD ) );
+   return MLRSetButtonWidth( button, w + button.logicalPixelsToPhysical( MLR_DIALOG_BUTTON_PAD ) );
+}
+
+/*
+ * D455: a button's least width (physical px), or with fixed its only one, kept
+ * with the button. PixInsight gives a button its style's own widths again when
+ * it styles it anew, as it does when the screen changes while a window opens:
+ * all were then as wide as the widest style, and rows of them lay over each
+ * other. MLRKeepButtonWidths() sets the kept ones of a window again; each main
+ * window calls it when it is shown.
+ */
+function MLRSetButtonWidth( button, width, fixed )
+{
+   button.mlrWidth = [ width, fixed === true ];
+   if ( fixed === true )
+      button.setFixedWidth( width );
+   else
+      button.setMinWidth( width );
    return button;
+}
+
+function MLRKeepButtonWidths( control )
+{
+   for ( const c of Array.from( control.children || [] ) )
+      if ( c instanceof PushButton )
+      {
+         if ( Array.isArray( c.mlrWidth ) )
+            MLRSetButtonWidth( c, c.mlrWidth[0], c.mlrWidth[1] );
+      }
+      else if ( c instanceof Control && !(c instanceof Dialog) )
+         MLRKeepButtonWidths( c );
 }
 
 /*
@@ -95,6 +124,62 @@ function MLRWrappedLines( font, text, width )
       w += ww;
    }
    return lines;
+}
+
+/*
+ * text in lines of at most width physical pixels in font, broken at spaces;
+ * its own line breaks stay. A number stays with its "%". Returns the lines.
+ */
+function MLRWrapText( font, text, width )
+{
+   const out = [];
+   for ( const own of String( text ).split( "\n" ) )
+   {
+      let line = "";
+      for ( const word of own.split( " " ) )
+         if ( line === "" )
+            line = word;
+         else if ( word.charAt( 0 ) === "%" || font.width( line + " " + word ) <= width )
+            line += " " + word;
+         else
+         {
+            out.push( line );
+            line = word;
+         }
+      out.push( line );
+   }
+   return out;
+}
+
+/*
+ * A name of at most MLR_SHORT_NAME characters for a control in a row: a longer
+ * one, such as WBPP gives, loses its middle. The control's tooltip has it whole.
+ */
+#define MLR_SHORT_NAME            22
+
+function MLRShortName( name )
+{
+   const n = String( name );
+   if ( n.length <= MLR_SHORT_NAME )
+      return n;
+   const tail = Math.floor( (MLR_SHORT_NAME - 3)/2 );
+   return n.substring( 0, MLR_SHORT_NAME - 3 - tail ) + "..." + n.substring( n.length - tail );
+}
+
+/*
+ * The same for a control with a given room: as much of the name as fits in
+ * width physical px, its middle left out where it does not.
+ */
+function MLRFitName( font, name, width )
+{
+   const n = String( name );
+   if ( font.width( n ) <= width )
+      return n;
+   let keep = n.length - 1;
+   const Cut = k => n.substring( 0, k - (k >> 1) ) + "..." + n.substring( n.length - (k >> 1) );
+   while ( keep > 2 && font.width( Cut( keep ) ) > width )
+      --keep;
+   return Cut( keep );
 }
 
 /*

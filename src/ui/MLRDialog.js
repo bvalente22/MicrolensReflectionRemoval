@@ -306,6 +306,17 @@ var MLR_DIALOG_PROCESS_LOG = "It is WBPP's process log: it says how many exposur
 var MLR_DIALOG_HELP_TIP = "Open the documentation of this tool: the quick start, then the guide to every control. Close that window to go on here.";
 var MLR_DIALOG_QUICK_START_TIP = "Open the quick start: the steps in order, in a window of its own. Close that window to go on here.";
 var MLR_DIALOG_CANCEL_TIP = "Stop the search for reflections, or whatever else is running. The image is not changed.";
+// D453 (the owner, 2026-12-31): the same button while nothing runs
+var MLR_DIALOG_DETECT_TIP =
+   "Search the image for reflections, from the start. Press it after a change in step 1. Your adjustments are kept.";
+// a second click within this many seconds of the button's change was meant for
+// what it was before
+#define MLR_DIALOG_TURN_S   0.8
+// D452 (the owner, 2026-12-31)
+var MLR_DIALOG_START_TIP =
+   "Ticked: the search starts as soon as the script opens. Unticked: the script only shows the image, and searches when you " +
+   "press Detect again. The choice is remembered.";
+var MLR_DIALOG_NOT_SEARCHED = "Not searched yet. Look over step 1 and press Detect again.";
 // D331: the version beside the buttons, also in the window's title
 var MLR_DIALOG_VERSION_TIP = "The version of the tool. Every new copy has the next number.";
 // M12 (D268): the mask line under Output
@@ -556,6 +567,7 @@ var MLRDialog = class extends Dialog
       this.m_Closed = false;
       this.m_PresetCounts = {};
       this.m_ViewCounts = {};
+      this.m_OtherNames = [];   // of the other filters' images: not for the log (withoutNames())
       this.runLog = MLRRunLogOpen( { kind: "dialog", view, adjust: o.adjust, dialog: this } );
       this.m_StepSaid = "";
       this.model = null;
@@ -656,22 +668,17 @@ var MLRDialog = class extends Dialog
       this.startTimer.periodic = false;
       this.startTimer.onTimeout = () =>
       {
-         // D365: first what the last session was set to
-         const back = this.bringBack();
-         if ( back !== null && back.stopped )
-         {
-            this.preview.message = "Not searched yet.";
-            this.preview.update();
-            this.statusLabel.text = "Stopped. Look over step 1 and press Detect again.";
-         }
+         // D452: or only the image
+         if ( this.startCheck.checked )
+            this.detect();
          else
-            this.runDetection();
+            this.showImage( MLR_DIALOG_NOT_SEARCHED + (this.lastSetUp.wait() ? " What you leave as it is comes back from your last session." : "") );
       };
       // M12 (design 7.38, D263): how the dialog looked when it was last
       // closed, read once the controls exist and before the first render
       this.m_State = MLRPersistenceLoadState();
       this.m_RestoreState( this.m_State );
-      this.statusLabel.onSaid = text => this.runLog.said( text );
+      this.statusLabel.onSaid = text => this.runLog.said( this.withoutNames( text ) );
       // D369: Ghost correction as it was last set, but for an icon's own
       if ( o.adjust === null || o.adjust === undefined )
          this.adjust = MLRAdjustSetGhosts( this.adjust, this.ghostsOn );
@@ -687,6 +694,7 @@ var MLRDialog = class extends Dialog
       };
       this.onShow = () =>
       {
+         MLRKeepButtonWidths( this );
          this.m_Shown();
          this.placeTimer.start();
          if ( !this.detected && !this.busy && this.options.autoDetect )
@@ -861,10 +869,11 @@ var MLRDialog = class extends Dialog
          const b = new PushButton( this );
          b.text = z[0];
          b.toolTip = MLRTip( z[2] );
-         b.setScaledFixedWidth( 44 );
+         MLRSetButtonWidth( b, this.logicalPixelsToPhysical( 44 ), true );
          b.onClick = function()
          {
-            if ( self.model === null )
+            // (D452: the image alone can be looked at too)
+            if ( self.preview.model === null )
                return;
             if ( z[1] === -99 )
                self.preview.fitView();
@@ -897,7 +906,7 @@ var MLRDialog = class extends Dialog
          {
             self.setPreset( p.name );
          };
-         b.setScaledFixedWidth( 78 );
+         MLRSetButtonWidth( b, this.logicalPixelsToPhysical( 78 ), true );
          this.presetButtons[p.name] = b;
          stretchSizer.add( b );
       }
@@ -938,7 +947,8 @@ var MLRDialog = class extends Dialog
       };
       stretchSizer.add( this.fineCheck );
       const displayOnly = new Label( this );
-      displayOnly.text = "Display only: the image is not changed";
+      displayOnly.text = "Display only";
+      displayOnly.toolTip = MLRTip( "The brightening changes what you see here, never the image." );
       displayOnly.textAlignment = TextAlign_Left|TextAlign_VertCenter;
       stretchSizer.add( displayOnly );
 
@@ -1352,30 +1362,23 @@ var MLRDialog = class extends Dialog
       // ---- 2  Detect
       const again = new HorizontalSizer;
       again.spacing = 6;
+      // D453 (the owner, 2026-12-31): one button, which is Cancel detection while
+      // something runs that can be stopped (m_ShowDetectButton())
       this.detectButton = new PushButton( detect );
       this.detectButton.text = "Detect again";
-      this.detectButton.toolTip = MLRTip( "Search the image for reflections again, from the start. Your adjustments are kept." );
+      this.detectButton.toolTip = MLRTip( MLR_DIALOG_DETECT_TIP );
+      this.m_DetectTurned = null;
       this.detectButton.onClick = function()
       {
-         self.runDetection();
+         self.detectPressed();
       };
       again.add( this.detectButton );
-      // D385 (the owner, 2026-12-28): beside Detect again, no longer in the row
-      // at the bottom; it stops every run that can be stopped
-      this.cancelButton = new PushButton( detect );
-      this.cancelButton.text = "Cancel detection";
-      this.cancelButton.toolTip = MLRTip( MLR_DIALOG_CANCEL_TIP );
-      this.cancelButton.enabled = false;
-      this.cancelButton.onClick = function()
-      {
-         self.cancelRun();
-      };
-      MLRFitButtonWidth( this.cancelButton );
-      again.add( this.cancelButton );
-      const againLabel = new Label( detect );
-      againLabel.text = "after a change in step 1";
-      againLabel.textAlignment = TextAlign_Left|TextAlign_VertCenter;
-      again.add( againLabel );
+      // D452 (the owner, 2026-12-31): whether the search starts by itself
+      this.startCheck = new CheckBox( detect );
+      this.startCheck.text = "Detect when the script opens";
+      this.startCheck.toolTip = MLRTip( MLR_DIALOG_START_TIP );
+      this.startCheck.checked = true;
+      again.add( this.startCheck );
       again.addStretch();
       detect.sizer.add( again );
       this.sourceTree = new TreeBox( detect );
@@ -1384,7 +1387,10 @@ var MLRDialog = class extends Dialog
       this.sourceTree.rootDecoration = false;
       this.sourceTree.alternateRowColor = true;
       for ( const [ k, t ] of [ "Source", "Used", "x", "y", "Found by", "z", "Ghost" ].entries() )
+      {
          this.sourceTree.setHeaderText( k, t );
+         this.sourceTree.adjustColumnWidthToContents( k );
+      }
       this.sourceTree.setScaledFixedHeight( 104 );
       this.sourceTree.toolTip = MLRTip( MLR_DIALOG_SOURCES_TIP );
       // D357 (design 7.69): the rows (MLRPipelineListedSources()), the id of
@@ -1845,7 +1851,7 @@ var MLRDialog = class extends Dialog
       // default (a re-render, not a refit)
       const ringsSizer = new HorizontalSizer;
       ringsSizer.spacing = 6;
-      ringsSizer.addSpacing( labelWidth + 6 );
+      ringsSizer.addUnscaledSpacing( labelWidth + this.logicalPixelsToPhysical( 4 ) );
       this.ringsCheck = new CheckBox( lattice );
       this.ringsCheck.text = "Rings: each reflection's own";
       this.ringsCheck.checked = this.adjust.ownRings === 1;
@@ -2027,7 +2033,7 @@ var MLRDialog = class extends Dialog
                                     [ this.removeStarButton ], [ this.excludeButton ], [ this.excludeClearButton ],
                                     [ this.excludeSuggestedButton ], [ this.floorDrawButton ], [ this.floorResetButton ],
                                     [ this.resetPositionButton ], [ this.refitButton ], [ this.vaneRefitButton ],
-                                    [ this.resetButton ], [ this.detectButton ] ] )
+                                    [ this.resetButton ], [ this.detectButton, [ "Cancel detection" ] ] ] )
          MLRFitButtonWidth( b, texts );
       // D284: the end of the contents; where the layout puts it is the
       // panel's natural height (the stretch below takes the rest)
@@ -2070,7 +2076,8 @@ var MLRDialog = class extends Dialog
       this.newWindowRadio.checked = true;
       this.outBox.sizer.add( this.newWindowRadio );
       this.inPlaceRadio = new RadioButton( this.outBox );
-      this.inPlaceRadio.text = view.isPreview ? "Overwrite the preview " + view.id : "Overwrite " + view.id;
+      // (a name as long as WBPP's would push the rest of the row out)
+      this.inPlaceRadio.text = (view.isPreview ? "Overwrite the preview " : "Overwrite ") + MLRShortName( view.id );
       this.inPlaceRadio.toolTip = MLRTip( "Apply corrects " + view.id + " itself, as one step in its history: " +
                                   "Undo in PixInsight restores it." +
                                   (view.isPreview ? " Only the preview's rectangle is written." : "") );
@@ -2626,8 +2633,7 @@ var MLRDialog = class extends Dialog
          if ( this.reflections !== undefined )
             this.reflections.enableControls( false );
       }
-      this.detectButton.enabled = !this.busy;
-      this.cancelButton.enabled = this.busy;
+      this.m_ShowDetectButton();
       // M11c: the stacking log is read and forgotten between detections only
       if ( this.logButton !== undefined )
       {
@@ -2646,6 +2652,23 @@ var MLRDialog = class extends Dialog
       this.m_EnableCandidateButtons( on );
       this.m_UpdateLoadButton();
       this.m_UpdateAids();
+   }
+
+   /*
+    * What the window says, for the run log: it holds how many images of other
+    * filters are used, never their names (D313). Those of the whole session,
+    * since a text may still tell of images that were let go.
+    */
+   withoutNames( text )
+   {
+      const plan = this.session.options.plan;
+      const sky = this.session.sky;
+      const now = ((plan.others !== undefined && plan.others !== null) ? plan.others.views : [])
+                  .concat( (sky !== null && sky !== undefined) ? sky.used.filter( q => q.survey !== true ).map( q => q.id ) : [] );
+      for ( const id of now )
+         if ( this.m_OtherNames.indexOf( id ) < 0 )
+            this.m_OtherNames.push( id );
+      return MLRRunRecordNoNames( text, this.m_OtherNames );
    }
 
    /*
@@ -3071,6 +3094,75 @@ var MLRDialog = class extends Dialog
    // -------------------------------------------------------------------------
 
    /*
+    * D453: the button of step 2: Cancel detection while something runs that it
+    * stops, greyed once it was pressed, until that has stopped; else Detect
+    * again.
+    */
+   m_ShowDetectButton()
+   {
+      const text = this.busy ? "Cancel detection" : "Detect again";
+      if ( this.detectButton.text !== text )
+      {
+         this.detectButton.text = text;
+         this.detectButton.toolTip = MLRTip( this.busy ? MLR_DIALOG_CANCEL_TIP : MLR_DIALOG_DETECT_TIP );
+         this.m_DetectTurned = new ElapsedTime;
+      }
+      this.detectButton.enabled = this.busy ? !this.cancelRequested : this.markingOn !== true;
+   }
+
+   detectPressed()
+   {
+      // (the second half of a double click)
+      if ( this.m_DetectTurned !== null && this.m_DetectTurned.value < MLR_DIALOG_TURN_S )
+         return;
+      if ( this.busy )
+         this.cancelRun();
+      else
+         this.detect();
+   }
+
+   /*
+    * The detection as the user asks for it, or the start of the script: before
+    * the first one, what the last session was set to comes back (D365).
+    * Returns true when a result is ready.
+    */
+   detect()
+   {
+      if ( this.busy )
+         return false;
+      if ( this.m_Detections === 0 )
+      {
+         const back = this.bringBack();
+         if ( back !== null && back.stopped )
+         {
+            if ( !this.m_Closed )
+               this.showImage( "Stopped. Look over step 1 and press Detect again." );
+            return false;
+         }
+      }
+      return this.runDetection();
+   }
+
+   /*
+    * D452 (the owner, 2026-12-31): the image alone, while nothing was searched,
+    * with the zoom and the stretch. Nothing is measured on it, and the
+    * detection reads the image again. text: the status line's.
+    */
+   showImage( text )
+   {
+      const image = this.session.view.image;
+      if ( this.preview.model === null )
+      {
+         this.preview.message = "Reading the image ...";
+         this.preview.update();
+         CoreApplication.processEvents( true );
+         this.preview.setModel( new MLRPreviewModel( MLRPreviewModelImage( MLRReadChannels( image ), image.width, image.height ) ) );
+      }
+      this.m_UpdateReadout();
+      this.statusLabel.text = text;
+   }
+
+   /*
     * Runs detection and fitting through the session (progress text and
     * Cancel). Returns true when a result is ready. M11q (design 7.34): the
     * run log's detect record, however it ends.
@@ -3255,7 +3347,7 @@ var MLRDialog = class extends Dialog
    {
       this.m_ShowBusy( { title: "Detecting the microlens pattern", word: "detecting",
                          step: MLRDialogStepText( this.stage ), detail: MLRDialogDetailText( label ), seconds,
-                         note: "A full-size master takes about 3 to 6 minutes. Cancel detection stops it." } );
+                         note: "A full-size master takes about 3 to 6 minutes." } );
    }
 
    /*
@@ -3287,8 +3379,10 @@ var MLRDialog = class extends Dialog
     */
    cancelRun()
    {
-      if ( this.busy )
-         this.cancelRequested = true;
+      if ( !this.busy )
+         return;
+      this.cancelRequested = true;
+      this.m_ShowDetectButton();
    }
 
    /*
@@ -3309,7 +3403,7 @@ var MLRDialog = class extends Dialog
          spec.cancelText = "MLR: cancelled";
          this.cancelRequested = false;
          this.busy = true;
-         this.cancelButton.enabled = true;
+         this.m_ShowDetectButton();
          console.abortEnabled = true;
       }
       const hook = MLRHeartbeatHook( spec );
@@ -3324,7 +3418,7 @@ var MLRDialog = class extends Dialog
          if ( cancellable === true )
          {
             this.busy = false;
-            this.cancelButton.enabled = false;
+            this.m_ShowDetectButton();
             console.abortEnabled = false;
          }
          this.m_StepSaid = "";
@@ -4451,14 +4545,18 @@ var MLRDialog = class extends Dialog
             this.distortionLabel.text = "the outermost order moves " +
                                         MLRAdjustDistortionShift( fitted, this.adjust ).toFixed( 1 ) + " px";
          else
-            this.distortionLabel.text = "barrel (-1) <-> pincushion (+1); 0 = the fitted kappa";
+            this.distortionLabel.text = "barrel (-1) <-> pincushion (+1); 0 = as fitted";
       }
    }
 
    m_UpdateReadout()
    {
       if ( this.model === null )
+      {
+         // (D452)
+         this.zoomLabel.text = (this.preview.model !== null) ? this.preview.zoomText() : "";
          return;
+      }
       const p = this.preview.pointer;
       let xy = "";
       if ( p !== null && this.preview.view !== null )
@@ -4516,7 +4614,12 @@ var MLRDialog = class extends Dialog
       }
       // while Hold: automatic is pressed the preview shows the held picture
       if ( this.model === null || this.holdingAutomatic )
+      {
+         // D452: the image alone follows the stretch
+         if ( this.model === null )
+            this.preview.regenerate( draft === true );
          return null;
+      }
       const T = new ElapsedTime;
       const kind = this.model.setAdjust( this.adjust ) || "display";
       this.preview.regenerate( draft === true );
@@ -6425,7 +6528,7 @@ var MLRDialog = class extends Dialog
       this.m_EnableControls( !on && this.detected );
       for ( const key in this.oneOpen )
          this.oneOpen[key].bar.enabled = !on;
-      this.detectButton.enabled = !on && !this.busy;
+      this.m_ShowDetectButton();
       if ( on )
          this.readoutLabel.hide();
       else
@@ -7156,7 +7259,7 @@ var MLRDialog = class extends Dialog
       const v = this.preview.view;
       const h = this.preview.selected;
       return {
-         detected: this.detected, running: this.busy, applied: this.m_Applied !== null, planOptions: this.session.options.plan,
+         detected: this.detected, atStart: this.startCheck.checked, running: this.busy, applied: this.m_Applied !== null, planOptions: this.session.options.plan,
          display: { view: this.preview.viewName, stretch: d.slider, linked: d.linked === true, contrast: d.contrast,
                     starless: (d.starless && this.stars !== null) ? this.stars.tool : null, outlines: this.outlineCheck.checked, zoomedTo: v },
          selected: (h !== null && h !== undefined) ? { source: h.sourceId, kind: h.kind, part: h.part, key: h.key, label: h.label } : null, notes: [ this.starsNote, this.applyNote, this.loadNote, this.backNote, this.refitNote || "" ].filter( t => t.length > 0 ),
@@ -7260,6 +7363,7 @@ var MLRDialog = class extends Dialog
          output: { inPlace: this.inPlaceRadio.checked, solution: this.solutionCheck.checked, mask: this.maskCheck.checked,
                    maskMode: MLR_MASK_MODES[this.maskCombo.currentItem], grid: this.gridCheck.checked },
          ghosts: this.ghostsOn,
+         detectAtStart: this.startCheck.checked,
          folds,
          keepOpen: (this.keepOpenCheck !== undefined) ? this.keepOpenCheck.checked : this.m_State.keepOpen,
          size: [ this.width, this.height ] } );
@@ -7273,6 +7377,7 @@ var MLRDialog = class extends Dialog
    m_RestoreState( state )
    {
       this.ghostsOn = state.ghosts;
+      this.startCheck.checked = state.detectAtStart;
       const p = MLR_DISPLAY_PRESETS.find( q => q.name === state.stretch.preset );
       if ( p !== undefined )
          this.setStretchSlider( p.slider );
@@ -7806,7 +7911,7 @@ function MLRDialogStepHint( parent, key )
 var MLR_DIALOG_SCOPES = [
    { kind: "auto",      text: "Auto" },
    { kind: "refractor", text: "Refractor" },
-   { kind: "reflector", text: "Reflector, obstruction" },
+   { kind: "reflector", text: "Reflector" },
    { kind: "profile",   text: "Profile" }
 ];
 
@@ -7970,9 +8075,6 @@ function MLRDialogDetailText( label )
    const t = MLR_DIALOG_DETAILS[label];
    return (t !== undefined) ? t : label;
 }
-
-MLRGuardWindows( [ MLRSaveProfileDialog, MLRProfilesDialog, MLRPlotsDialog, MLRLoadDialog, MLRFiltersDialog, MLRSurveysDialog, MLRSurveySourceDialog,
-                   MLRTextPromptDialog ] );
 
 #endif   // __MLRDialog_js
 

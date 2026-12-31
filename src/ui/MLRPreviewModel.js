@@ -1235,6 +1235,16 @@ function MLRPreviewModelSource( session )
             result: session.result, pipeline: session.plan.pipeline };
 }
 
+/*
+ * D452: the model source of an image that was not searched: nothing found, so
+ * every view shows it as it is.
+ */
+function MLRPreviewModelImage( channels, width, height )
+{
+   return { channels, width, height, pipeline: {},
+            result: { sources: [], lattices: [], allLattices: [], report: [], located: null } };
+}
+
 #endif   // __MLRPreviewModel_js
 
 // ----------------------------------------------------------------------------

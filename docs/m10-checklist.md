@@ -28,7 +28,8 @@ The second form also times the controls on a full-size 9544 × 6361 × 3 synthet
 
 - [ ] During detection the bar keeps moving and the elapsed time keeps counting; Windows never marks the dialog "Not Responding".
 - [ ] The step line advances through the steps, and the detail line changes (scanning, refining, disc edges, distortion, ...).
-- [ ] **Cancel detection**, beside **Detect again** in step 2, stops it within about a second and says "Detection cancelled"; **Detect again** starts over. **Cancel** in the panel over the preview does the same (D385).
+- [ ] While it searches, the button in step 2 says **Cancel detection**: it stops the search within about a second, the line says "Detection cancelled", and the button says **Detect again** and starts over (D453). A double click on it starts a search and does not cancel it. **Cancel** in the panel over the preview stops it too (D385).
+- [ ] Untick **Detect when the script opens**, close and start again: the image is shown, the stretch and the zoom work, nothing is searched. **Detect again** brings back what the last session was set to and searches (D452). Tick it again.
 - [ ] **Help** at the bottom opens the quick start; closed and opened again it is at the same place. Opened during a search, the search goes on (D385, D388).
 - [ ] With a **Profile** of a reflector, the % beside Telescope can be changed; with a refractor's it is empty and greyed (D384).
 - [ ] Closing the dialog during detection (Close, the X, or Escape) closes it promptly, and PixInsight is not left busy.

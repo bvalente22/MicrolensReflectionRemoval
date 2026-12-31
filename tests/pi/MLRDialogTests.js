@@ -549,12 +549,14 @@ function MLRTestDialogScene( entry, screenshots )
          if ( seconds > 2 && pressedAt < 0 )
          {
             pressedAt = seconds;
-            // D385: beside Detect again; the same in the busy box
-            seen.beside = d0.cancelButton.parent === d0.detectButton.parent && d0.cancelButton.enabled && !d0.detectButton.enabled;
+            // D385: also in the busy box; D453: the button of step 2 is Cancel
+            // detection meanwhile
+            seen.button = d0.detectButton.text + "/" + d0.detectButton.enabled + "/" + (d0.detectButton.toolTip === MLRTip( MLR_DIALOG_CANCEL_TIP ));
             seen.box = d0.preview.stopButton.enabled && d0.preview.stopButton.text;
             d0.preview.stopButton.onClick();
             show.call( d0, label, seconds );
             seen.after = d0.preview.stopButton.enabled;
+            seen.greyed = d0.detectButton.text + "/" + d0.detectButton.enabled;
          }
       };
       const T = new ElapsedTime;
@@ -563,8 +565,10 @@ function MLRTestDialogScene( entry, screenshots )
       MLRTestAssert( !ok && d0.model === null, "detection was not cancelled" );
       MLRTestAssert( d0.statusLabel.text.indexOf( "Detection cancelled" ) === 0, "status: " + d0.statusLabel.text );
       MLRTestAssert( stoppedAfter < 1, "stopped " + stoppedAfter.toFixed( 2 ) + " s after Cancel" );
-      MLRTestAssert( seen.beside && seen.box === "Cancel" && seen.after === false, "the two Cancel buttons: " + JSON.stringify( seen ) );
-      MLRTestAssert( d0.preview.busy === null && d0.windowTitle === d0.baseTitle && !d0.preview.stopButton.visible && !d0.cancelButton.enabled,
+      MLRTestAssert( seen.button === "Cancel detection/true/true" && seen.greyed === "Cancel detection/false" && seen.box === "Cancel" && seen.after === false,
+                     "the two Cancel buttons: " + JSON.stringify( seen ) );
+      MLRTestAssert( d0.preview.busy === null && d0.windowTitle === d0.baseTitle && !d0.preview.stopButton.visible &&
+                     d0.detectButton.text === "Detect again" && d0.detectButton.enabled && d0.detectButton.toolTip === MLRTip( MLR_DIALOG_DETECT_TIP ),
                      "the busy display was not cleared" );
       MLRTestAssert( MLRTestDiffCount( MLRReadChannels( view.image ), input ) === 0, "the image changed" );
       d0.onClose();
@@ -601,7 +605,7 @@ function MLRTestDialogScene( entry, screenshots )
    {
       MLRTestAssert( dlg.newWindowRadio.checked && !dlg.inPlaceRadio.checked, "default" );
       MLRTestAssert( dlg.newWindowRadio.text === "Create a new image", dlg.newWindowRadio.text );
-      MLRTestAssert( dlg.inPlaceRadio.text === "Overwrite " + view.id, dlg.inPlaceRadio.text );
+      MLRTestAssert( dlg.inPlaceRadio.text === "Overwrite " + MLRShortName( view.id ), dlg.inPlaceRadio.text );
    } );
 
    // size the preview as layout B does (the dialog is not shown)
@@ -697,7 +701,7 @@ function MLRTestDialogScene( entry, screenshots )
                      ...Object.values( dlg.fine ), dlg.sourceTree, ...Object.values( dlg.controls ), dlg.moveCombo,
                      dlg.resetPositionButton, dlg.refitButton, dlg.vaneRefitButton, dlg.resetButton, dlg.newWindowRadio,
                      ...Object.values( dlg.oneOpen ).map( f => f.bar ), dlg.folds.setup.bar, dlg.folds.detect.bar,
-                     dlg.inPlaceRadio, dlg.solutionCheck, dlg.defaultsButton, dlg.newProfileButton, dlg.surveysClearButton, dlg.maskCheck, dlg.maskCombo, dlg.gridCheck, dlg.newInstanceButton, dlg.cancelButton,
+                     dlg.inPlaceRadio, dlg.solutionCheck, dlg.defaultsButton, dlg.newProfileButton, dlg.surveysClearButton, dlg.maskCheck, dlg.maskCombo, dlg.gridCheck, dlg.newInstanceButton, dlg.startCheck,
                      dlg.quickStartButton, dlg.helpButton, dlg.preview.stopButton,
                      dlg.detectButton, dlg.applyButton, dlg.closeButton, dlg.preview, dlg.interiorCombo, dlg.ringsCheck,
                      dlg.scopeCombo, dlg.obstructionEdit, dlg.sourceButton, dlg.searchHarderButton,
@@ -2003,7 +2007,7 @@ function MLRTestDialogScene( entry, screenshots )
       R.analyse();
       MLRTestAssert( R.analysis !== null, "analysed" );
       R.resetAll();
-      MLRTestAssert( R.analysis === null && Object.keys( R.recommended ).length === 0 && R.summary.text === "" &&
+      MLRTestAssert( R.analysis === null && Object.keys( R.recommended ).length === 0 && R.summaryText === "" &&
                      Object.keys( dlg.adjust.reflections ).length === 0, "Reset all cleared the analysis" );
       let cells = 0;
       for ( let k = 0; k < R.list.numberOfChildren; ++k )
@@ -2604,7 +2608,7 @@ function MLRTestDialogScene( entry, screenshots )
       R.analyse();
       const seconds = T.value;
       MLRTestAssert( R.analysis !== null && R.analysis.vane !== undefined, "the measure ran" );
-      MLRTestAssert( R.summary.text.indexOf( "Vane shadows: measured on " ) > 0, "the summary: " + R.summary.text );
+      MLRTestAssert( R.summaryText.indexOf( "Vane shadows: measured on " ) > 0, "the summary: " + R.summaryText );
       const measured = R.analysis.rows.filter( a => a.vaneMeasured !== undefined );
       const own = R.analysis.rows.filter( a => a.suggestion !== null && a.suggestion.vane !== undefined ).length;
       if ( measured.length > 0 )
@@ -2638,7 +2642,7 @@ function MLRTestDialogScene( entry, screenshots )
                      Node().text( 4 ) === "vanes 1.60", "the list: " + ((Node() !== null) ? Node().text( 4 ) + " | " + Node().text( 5 ) : "no node") );
       MLRTestAssert( R.info.text.indexOf( "Analyse measured its vane shadows at 1.60 ± 0.08 times the pattern's and set 1.60." ) > 0,
                      "the info box: " + R.info.text );
-      MLRTestAssert( R.summary.text.indexOf( "\nVane shadows: measured on 1 of 1 reflections, 1 suggested." ) > 0, "the summary: " + R.summary.text );
+      MLRTestAssert( R.summaryText.indexOf( "\nVane shadows: measured on 1 of 1 reflections, 1 suggested." ) > 0, "the summary: " + R.summaryText );
       // a change by hand, Suggested back, Clear suggested
       R.vane.setValue( 1.2 );
       R.vane.onValueUpdated( 1.2 );
@@ -2665,8 +2669,8 @@ function MLRTestDialogScene( entry, screenshots )
       // kept and counted; with nothing else to set the summary says so (the
       // kept count is shown only beside values set)
       const again = MLRApplySuggestions( dlg.adjust, R.analysis );
-      MLRTestAssert( again.kept === 1 && again.set === 0 && R.summary.text.indexOf( "Nothing was set." ) > 0,
-                     "counted as kept: set " + again.set + ", kept " + again.kept + "; " + R.summary.text );
+      MLRTestAssert( again.kept === 1 && again.set === 0 && R.summaryText.indexOf( "Nothing was set." ) > 0,
+                     "counted as kept: set " + again.set + ", kept " + again.kept + "; " + R.summaryText );
       MLRTestAssert( R.info.text.indexOf( "your value (1.20) is kept. Suggested takes 1.60." ) > 0, "names both: " + R.info.text );
       R.resetAll();
       R.select( null );
@@ -2699,7 +2703,7 @@ function MLRTestDialogScene( entry, screenshots )
       R.analyse();
       const seconds = T.value;
       MLRTestAssert( R.analysis !== null && R.analysis.rows.some( a => a.edgesMeasured !== undefined ), "the measure ran" );
-      MLRTestAssert( R.summary.text.indexOf( "\nEdges: measured on " ) > 0, "the summary: " + R.summary.text );
+      MLRTestAssert( R.summaryText.indexOf( "\nEdges: measured on " ) > 0, "the summary: " + R.summaryText );
       const measured = R.analysis.rows.filter( a => a.edgesMeasured !== undefined && a.edgesMeasured.state !== "clipped" );
       const own = R.analysis.rows.filter( a => a.suggestion !== null && a.suggestion.hole !== undefined ).length;
       if ( measured.length > 0 )
@@ -2741,7 +2745,7 @@ function MLRTestDialogScene( entry, screenshots )
       MLRTestAssert( Node() !== null && /sugg\./.test( Node().text( 5 ) ) && /\bE\b/.test( Node().text( 5 ) ) && Node().text( 4 ) === "soft 0.063",
                      "the list: " + ((Node() !== null) ? Node().text( 4 ) + " | " + Node().text( 5 ) : "no node") );
       MLRTestAssert( R.info.text.indexOf( "Analyse measured its edges and set: soft 0.063." ) > 0, "the info box: " + R.info.text );
-      MLRTestAssert( R.summary.text.indexOf( "\nEdges: measured on 1 of 1 reflections, 1 suggested." ) > 0, "the summary: " + R.summary.text );
+      MLRTestAssert( R.summaryText.indexOf( "\nEdges: measured on 1 of 1 reflections, 1 suggested." ) > 0, "the summary: " + R.summaryText );
       // a change by hand, Suggested back, Clear suggested
       R.softEdge.setValue( 0.03 );
       R.softEdge.onValueUpdated( 0.03 );
@@ -2809,7 +2813,7 @@ function MLRTestDialogScene( entry, screenshots )
                         "Analyse ran the grid's step: " + JSON.stringify( first.fine ) );
          MLRTestAssert( Shown() && R.fineButton.text.indexOf( "Analyse finely (about " ) === 0,
                         "Analyse finely offered: " + R.fineButton.text );
-         MLRTestAssert( R.summary.text.indexOf( " The finer measurement would take about " ) > 0, "the summary: " + R.summary.text );
+         MLRTestAssert( R.summaryText.indexOf( " The finer measurement would take about " ) > 0, "the summary: " + R.summaryText );
          R.analyse( true );
       }
       finally
@@ -2820,7 +2824,7 @@ function MLRTestDialogScene( entry, screenshots )
       const an = R.analysis;
       MLRTestAssert( an !== null && an.fine !== undefined && an.fine.ran === true, "the fine pass ran: " + JSON.stringify( an.fine ) );
       MLRTestAssert( an.rows.every( a => a.edgesMeasured === undefined || a.edgesMeasured.fine === true ), "every measure on the full image" );
-      MLRTestAssert( R.summary.text.indexOf( "\nEdges: measured on the full image on " ) > 0, "the summary: " + R.summary.text );
+      MLRTestAssert( R.summaryText.indexOf( "\nEdges: measured on the full image on " ) > 0, "the summary: " + R.summaryText );
       const counted = details.some( t => /^Measuring edges on the full image: reflection \d+ of \d+$/.test( t ) );
       MLRTestAssert( counted || an.fine.seconds < 0.3, "the status line: " + details.join( " | " ) );
       MLRTestAssert( !R.fineButton.enabled && !R.fineButton.visible, "Analyse finely hidden after a fine run" );
@@ -2848,7 +2852,7 @@ function MLRTestDialogScene( entry, screenshots )
                         "the grid's step: " + JSON.stringify( quick.fine ) );
          MLRTestAssert( Shown() && R.fineButton.text.indexOf( "Analyse finely (about " ) === 0,
                         "Analyse finely shown: " + R.fineButton.text );
-         MLRTestAssert( R.summary.text.indexOf( " The finer measurement would take about " ) > 0, "the summary: " + R.summary.text );
+         MLRTestAssert( R.summaryText.indexOf( " The finer measurement would take about " ) > 0, "the summary: " + R.summaryText );
          offer = R.fineButton.text;
          // Cancel at its first heartbeat: nothing changes
          const before = MLRAdjustToJSON( dlg.adjust );
@@ -2866,7 +2870,7 @@ function MLRTestDialogScene( entry, screenshots )
             delete dlg.m_ShowBusy;
          }
          MLRTestAssert( R.analysis === quick && MLRAdjustToJSON( dlg.adjust ) === before && !dlg.busy &&
-                        R.summary.text === "Analyse was cancelled: nothing was changed.", "cancelled: " + R.summary.text );
+                        R.summaryText === "Analyse was cancelled: nothing was changed.", "cancelled: " + R.summaryText );
          R.analyse( true );
          MLRTestAssert( R.analysis.fine.ran === true && !Shown(), "Analyse finely ran it: " + JSON.stringify( R.analysis.fine ) );
       }
@@ -5068,6 +5072,13 @@ function MLRTestReport( view, planOptions, folder )
                         "the records: " + JSON.stringify( recs ) );
          log.end( { outcome: "closed" }, {} );
 
+         // the small windows (D456): each guards itself when it is made
+         for ( const w of [ new MLRTextPromptDialog( "Name", "Name:", "x", "x" ), new MLRFiltersDialog( [], [], null ), new MLRProfilesDialog( dlg ) ] )
+         {
+            const all = Array.from( w.children ).filter( c => c instanceof PushButton );
+            MLRTestAssert( all.length > 1 && all.every( b => b.onClick.mlrGuarded === true ), w.windowTitle + ": " + all.map( b => b.text + " " + (b.onClick.mlrGuarded === true) ).join( ", " ) );
+         }
+
          // the window itself: a button whose work is one action record
          const work = dlg.reflections.analyse;
          const applied = dlg.applyPressed;
@@ -6219,7 +6230,7 @@ function MLRTestFitScreen( entry )
       };
       for ( const [ name, c, f ] of [ [ "Telescope", dlg.scopeCombo, bars[0] ], [ "Profile", dlg.trainCombo, bars[0] ], [ "the log", dlg.logButton, bars[0] ],
                                       [ "Other filters", dlg.othersButton, bars[0] ], [ "survey pictures", dlg.surveysCheck, bars[0] ],
-                                      [ "Detect again", dlg.detectButton, bars[1] ], [ "Cancel detection", dlg.cancelButton, bars[1] ], [ "the sources", dlg.sourceTree, bars[1] ],
+                                      [ "Detect again", dlg.detectButton, bars[1] ], [ "Detect when the script opens", dlg.startCheck, bars[1] ], [ "the sources", dlg.sourceTree, bars[1] ],
                                       [ "Enable", dlg.sourceButton, bars[1] ], [ "Leave out area", dlg.excludeButton, bars[1] ],
                                       [ "Search harder", dlg.searchHarderButton, bars[1] ], [ "Manual lattice", dlg.markButton, bars[1] ],
                                       [ "Draw vanes by hand", dlg.handVanesCheck, bars[2] ], [ "Vane shadows", dlg.controls.vaneStrength, bars[2] ],
@@ -6227,10 +6238,12 @@ function MLRTestFitScreen( entry )
                                       [ "the floor", dlg.floorLevel, bars[4] ], [ "Lattice amount", dlg.controls.latticeAmount, bars[5] ],
                                       [ "Disc size", dlg.controls.discScale, bars[5] ] ] )
          MLRTestAssert( In( c, f ), name + " is in another section" );
-      // D385: on one line with Detect again, to its right, whole
+      // D452, D453: the box beside the button, whole; the button has room for
+      // both of its texts
       const L = c => c.localToControl( dlg.panel, 0, 0 );
-      MLRTestAssert( L( dlg.cancelButton ).y === L( dlg.detectButton ).y && L( dlg.cancelButton ).x >= L( dlg.detectButton ).x + dlg.detectButton.width &&
-                     L( dlg.cancelButton ).x + dlg.cancelButton.width <= dlg.panel.width, "Cancel detection beside Detect again" );
+      MLRTestAssert( L( dlg.startCheck ).x >= L( dlg.detectButton ).x + dlg.detectButton.width &&
+                     L( dlg.startCheck ).x + dlg.startCheck.width <= dlg.panel.width && dlg.startCheck.width > dlg.font.width( dlg.startCheck.text ) &&
+                     dlg.detectButton.width > dlg.font.width( "Cancel detection" ), "the box beside Detect again" );
       // what to try when nothing was found is a fold of its own, closed here
       MLRTestAssert( !dlg.folds.missing.open && In( dlg.searchHarderButton, dlg.folds.missing ) && In( dlg.excludeButton, dlg.folds.missing ), "the help" );
       dlg.openFold( "missing" );
@@ -6927,7 +6940,7 @@ function MLRTestStacked( entry, logFolder )
          const seconds = T.value;
          MLRTestAssert( found !== null && found !== undefined && !found.found, "found: " + JSON.stringify( found ) );
          MLRTestAssert( R.told.indexOf( "No stacked reflections: " ) === 0 && MLRAdjustToJSON( dlg.adjust ) === before && !dlg.busy,
-                        "told, unchanged: " + R.summary.text );
+                        "told, unchanged: " + R.summaryText );
          MLRTestAssert( dlg.statusLabel.text.indexOf( hint ) < 0, "the hint after the search: " + dlg.statusLabel.text );
          delete plan.stacking;
          return seconds.toFixed( 1 ) + " s: " + found.reason;
@@ -6950,8 +6963,8 @@ function MLRTestStacked( entry, logFolder )
             delete dlg.m_ShowBusy;
          }
          MLRTestAssert( MLRAdjustToJSON( dlg.adjust ) === before && !dlg.busy &&
-                        R.summary.text === "The search for stacked reflections was cancelled: nothing was changed.", R.summary.text );
-         return R.summary.text;
+                        R.summaryText === "The search for stacked reflections was cancelled: nothing was changed.", R.summaryText );
+         return R.summaryText;
       } );
 
       MLRTestCheck( "twoPlaces (D333): a pattern drawn at two places close together: the buttons are there, the tick is not; Find stacked reflections measures it again as one, and back at its places when there is no stack; farther apart it is left alone; a detection with a stack set looks for no places", () =>
@@ -7042,8 +7055,8 @@ function MLRTestStacked( entry, logFolder )
             MLRTestAssert( R.info.text.indexOf( "Stacked: drawn as 2 donuts (50 %, 50 % of the light). Its edges do not clearly fit better" ) > 0,
                            "the info box: " + R.info.text );
             MLRTestAssert( R.told.indexOf( "Stacked reflections found: 2 donuts, up to " ) === 0 &&
-                           R.summary.text.replace( /\n/g, " " ) === R.told &&
-                           R.summary.text.split( "\n" ).every( t => t.length <= MLR_REFLECTIONS_SUMMARY_CHARS + 2 ), R.summary.text );
+                           R.summaryText === R.told && R.summary.text.replace( /\n/g, " " ) === R.told.replace( /\n/g, " " ) &&
+                           R.summary.text.split( "\n" ).every( t => R.summary.font.width( t ) <= dlg.panel.width ), R.summary.text );
             dlg.renderNow( false );
             // the overlay follows the ticks (in the dialog a timer draws it, 50 ms after the picture)
             MLRTestAssert( Outline() !== outlined, "the outline of the stacked donuts" );
@@ -10094,11 +10107,11 @@ function MLRTestSetUp( entry, logFolder )
          c.m_ShowBusy = q =>
          {
             Show.call( c, q );
-            MLRTestAssert( c.busy && c.cancelButton.enabled && !c.detectButton.enabled && !c.othersButton.enabled, "the buttons while it opens" );
-            c.cancelButton.onClick();
+            MLRTestAssert( c.busy && c.detectButton.enabled && c.detectButton.text === "Cancel detection" && !c.othersButton.enabled, "the buttons while it opens" );
+            c.cancelRun();
          };
          const stopped = c.bringBack();
-         MLRTestAssert( stopped.stopped && stopped.others === 0 && !c.busy && c.detectButton.enabled && c.othersButton.enabled && !c.cancelButton.enabled, JSON.stringify( stopped ) );
+         MLRTestAssert( stopped.stopped && stopped.others === 0 && !c.busy && c.detectButton.enabled && c.othersButton.enabled && c.detectButton.text === "Detect again", JSON.stringify( stopped ) );
          Close( c );
          MLRTestAssert( JSON.stringify( MLRPersistenceLoadSetUp().others ) === kept, "lost by Cancel: " + JSON.stringify( MLRPersistenceLoadSetUp().others ) );
          // a file that is gone
@@ -10181,7 +10194,7 @@ function MLRTestSetUp( entry, logFolder )
                Show.call( d, q );
                order.push( "open" );
                if ( stop )
-                  d.cancelButton.onClick();
+                  d.cancelRun();
             };
             d.startTimer.onTimeout();
             const text = d.statusLabel.text;
@@ -10193,6 +10206,108 @@ function MLRTestSetUp( entry, logFolder )
          order.length = 0;
          const text = Start( true );
          MLRTestAssert( order.join() === "open" && text === "Stopped. Look over step 1 and press Detect again.", order.join() + "; " + text );
+      } );
+      MLRTestCheck( "startOff (D452, D453): with Detect when the script opens unticked the script only shows the image: nothing is searched, read or opened; the stretch and the zoom work; the first press brings back what the last session was set to, but for what was set by hand; the box is kept, and Reset to defaults ticks it", () =>
+      {
+         MLRPersistenceClear( prefix );
+         const O = Take( at.O );
+         const a = Open( H );
+         MLRTestAssert( a.startCheck.checked, "ticked at first" );
+         a.bringBack();
+         a.session.options.plan.obstruction = 0.37;
+         a.readWBPPLog( fixture );
+         a.chooseOthers( [ O.mainView.id ] );
+         a.startCheck.checked = false;
+         Close( a );
+         O.forceClose();
+         const windows = Ids();
+         const Off = () =>
+         {
+            const d = Open( H );
+            d.found = 0;
+            d.runDetection = () => { ++d.found; return true; };
+            MLRTestAssert( !d.startCheck.checked, "the box was not kept" );
+            d.startTimer.onTimeout();
+            return d;
+         };
+         const b = Off();
+         const plan = b.session.options.plan;
+         MLRTestAssert( b.found === 0 && b.model === null && !b.detected && !b.busy && plan.obstruction === undefined && plan.stacking === undefined && plan.others === undefined && Ids() === windows,
+                        "it did more than show the image: " + JSON.stringify( plan ) );
+         MLRTestAssert( b.statusLabel.text === MLR_DIALOG_NOT_SEARCHED + " What you leave as it is comes back from your last session.", b.statusLabel.text );
+         MLRTestAssert( b.detectButton.text === "Detect again" && b.detectButton.enabled && b.scopeCombo.enabled && b.othersButton.enabled && !b.applyButton.enabled, "the buttons" );
+         // the image in the preview, with the stretch and the zoom
+         const P = b.preview;
+         P.resize( 800, 533 );
+         MLRTestAssert( P.model !== null && P.bitmap !== null && b.previewHandles().length === 0, "no picture" );
+         const Sum = () => { let s = 0; for ( const v of new Uint32Array( P.bitmap.pixelData() ) ) s += v & 255; return s; };
+         const auto = Sum();
+         b.setPreset( "Extreme" );
+         b.renderNow( false );
+         MLRTestAssert( Sum() > 1.2*auto, "the stretch: " + auto + ", " + Sum() );
+         P.zoomTo( 1 );
+         MLRTestAssert( P.view.scale === 1 && b.zoomLabel.text === P.zoomText(), "the zoom: " + b.zoomLabel.text );
+         const shot = MLRTestScreenshot( b, "dialog-start-off" );
+         MLRTestAssert( b.makeReport() !== null, "a report" );
+         // a second click right after the first is not a Cancel
+         b.detectButton.onClick();
+         MLRTestAssert( b.found === 1 && plan.obstruction === 0.37 && b.logLine.text.indexOf( "6 exposures" ) === 0 && plan.others.views.length === 1, "at the first press: " + JSON.stringify( plan ) );
+         b.lastSetUp.release();
+         b.onClose();
+         // what was set by hand stays
+         const c = Off();
+         c.session.options.plan.obstruction = 0.5;
+         c.m_ShowScopeKind();
+         c.detect();
+         MLRTestAssert( c.found === 1 && c.session.options.plan.obstruction === 0.5 && c.session.options.plan.others.views.length === 1, "set by hand: " + JSON.stringify( c.session.options.plan ) );
+         c.lastSetUp.release();
+         c.onClose();
+         // closed without a search: nothing of the last session is lost
+         const kept = JSON.stringify( MLRPersistenceLoadSetUp() );
+         Close( Off() );
+         MLRTestAssert( JSON.stringify( MLRPersistenceLoadSetUp() ) === kept, "lost by closing" );
+         const e = Off();
+         e.resetToDefaults( true );
+         MLRTestAssert( e.startCheck.checked, "Reset to defaults" );
+         e.detect();
+         MLRTestAssert( e.found === 1 && e.session.options.plan.others === undefined && e.session.options.plan.obstruction === undefined, "after the reset: " + JSON.stringify( e.session.options.plan ) );
+         Close( e );
+         return shot;
+      } );
+      MLRTestCheck( "oneButton (D453): the button of step 2: a press starts, the next one cancels, a double click does not do both; then it says Detect again", () =>
+      {
+         MLRPersistenceClear( prefix );
+         const d = Open( H, planOptions );
+         const B = d.detectButton;
+         const show = d.m_ShowDetectProgress;
+         const seen = [];
+         d.m_ShowDetectProgress = function( label, seconds )
+         {
+            show.call( d, label, seconds );
+            if ( d.cancelRequested || seen.length > 1 )
+               return;
+            if ( seen.length === 0 )
+            {
+               // (the second click of a double click)
+               B.onClick();
+               seen.push( B.text + "/" + d.cancelRequested );
+            }
+            else if ( seconds > MLR_DIALOG_TURN_S + 0.1 )
+            {
+               B.onClick();
+               seen.push( B.text + "/" + d.cancelRequested + "/" + B.enabled );
+            }
+         };
+         B.onClick();
+         MLRTestAssert( seen.join() === "Cancel detection/false,Cancel detection/true/false", seen.join() );
+         MLRTestAssert( !d.busy && !d.detected && B.text === "Detect again" && B.enabled && d.statusLabel.text.indexOf( "Detection cancelled" ) === 0, B.text + "; " + d.statusLabel.text );
+         // greyed while a pattern is marked by hand
+         d.markingOn = true;
+         d.m_ShowDetectButton();
+         MLRTestAssert( !B.enabled, "enabled while marking" );
+         d.markingOn = false;
+         Close( d );
+         return seen.join( "; " );
       } );
       MLRTestCheck( "setUp, the astrometric solution (D367): a new image gets the image's own, by default; unticked it has none, not half of one; greyed for an image that is not solved and for one that is overwritten; the box is kept", () =>
       {

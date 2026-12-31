@@ -73,6 +73,7 @@ var MLRTextPromptDialog = class extends Dialog
       this.sizer.add( row );
       this.sizer.add( buttons );
       this.adjustToContents();
+      MLRGuardWindow( this );
    }
 };
 
@@ -203,6 +204,7 @@ var MLRSaveProfileDialog = class extends Dialog
       this.sizer = sizer;
       this.m_Update();
       this.adjustToContents();
+      MLRGuardWindow( this );
    }
 
    /*
@@ -444,6 +446,7 @@ var MLRProfilesDialog = class extends Dialog
       this.sizer = sizer;
       this.m_Fill();
       this.adjustToContents();
+      MLRGuardWindow( this );
    }
 
    /*

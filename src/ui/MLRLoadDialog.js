@@ -114,6 +114,7 @@ var MLRLoadDialog = class extends Dialog
       this.sizer.add( text );
       this.sizer.add( buttons );
       this.adjustToContents();
+      MLRGuardWindow( this );
    }
 
    m_AddRadio( text, tip )

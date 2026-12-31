@@ -37,13 +37,14 @@
 #include "MLRPreview.js"
 #include "MLRQuickStart.js"
 #include "MLRReportDialog.js"
+#include "MLRScrollPanel.js"
 #include "MLRStatusLine.js"
 #include "../pi/MLRGlowSession.js"
 #include "../pi/MLRSession.js"
 
 #define MLR_GLOW_PANEL_WIDTH      400
 #define MLR_GLOW_MIN_WIDTH        1040
-#define MLR_GLOW_MIN_HEIGHT       680
+#define MLR_GLOW_MIN_HEIGHT       560    // (the panel scrolls)
 #define MLR_GLOW_SETTLE_DELAY     0.25   // a value that needs a new measurement: after this pause
 #define MLR_GLOW_COLOURS          2.5    // Stronger colours, when ticked
 #define MLR_GLOW_REACH_COLOUR     0xff40d0ff
@@ -115,6 +116,8 @@ var MLRGlowDialog = class extends Dialog
       };
       this.onShow = () =>
       {
+         MLRKeepButtonWidths( this );
+         this.panelScroll.shown();
          if ( this.options.auto && this.model === null && !this.busy )
             this.startTimer.start();
       };
@@ -261,7 +264,7 @@ var MLRGlowDialog = class extends Dialog
          const b = new PushButton( this );
          b.text = text;
          b.toolTip = MLRTip( tip );
-         b.setScaledFixedWidth( 50 );
+         MLRSetButtonWidth( b, this.logicalPixelsToPhysical( 50 ), true );
          b.onClick = () =>
          {
             if ( this.model === null )
@@ -290,7 +293,7 @@ var MLRGlowDialog = class extends Dialog
       {
          const b = new PushButton( this );
          b.text = p.name;
-         b.setScaledFixedWidth( 70 );
+         MLRSetButtonWidth( b, this.logicalPixelsToPhysical( 70 ), true );
          b.toolTip = MLRTip( "Brighten the preview (" + p.name + "). The image is not changed." );
          b.onClick = () => this.setStretch( p.slider );
          stretchRow.add( b );
@@ -324,31 +327,23 @@ var MLRGlowDialog = class extends Dialog
             this.preview.regenerate();
          } );
       stretchRow.add( this.coloursCheck );
-      stretchRow.add( this.m_Label( this, "Display only: the image is not changed" ) );
+      const displayOnly = this.m_Label( this, "Display only" );
+      displayOnly.toolTip = MLRTip( "The brightening and the colours change what you see here, never the image." );
+      stretchRow.add( displayOnly );
 
       // ---- the preview ----------------------------------------------------
       this.preview = new MLRPreviewControl( this, this );
-      this.preview.setScaledMinSize( 560, 420 );
+      this.preview.setScaledMinSize( 560, 240 );   // (room for the details in the least window)
       this.preview.outlines = false;
       this.preview.message = "Looking for the stars ...";
       Object.assign( this.preview.display, { linked: false, balance: "star", slider: 25, colours: 1 } );
 
       // ---- the panel ------------------------------------------------------
-      this.panel = new Control( this );
-      this.panel.setScaledFixedWidth( MLR_GLOW_PANEL_WIDTH );
-      this.panel.sizer = new VerticalSizer;
-      this.panel.sizer.spacing = 6;
-      const Section = title =>
-      {
-         const section = new Control( this.panel );
-         section.sizer = new VerticalSizer;
-         section.sizer.spacing = 6;
-         const bar = new SectionBar( this.panel, title );
-         bar.setSection( section );
-         this.panel.sizer.add( bar );
-         this.panel.sizer.add( section );
-         return section;
-      };
+      // (D454: in a scroll area, so that a small screen or open details do not
+      // squeeze its rows)
+      this.panelScroll = new MLRScrollPanel( this, MLR_GLOW_PANEL_WIDTH );
+      this.panel = this.panelScroll.panel;
+      const Section = title => this.panelScroll.addSection( title );
       const labelWidth = this.font.width( "Row band:MMM" );
 
       const stars = Section( "1  Stars" );
@@ -455,12 +450,12 @@ var MLRGlowDialog = class extends Dialog
       const fade = Section( "4  Fade the Glow" );
       fade.sizer.add( this.m_Slider( fade, "fade", "Fade:", 0, 100, 100, 0, labelWidth,
          "Makes the glow itself weaker, in all colours alike. 0: the glow keeps its brightness. The star and the nebula stay. Double-click to return to 0." ) );
-      this.panel.sizer.addStretch();
+      this.panelScroll.finish();
 
       const middle = new HorizontalSizer;
       middle.spacing = 8;
       middle.add( this.preview, 100 );
-      middle.add( this.panel );
+      middle.add( this.panelScroll );
 
       // ---- status, output, buttons ----------------------------------------
       this.statusLabel = new MLRStatusLine( this );
@@ -477,7 +472,7 @@ var MLRGlowDialog = class extends Dialog
       this.newWindowRadio.toolTip = MLRTip( "Apply writes a new image (" + view.id + "_glow); " + view.id + " is left as it is." );
       this.outBox.sizer.add( this.newWindowRadio );
       this.inPlaceRadio = new RadioButton( this.outBox );
-      this.inPlaceRadio.text = "Overwrite " + view.id;
+      this.inPlaceRadio.text = "Overwrite " + MLRShortName( view.id );
       this.inPlaceRadio.toolTip = MLRTip( "Apply changes " + view.id + " itself, as one step in its history. Undo in PixInsight takes it back." );
       this.outBox.sizer.add( this.inPlaceRadio );
       outRow.add( this.outBox );
@@ -542,7 +537,7 @@ var MLRGlowDialog = class extends Dialog
       this.closeButton.icon = this.scaledResource( ":/icons/close.png" );
       buttons.add( this.closeButton );
       for ( const b of [ this.applyButton, this.closeButton ] )
-         b.setMinWidth( MLRButtonTextWidth( b ) + this.logicalPixelsToPhysical( 20 ) );
+         MLRSetButtonWidth( b, MLRButtonTextWidth( b ) + this.logicalPixelsToPhysical( 20 ) );
 
       this.sizer = new VerticalSizer;
       this.sizer.margin = 8;
@@ -556,10 +551,10 @@ var MLRGlowDialog = class extends Dialog
       this.userResizable = true;
       this.autoDefaultButton = false;
       this.m_EnableControls();
-      this.adjustToContents();
+      this.panelScroll.fitWindow( this );
       const room = this.availableScreenRect;
       this.setMinSize( Math.min( this.logicalPixelsToPhysical( MLR_GLOW_MIN_WIDTH ), room.width ),
-                       Math.min( this.logicalPixelsToPhysical( MLR_GLOW_MIN_HEIGHT ), room.height ) );
+                       Math.min( this.logicalPixelsToPhysical( MLR_GLOW_MIN_HEIGHT ), room.height - this.logicalPixelsToPhysical( MLR_SCROLL_FRAME ) ) );
    }
 
    m_EnableControls()

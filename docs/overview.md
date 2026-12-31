@@ -109,7 +109,7 @@ The tool fits a physical model of the reflections to the image, in pixel space. 
 
 ## Options to fine-tune the correction
 
-The right side of the window follows the quick start: 1 Set Up, 2 Detect, 3 Vanes, 4 Adjust Individual Reflections, 5 Background Floor and, at the bottom, 6 Output. All Reflections at Once and Geometry follow under Seldom needed.
+The right side of the window follows the quick start: 1 Set Up, 2 Detect, 3 Vanes, 4 Adjust Individual Reflections, 5 Background Floor and, at the bottom, 6 Output. All Reflections at Once and Geometry follow under Seldom needed. The search starts when the window opens, unless **Detect when the script opens** is unticked in step 2.
 
 - **All Reflections at Once** (seldom needed):
   - amounts for the lattice and the ghost, −10 to 10. 1 removes what was measured, 0 removes nothing, below 0 adds the pattern back.

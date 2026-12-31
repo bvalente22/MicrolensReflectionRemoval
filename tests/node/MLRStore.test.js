@@ -129,11 +129,11 @@ Test( "stateRead: a full state, {}, damaged text, an unknown v, an opacity of 7,
    const d = Plain( S.MLRDialogStateDefaults() );
    assert.deepEqual( d, { v: 1, stretch: { preset: "Auto", linked: false }, aids: { contrast: false, strength: 50, starTool: "" },
                           overlay: { outlines: true, opacity: 0.5, markers: true },
-                          output: { inPlace: false, solution: true, mask: false, maskMode: "normalised", grid: false }, ghosts: false, folds: {}, keepOpen: false,
+                          output: { inPlace: false, solution: true, mask: false, maskMode: "normalised", grid: false }, ghosts: false, detectAtStart: true, folds: {}, keepOpen: false,
                           size: null } );
    const full = { v: 1, stretch: { preset: "Extreme", linked: true }, aids: { contrast: true, strength: 80, starTool: "StarNet2" }, overlay: { outlines: false, opacity: 0.8, markers: false },
                   output: { inPlace: true, solution: false, mask: true, maskMode: "absolute", grid: true },
-                  ghosts: true, folds: { reflections: true, fine: true }, keepOpen: true, size: [ 1400, 900 ] };
+                  ghosts: true, detectAtStart: false, folds: { reflections: true, fine: true }, keepOpen: true, size: [ 1400, 900 ] };
    assert.deepEqual( Plain( S.MLRDialogStateRead( JSON.stringify( full ) ) ), full );
    assert.deepEqual( Plain( S.MLRDialogStateRead( S.MLRDialogStateText( full ) ) ), full );
    for ( const t of [ "{}", "", "{\"v\":1,", "not json", "null", "[]", "42", "{\"v\":2,\"keepOpen\":true}", undefined, null ] )
@@ -143,6 +143,7 @@ Test( "stateRead: a full state, {}, damaged text, an unknown v, an opacity of 7,
    bad.overlay.opacity = 7;
    bad.output.maskMode = "fancy";
    bad.output.solution = 0;
+   bad.detectAtStart = 0;
    bad.folds = { adjust: true, other: true, geometry: 1 };
    const r = Plain( S.MLRDialogStateRead( JSON.stringify( bad ) ) );
    assert.deepEqual( r.stretch, { preset: "Auto", linked: false } );
@@ -152,6 +153,7 @@ Test( "stateRead: a full state, {}, damaged text, an unknown v, an opacity of 7,
    assert.equal( r.output.maskMode, "normalised" );
    assert.equal( r.output.inPlace, true );
    assert.equal( r.output.solution, true );
+   assert.equal( r.detectAtStart, true );
    assert.deepEqual( r.folds, { adjust: true } );
    assert.equal( r.size, null );
    assert.equal( r.keepOpen, true );

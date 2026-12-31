@@ -244,6 +244,38 @@ function Synthetic()
       dlg.hide();
       return files.join( ", " ) + "; " + dlg.width + " x " + dlg.height;
    } );
+   Check( "the panel scrolls where the window is small (D454): nothing is squeezed with the details open, the wheel moves it, a section opens and closes without changing the window", () =>
+   {
+      const S = dlg.panelScroll;
+      const was = [ dlg.width, dlg.height ];
+      dlg.show();
+      dlg.resize( dlg.minWidth, dlg.minHeight );
+      dlg.statusLabel.setOpen( true );
+      CoreApplication.processEvents();
+      const whole = S.naturalHeight();
+      const size = [ dlg.width, dlg.height ];
+      const kids = Array.from( S.panel.children ).filter( c => c.visible && c.height > 0 ).sort( ( a, b ) => a.position.y - b.position.y );
+      for ( let k = 1; k < kids.length; ++k )
+         Assert( kids[k].position.y >= kids[k-1].position.y + kids[k-1].height, "row " + k + " lies over the one before" );
+      Assert( dlg.statusLabel.position.y >= dlg.preview.position.y + dlg.preview.height, "the status line lies over the preview" );
+      Assert( S.maxVerticalScrollPosition === whole - S.viewport.height && S.maxVerticalScrollPosition > 0, "the range " + S.maxVerticalScrollPosition + " of " + whole );
+      dlg.panel.onMouseWheel( 5, 5, -120, 0, 0 );
+      const rolled = S.verticalScrollPosition;
+      Assert( rolled > 0 && dlg.panel.position.y === -rolled, "the wheel: " + rolled );
+      S.scrollTo( 1e6 );
+      Assert( S.verticalScrollPosition === S.maxVerticalScrollPosition, "the end" );
+      const bar = kids.filter( c => typeof c.toggleSection === "function" )[1];
+      bar.toggleSection();
+      const less = S.naturalHeight();
+      bar.toggleSection();
+      Assert( less < whole && S.naturalHeight() === whole && dlg.width === size[0] && dlg.height === size[1], "a section closed: " + less + " of " + whole );
+      dlg.statusLabel.setOpen( false );
+      dlg.resize( was[0], was[1] );
+      S.scrollTo( 0 );
+      CoreApplication.processEvents();
+      dlg.hide();
+      return whole + " px in " + S.viewport.height + ", smallest " + size.join( " x " );
+   } );
    Check( "Help and the documentation icon (D408): the installed page (told so here: the real one halts the script), without it or while something runs the page of the window itself, whole, in a window that lets the script go on", () =>
    {
       const here = File.exists( CoreApplication.docDirPath + "/scripts/MLRFixStarGlow/MLRFixStarGlow.html" );

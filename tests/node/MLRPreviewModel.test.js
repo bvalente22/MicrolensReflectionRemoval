@@ -153,6 +153,29 @@ Test( "MLRPreviewModel (M10f): with vane lines on the lattice (a Fresnel profile
    assert.ok( differ > 1000, differ + " samples differ" );
 } );
 
+Test( "MLRPreviewModel (D452): an image that was not searched: every view but Removed shows it as it is, Removed is empty, a tile and the contrast can be drawn", () =>
+{
+   const W = 180, H = 120;
+   const channels = [ 0, 1, 2 ].map( c => Float32Array.from( { length: W*H }, ( _, q ) => 0.01*(c + 1) + 0.001*Math.sin( q*(c + 2) ) ) );
+   const model = new U.MLRPreviewModel( U.MLRPreviewModelImage( channels, W, H ) );
+   const tile = model.tile( 20, 10, 40, 30, 1 );
+   const Shown = name => model.planes( tile, name ).planes;
+   for ( const name of [ "Before", "After", "Leftover" ] )
+      Shown( name ).forEach( ( P, c ) =>
+      {
+         for ( let j = 0; j < 30; ++j )
+            for ( let i = 0; i < 40; ++i )
+               assert.equal( P[j*40 + i], channels[c][(10 + j)*W + 20 + i], name );
+      } );
+   assert.ok( Shown( "Removed" ).every( P => P.every( v => !(v > 0) ) ), "Removed" );
+   for ( const contrast of [ null, 50 ] )
+   {
+      const out = new Uint32Array( 40*30 );
+      model.renderARGB( tile, "After", out, { slider: 25, custom: null, linked: false, channel: -1, starless: false, nebula: false, contrast } );
+      assert.ok( out.every( v => (v >>> 24) === 255 ) && new Set( out ).size > 10, "contrast " + contrast );
+   }
+} );
+
 Test( "MLRPreviewModel: both amounts 0 give After = Before, and byte-identical Before and After bitmaps", () =>
 {
    const F = Fixture();

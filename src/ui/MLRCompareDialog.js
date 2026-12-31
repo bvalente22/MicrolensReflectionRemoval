@@ -40,6 +40,7 @@
 #define MLR_ANIM_PANEL_WIDTH      430
 #define MLR_ANIM_MIN_WIDTH        1000
 #define MLR_ANIM_MIN_HEIGHT       620
+#define MLR_ANIM_BAR_WIDTH        22     // a list's scroll bar and frame
 #define MLR_ANIM_SETTLE_DELAY     0.15   // a change is shown after this pause
 #define MLR_ANIM_MOVING_DELAY     0.03   // and while a slider moves, each time after this one
 #define MLR_ANIM_READ_NOTE        0.25   // reading an open image is mentioned only after this time
@@ -319,6 +320,7 @@ var MLRCompareDialog = class extends Dialog
       this.startTimer.onTimeout = () => this.start();
       this.onShow = () =>
       {
+         MLRKeepButtonWidths( this );
          if ( this.options.auto && !this.started && !this.busy )
             this.startTimer.start();
       };
@@ -458,13 +460,14 @@ var MLRCompareDialog = class extends Dialog
       this.preview.onRegion = ( x0, y0, x1, y1 ) => this.setRegion( x0, y0, x1, y1 );
       this.playButton = this.m_Button( this, "Play", "Play the frames with their times, as the file will.", () => this.setPlaying( !this.playing ), [ "Stop" ] );
       this.playButton.icon = this.scaledResource( ":/icons/play.png" );
-      this.playButton.setMinWidth( this.playButton.font.width( "Play" ) + this.logicalPixelsToPhysical( MLR_DIALOG_BUTTON_PAD + 24 ) );
+      MLRSetButtonWidth( this.playButton, this.playButton.font.width( "Play" ) + this.logicalPixelsToPhysical( MLR_DIALOG_BUTTON_PAD + 24 ) );
       this.backButton = this.m_Button( this, "<", "The frame before.", () => this.step( -1 ) );
       this.forwardButton = this.m_Button( this, ">", "The next frame.", () => this.step( 1 ) );
       for ( const b of [ this.backButton, this.forwardButton ] )
-         b.setScaledFixedWidth( 36 );
+         MLRSetButtonWidth( b, this.logicalPixelsToPhysical( 36 ), true );
       this.frameLabel = this.m_Label( this, "" );
       this.frameLabel.setScaledMinWidth( 60 );   // (a long name must not widen the window)
+      this.frameLabel.onResize = () => this.m_ShowFrameText();
       this.wholeButton = this.m_Button( this, "Whole image", "Take the whole images again, not only a part of them.", () => this.setWhole(), [ "Whole images" ] );
       const playRow = this.m_Row( this.playButton, this.backButton, this.forwardButton, [ this.frameLabel, 100 ], this.wholeButton );
       const left = new VerticalSizer;
@@ -500,7 +503,7 @@ var MLRCompareDialog = class extends Dialog
       const labelWidth = this.font.width( "Stretch linear images:M" );
 
       const images = Section( "1  Open Images", 40 );
-      this.imageTree = this.m_Tree( images, [ "", "Image", "Size", "Kind" ], 74,
+      this.imageTree = this.m_Tree( images, [ "", "Image", "Size", "Kind" ], 58,
          "The images open in PixInsight. Click one to see it; with Ctrl or Shift, select several. The numbers in front are the order in which Add puts them in " +
          "the animation: the order of your clicks. A double-click adds an image at once." );
       this.imageTree.onNodeSelectionUpdated = () => this.m_ImagesSelected();
@@ -532,7 +535,7 @@ var MLRCompareDialog = class extends Dialog
       images.sizer.add( this.m_Row( this.m_Label( images, "Preview stretch:", labelWidth ), [ this.openStretch.combo, 50 ], [ this.openStretch.slider, 50 ] ) );
 
       const frames = Section( "2  Frames", 60 );
-      this.frameTree = this.m_Tree( frames, [ "", "Name", "Time", "Starless", "Stretch" ], 88,
+      this.frameTree = this.m_Tree( frames, [ "", "Name", "Time", "Starless", "Stretch" ], 80,
          "The frames in the order they are shown, from the top; after the last one it starts again. Click a frame to see it; with Ctrl or Shift, " +
          "select several to move, double or remove them together." );
       this.frameTree.onNodeSelectionUpdated = () => this.m_FramesSelected();
@@ -680,7 +683,7 @@ var MLRCompareDialog = class extends Dialog
       } );
       this.closeButton.icon = this.scaledResource( ":/icons/close.png" );
       for ( const b of [ this.createButton, this.closeButton ] )
-         b.setMinWidth( MLRButtonTextWidth( b ) + this.logicalPixelsToPhysical( 20 ) );
+         MLRSetButtonWidth( b, MLRButtonTextWidth( b ) + this.logicalPixelsToPhysical( 20 ) );
       this.reportButton = MLRReportButton( this );
       const buttons = this.m_Row( this.pageButton, this.reportButton, this.versionLabel, null, this.helpButton, this.createButton, this.closeButton );
 
@@ -798,6 +801,21 @@ var MLRCompareDialog = class extends Dialog
       this.imageTree.setColumnWidth( 0, this.font.width( "00M" ) );
       for ( let c = 1; c < 4; ++c )
          this.imageTree.adjustColumnWidthToContents( c );
+      // D454: a long name loses its middle, as in the frames' list, and the
+      // size and the kind stay in view: an image and its corrected copy often
+      // differ only at the end of the name
+      const T = this.imageTree;
+      let room = T.width - this.logicalPixelsToPhysical( MLR_ANIM_BAR_WIDTH ) - this.font.width( "00M" );
+      for ( const c of [ 2, 3 ] )
+      {
+         let w = T.columnWidth( c );
+         for ( let k = 0; k < T.numberOfChildren; ++k )
+            w = Math.max( w, T.font.width( T.child( k ).text( c ) ) + this.logicalPixelsToPhysical( 14 ) );
+         T.setColumnWidth( c, w );
+         room -= w;
+      }
+      if ( T.columnWidth( 1 ) > room )
+         T.setColumnWidth( 1, Math.max( room, this.logicalPixelsToPhysical( 100 ) ) );
       this.m_Filling = false;
       if ( this.folder === "" )
       {
@@ -1341,15 +1359,21 @@ var MLRCompareDialog = class extends Dialog
 
    m_ShowFrameText()
    {
+      // (a name that does not fit loses its middle; the tooltip has it whole)
       const s = this.session;
-      if ( this.looking !== null )
+      const Show = ( before, name, after ) =>
       {
-         this.frameLabel.text = "Open image: " + this.looking + ((this.lookedHow.length > 0) ? ", shown " + this.lookedHow : "");
-         return;
-      }
+         const L = this.frameLabel;
+         L.text = before + (this.visible ? MLRFitName( L.font, name, L.width - L.font.width( before + after + "M" ) ) : name) + after;
+         L.toolTip = MLRTip( before + name + after );
+      };
       const f = s.frames[this.shown];
-      this.frameLabel.text = (f === undefined || this.pictures.length === 0) ? "" :
-                             "Frame " + (this.shown + 1) + " of " + s.frames.length + ", " + s.secondsOf( f ).toFixed( 2 ) + " s: " + f.caption;
+      if ( this.looking !== null )
+         Show( "Open image: ", this.looking, (this.lookedHow.length > 0) ? ", shown " + this.lookedHow : "" );
+      else if ( f === undefined || this.pictures.length === 0 )
+         Show( "", "", "" );
+      else
+         Show( "Frame " + (this.shown + 1) + " of " + s.frames.length + ", " + s.secondsOf( f ).toFixed( 2 ) + " s: ", f.caption, "" );
    }
 
    /*
