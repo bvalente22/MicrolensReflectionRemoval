@@ -6978,6 +6978,60 @@ function MLRTestStacked( entry, logFolder )
          return R.summaryText;
       } );
 
+      MLRTestCheck( "stacked, too faint for the search (D466): its places are judged by their edges; not better: nothing changed, the reason said; cancelled: nothing changed; better: drawn so, the log's amounts compared, one record in the run log, and Undo fit goes back", () =>
+      {
+         const key = R.stackPattern();
+         const fitStack = dlg.session.fitStack;
+         const fitEdges = dlg.session.fitEdges;
+         const before = MLRAdjustToJSON( dlg.adjust );
+         const discs = R.rows.filter( r => r.kind === "disc" );
+         const orders = discs.map( r => r.m + "," + r.n );
+         const start = { copies: [ [ 0, 9, 0.4 ], [ 0, -6, 0.6 ] ], hole: [ 0, 0, 0, 0 ], outer: [ 1, 0.05 ], orders };
+         const asked = [];
+         let answer = null;
+         dlg.session.fitStack = () => ( { key, found: false, reason: "One place fits as well as 2 (the edges improve by 18, 300 needed).", stack: null, rows: [], tests: { gain: 18 },
+                                          vanes: null, log: null, start } );
+         dlg.session.fitEdges = ( adjust, options ) => { asked.push( options ); return answer( options ); };
+         try
+         {
+            answer = () => ( { key, found: false, edges: true, reason: "One place fits as well as 2: the edges do not clearly come off better with them.", stack: null, rows: [],
+                               tests: {}, vanes: null, log: null } );
+            let found = R.findStacked();
+            MLRTestAssert( found !== null && !found.found && asked.length === 1 && asked[0].start === start && asked[0].key === key, "asked: " + JSON.stringify( asked ) );
+            MLRTestAssert( MLRAdjustToJSON( dlg.adjust ) === before && !dlg.busy, "changed" );
+            MLRTestAssert( R.told.indexOf( "No stacked reflections: one place fits as well as 2: the edges do not clearly come off better with them." ) === 0, R.told );
+            answer = () => { throw new MLRCancelError( "cancelled" ); };
+            MLRTestAssert( R.findStacked() === undefined && MLRAdjustToJSON( dlg.adjust ) === before && !dlg.busy, "cancelled" );
+            MLRTestAssert( R.told === "The search for stacked reflections was cancelled: nothing was changed.", R.told );
+            const light = Array.from( { length: 22 }, ( v, j ) => (j === 0 || j === 11) ? 1 : 0 );
+            const edges = { centre: [ 0, 0 ], orders: {} };
+            for ( const q of orders )
+               edges.orders[q] = [ 0, 0, 0, 0 ].concat( light );
+            answer = () => ( { key, found: true, edges: true, reason: "", stack: Object.assign( {}, start, { edges } ), tests: {}, vanes: null, hole: null, byHand: 0, centre: null,
+                               rows: discs.map( r => ( { order: r.m + "," + r.n, label: r.label, before: 20, after: 10, gain: 10, ticked: true, sigma: 0.05 } ) ),
+                               log: { shares: [ 0.4, 0.6 ], agrees: true } } );
+            found = R.findStacked();
+            MLRTestAssert( found.found && found.fit && found.fit.found && dlg.adjust.stacks[key].copies.length === 2 && dlg.adjust.stacks[key].edges !== undefined, "found: " + R.told );
+            MLRTestAssert( R.told.indexOf( "Stacked reflections found: 2 donuts, up to 15 px apart (40 %, 60 % of the light). The stacking log's two camera orientations (40 %, 60 %) agree " +
+                                           "with these amounts. Edges fitted in all 2 donuts" ) === 0 &&
+                           R.told.indexOf( orders.length + " of " + orders.length + " measured reflections come off better this way and are drawn so" ) > 0 &&
+                           R.told.indexOf( "are now drawn so" ) < 0, R.told );
+            const info = MLRReflectionsStackLogInfo( found );
+            MLRTestAssert( info.found && info.stack.copies.length === 2 && info.fit.found, "the run log's record" );
+            MLRTestAssert( R.fitEdgesButton.text === "Undo fit", R.fitEdgesButton.text );
+            R.fitEdges();
+            MLRTestAssert( MLRAdjustToJSON( dlg.adjust ) === before, "Undo fit" );
+            return asked.length + " fits";
+         }
+         finally
+         {
+            if ( dlg.session.hasOwnProperty( "fitStack" ) )
+               delete dlg.session.fitStack;
+            dlg.session.fitEdges = fitEdges;
+            R.resetAll();
+         }
+      } );
+
       MLRTestCheck( "twoPlaces (D333): a pattern drawn at two places close together: the buttons are there, the tick is not; Find stacked reflections measures it again as one, and back at its places when there is no stack; farther apart it is left alone; a detection with a stack set looks for no places", () =>
       {
          const L = () => dlg.session.result.lattices[0];
@@ -7458,17 +7512,21 @@ function MLRTestStacked( entry, logFolder )
          dlg.runLog.flush();
          const recs = MLRTestReadLog( dlg.runLog.path ).filter( q => q.e === "action" );
          const searches = recs.filter( q => q.name === "findStacked" );
-         MLRTestAssert( searches.length === 7 && searches[0].info.found === false && searches[0].info.reason.length > 0 &&
-                        searches[1].cancelled === true && searches[2].info.found === false && // D333's, of a pattern at two places
-                        searches[3].info.found === true && searches[3].set.length > 0,
+         MLRTestAssert( searches.length === 10 && searches[0].info.found === false && searches[0].info.reason.length > 0 &&
+                        searches[1].cancelled === true &&
+                        // D466's: not better, cancelled, better
+                        searches[2].info.found === false && searches[3].cancelled === true && searches[4].info.found === true && searches[4].info.fit.found === true &&
+                        searches[5].info.found === false && // D333's, of a pattern at two places
+                        searches[6].info.found === true && searches[6].set.length > 0,
                         "the searches: " + JSON.stringify( searches ).slice( 0, 600 ) );
          const ticks = recs.filter( q => q.name === "stacked" );
          MLRTestAssert( ticks.length === 9 && ticks[0].info.on === true && ticks[0].info.search.found === true && ticks[1].info.on === false &&
                         ticks[1].info.search === undefined, "the ticks: " + JSON.stringify( ticks ).slice( 0, 600 ) );
          // D306: the fits of the edges, one with its search
          const fits = recs.filter( q => q.name === "fitEdges" );
-         MLRTestAssert( fits.length === 5 && fits[0].info.found === true && fits[0].info.starless === true && fits[1].info.undone === true &&
-                        fits[2].info.undone === true && fits[3].cancelled === true && searches[6].info.fit.found === true,
+         MLRTestAssert( fits.length === 6 && fits[0].info.undone === true && // D466's
+                        fits[1].info.found === true && fits[1].info.starless === true && fits[2].info.undone === true &&
+                        fits[3].info.undone === true && fits[4].cancelled === true && searches[9].info.fit.found === true,
                         "the fits: " + JSON.stringify( fits ).slice( 0, 600 ) );
          return searches.length + " searches, " + ticks.length + " ticks, " + fits.length + " fits of the edges";
       } );

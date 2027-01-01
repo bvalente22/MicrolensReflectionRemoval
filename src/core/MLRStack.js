@@ -1126,7 +1126,9 @@ function MLRStackScene( maps, result, adjust, key, ref, starless )
  * drawn), tests: { reflections, gain, halves: [ { gain, move } ], turned:
  * [ gain ], share, separation (px) }, vanes (D299: { anglesDeg,
  * measured, z, depth, px (from a donut's middle to where they cross) }; null
- * without vanes at known angles), log: { shares, agrees } or null }.
+ * without vanes at known angles), log: { shares, agrees } or null, start (D466:
+ * only when the donuts found gain too little to be sure of: the entry of
+ * adjust.stacks they would have, for MLRFitFaintStack()) }.
  */
 function MLRFitStack( maps, result, adjust, options )
 {
@@ -1261,8 +1263,16 @@ function MLRFitStack( maps, result, adjust, options )
                                halves: [], turned: [] } );
    if ( !B.apart )
       return No( "One place fits: the donuts found are too close together or one of them holds almost no light." );
+   const Round = ( v, d ) => Number( v.toFixed( d ) );
+   const shape = MLRStackShape( B.q, eps );
+   const entry = { copies: B.list.slice().sort( ( p, q ) => q[2] - p[2] ).map( c => [ Round( c[0], 2 ), Round( c[1], 2 ), Round( c[2], 4 ) ] ),
+                   hole: shape.hole.map( v => Round( v, 4 ) ), outer: shape.outer.map( v => Round( v, 4 ) ), orders: discs.map( r => r.m + "," + r.n ) };
+   // D466 (design 7.109): too faint for this; the edges may still tell
    if ( !(gain >= o.minGain) )
+   {
+      out.start = entry;
       return No( "One place fits as well as " + B.copies + " (the edges improve by " + gain.toFixed( 0 ) + ", " + o.minGain + " needed)." );
+   }
 
    // the places turned must not gain
    for ( const quarters of (B.copies === 3) ? [ 1, 2, 3 ] : [ 1, 3 ] )
@@ -1296,10 +1306,6 @@ function MLRFitStack( maps, result, adjust, options )
 
    // each reflection as the tool would draw it, with its own values: the
    // edge values Analyse suggested for the one donut are left out
-   const shape = MLRStackShape( B.q, eps );
-   const Round = ( v, d ) => Number( v.toFixed( d ) );
-   const entry = { copies: B.list.slice().sort( ( p, q ) => q[2] - p[2] ).map( c => [ Round( c[0], 2 ), Round( c[1], 2 ), Round( c[2], 4 ) ] ),
-                   hole: shape.hole.map( v => Round( v, 4 ) ), outer: shape.outer.map( v => Round( v, 4 ) ), orders: discs.map( r => r.m + "," + r.n ) };
    // C (D299): the vanes in every donut
    const angles = MLRStackVaneAngles( lattice, a0 );
    const v = MLRStackFitVanes( ctx, shape, B.list, B.own, angles );
@@ -1421,8 +1427,10 @@ function MLRStackText( found )
    const s = found.stack;
    const far = Math.max( ...s.copies.map( ( c, i ) => Math.max( ...s.copies.map( ( d, j ) => (j === i) ? 0 : Math.hypot( c[0] - d[0], c[1] - d[1] ) ) ) ) );
    let text = "Stacked reflections found: " + s.copies.length + " donuts, up to " + far.toFixed( 0 ) + " px apart (" +
-              s.copies.map( c => (100*c[2]).toFixed( 0 ) + " %" ).join( ", " ) + " of the light). " + s.orders.length + " of " + found.rows.length +
-              " measured reflections are now drawn so.";
+              s.copies.map( c => (100*c[2]).toFixed( 0 ) + " %" ).join( ", " ) + " of the light).";
+   // D466: of a faint pattern the edges' text says how many
+   if ( found.tests.faint === undefined )
+      text += " " + s.orders.length + " of " + found.rows.length + " measured reflections are now drawn so.";
    // D306: with their edges fitted too, that text says it
    if ( found.fit === undefined || found.fit === null || !found.fit.found )
       text += MLRStackVanesText( found );

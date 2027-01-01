@@ -220,7 +220,8 @@ function Middle( img, d )
  * o: places ([ [ dx, dy, share ] ]; default one), donut (TRUE), seed,
  * lattice (the fitted lattice's extra fields), clean (no noise), orders,
  * odd (by order: { donut, dx, dy }, what this reflection has of its own),
- * middle (Middle()), glow (of the star: its light at its middle).
+ * middle (Middle()), glow (of the star: its light at its middle), noise (times
+ * the usual: a faint pattern).
  */
 function Scene( o )
 {
@@ -244,7 +245,7 @@ function Scene( o )
       s = (s*1103515245 + 12345) % 2147483648;
       return (s + 0.5)/2147483648;
    };
-   const noise = Float32Array.from( img, () => 0.01 + 0.0006*Math.sqrt( -2*Math.log( U() ) )*Math.cos( 2*Math.PI*U() ) );
+   const noise = Float32Array.from( img, () => 0.01 + 0.0006*(o.noise || 1)*Math.sqrt( -2*Math.log( U() ) )*Math.cos( 2*Math.PI*U() ) );
    for ( let q = 0; q < img.length; ++q )
       img[q] += noise[q];
    const L = Lattice( o.lattice );
@@ -547,6 +548,81 @@ Test( "found on a stack (D306): two places a few px off and the ramp's donut: th
    const after = Left( scene, Q.MLRApplyStack( start, found, scene.result ) );
    console.log( "      left (RMS): " + (1e6*before).toFixed( 0 ) + "e-6 before, " + (1e6*after).toFixed( 0 ) + "e-6 after" );
    assert.ok( after < before/2, "left: " + before + " -> " + after );
+}, { slow: true } );
+
+// D465, D466: a faint pattern of filled discs, lit unevenly; the finer cells
+// left out, to be quick
+const FAINT = Object.assign( { cellsFine: 0 }, PLAIN );
+const Faint = o => Scene( { donut: Object.assign( { hole: -1, x: 0, y: 0 }, o.donut ), noise: 6, seed: 5, places: o.places,
+                            lattice: { epsilon: 0, gradient: 0, edgeWidth: 16 } } );
+
+Test( "a faint pattern (D465): the light measured on wider structures, where the parts left out show that it was wrong: what is left halves", () =>
+{
+   const scene = Faint( { donut: { fall: 1.5 } } );
+   const none = Q.MLRNewAdjust( {} );
+   const Fit = more => Q.MLRFitEdges( scene.maps, scene.result, none, Object.assign( {}, FAINT, more ) );
+   const was = Fit( { lightSmooths: [] } );
+   const found = Fit( {} );
+   assert.ok( was.found && found.found, was.reason + found.reason );
+   assert.equal( was.tests.smooth, undefined );
+   assert.ok( found.tests.smooth > 0.2, "on structures of " + found.tests.smooth );
+   const before = Left( scene, Q.MLRApplyStack( none, was, scene.result ) );
+   const after = Left( scene, Q.MLRApplyStack( none, found, scene.result ) );
+   console.log( "      left (RMS): " + (1e6*before).toFixed( 0 ) + "e-6 as before, " + (1e6*after).toFixed( 0 ) + "e-6 now" );
+   assert.ok( after < 0.6*before, "left: " + before + " -> " + after );
+}, { slow: true } );
+
+Test( "a pattern whose light is right (D465): nothing changes, to the last bit", () =>
+{
+   const scene = One();
+   const was = Q.MLRFitEdges( scene.maps, scene.result, Q.MLRNewAdjust( {} ), Object.assign( {}, FAINT, { lightSmooths: [] } ) );
+   const found = Q.MLRFitEdges( scene.maps, scene.result, Q.MLRNewAdjust( {} ), FAINT );
+   assert.ok( found.found, found.reason );
+   assert.equal( found.tests.smooth, undefined );
+   assert.equal( JSON.stringify( found.stack ), JSON.stringify( was.stack ) );
+   assert.equal( JSON.stringify( found.rows ), JSON.stringify( was.rows ) );
+}, { slow: true } );
+
+Test( "the fine structure has the last word (D467): where it shows the parts left out worse with the light from wider structures, the light stays", () =>
+{
+   const Fall = fall => ( { donut: { fall } } );
+   const scene = Scene( { donut: { hole: -1, x: 0, y: 0, fall: 1.5, side: 0.6 }, odd: { "0,1": Fall( -0.6 ), "-1,0": Fall( 0.1 ), "1,1": Fall( 0.2 ), "2,1": Fall( -0.6 ) },
+                          seed: 503, lattice: { epsilon: 0, gradient: 0, edgeWidth: 16 } } );
+   const said = [];
+   const found = Q.MLRFitEdges( scene.maps, scene.result, Q.MLRNewAdjust( {} ), Object.assign( { log: x => { said.push( x ); } }, FAINT ) );
+   assert.ok( found.found, found.reason );
+   assert.ok( said.some( x => /^the light on structures of 0\.5 R/.test( x ) ), "the wider structures ask for another light" );
+   assert.ok( said.some( x => /new light leaves [\d.]+ more: the light stays as it was$/.test( x ) ), said.filter( x => /fine structure/.test( x ) ).join( "; " ) );
+   assert.equal( found.tests.smooth, undefined );
+}, { slow: true } );
+
+const START = { copies: [ [ 1, 6, 0.5 ], [ -1, -6, 0.5 ] ], hole: [ 0, 0, 0, 0 ], outer: [ 1.02, 0.08 ], orders: ORDERS.map( o => o.join( "," ) ) };
+const LOG_OF_TWO = { groups: [ { turn: 0, share: 0.45 }, { turn: 180, share: 0.55 } ] };
+
+Test( "faint stacked reflections (D466): two places the search was not sure of, told by their edges; the log's shares agree", () =>
+{
+   const scene = Faint( { donut: { fall: 0.8 }, places: [ [ 2, 9, 0.45 ], [ -1.64, -7.36, 0.55 ] ] } );
+   const none = Q.MLRNewAdjust( {} );
+   const found = Q.MLRFitFaintStack( scene.maps, scene.result, none, START, Object.assign( { key: "S1", stacking: LOG_OF_TWO }, FAINT ) );
+   assert.ok( found.found, found.reason );
+   const c = found.stack.copies;
+   assert.equal( c.length, 2 );
+   Near( c[0][1] - c[1][1], 16.36, 1.5, "the places' distance, y" );
+   Near( c[0][0] - c[1][0], 3.64, 1.5, "the places' distance, x" );
+   Near( c[0][2], 0.45, 0.04, "the shares" );
+   assert.ok( found.log !== null && found.log.agrees );
+   assert.ok( found.tests.places.turned.every( v => v < 0 ), "turned: " + found.tests.places.turned );
+   const after = Left( scene, Q.MLRApplyStack( none, found, scene.result ) );
+   assert.ok( after < 0.25*Left( scene, none ), "left: " + after );
+}, { slow: true } );
+
+Test( "faint stacked reflections (D466): a single donut with a wide soft edge is not taken for two", () =>
+{
+   const scene = Faint( { donut: { fall: 0.8, soft: 0.25 } } );
+   const found = Q.MLRFitFaintStack( scene.maps, scene.result, Q.MLRNewAdjust( {} ), START, Object.assign( { key: "S1", stacking: LOG_OF_TWO }, FAINT ) );
+   assert.ok( !found.found && found.stack === null, "found" );
+   assert.match( found.reason, /^(One place fits|The same places turned)/ );
+   assert.match( Q.MLRStackText( Object.assign( {}, found, { edges: false } ) ), /^No stacked reflections: / );
 }, { slow: true } );
 
 Test( "the fit from a copy without its stars (D307): the starless maps are what is fitted", () =>

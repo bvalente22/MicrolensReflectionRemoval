@@ -1049,7 +1049,9 @@ MLRSession.prototype.addReflection = function( adjust, options )
  * the pattern's; planes, the image's channels with its stars taken out
  * (MLRRemoveStars(): the fit is better without them), or null; exposures
  * (D431), fitStack()'s, or null; true: read them (or what is kept of them), and
- * null when they do not tell.
+ * null when they do not tell; start (D466): the donuts that fitStack() found too
+ * faint to be sure of (its result's start), judged by their edges
+ * (MLRFitFaintStack()'s result).
  */
 MLRSession.prototype.fitEdges = function( adjust, options )
 {
@@ -1079,7 +1081,10 @@ MLRSession.prototype.fitEdges = function( adjust, options )
       if ( exposures === null || !exposures.found )
          return null;
    }
-   const found = MLRFitEdges( maps, this.result, a, { key, ref, starless, exposures,
+   const start = MLROption( options, "start", null );
+   const Fitted = (start !== null) ? o => MLRFitFaintStack( maps, this.result, a, start, Object.assign( { stacking: pipeline.stacking }, o ) ) :
+                                     o => MLRFitEdges( maps, this.result, a, o );
+   const found = Fitted( { key, ref, starless, exposures,
                          telescope: (other !== null) ? other.telescope : null,
                          // D316, D317: the telescope says no vanes; nothing says whether there is a hole
                          findVanes: pipeline.findVanes !== false, findHole: pipeline.obstructionUnknown === true,

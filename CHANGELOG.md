@@ -4,6 +4,13 @@ All notable changes to this project are documented here. The format follows [Kee
 
 Every copy that is handed out has the next number: 1.0.0, 1.0.1, 1.0.2. The number is in the title of the tool's window and beside the buttons at its bottom.
 
+## [1.0.42] - 2026-12-31
+
+### Fixed
+
+- **The sides facing the star of faint reflections were left in the image** (D465), while other reflections of the same pattern were corrected too much. The light of the reflections was measured on their finest structure alone. That is right for bright patterns on nebula, but a faint one shows too little there, and all its reflections came out nearly alike. The script now tests its own result on parts of the reflections that the fit had not used. Where that shows the light to be wrong, it is measured again on wider structures, trusted as far as the sky beside each reflection is even, and only when the fine structure does not speak against it. On all other images nothing changes.
+- **Find stacked reflections refused faint patterns** (D466) from masters whose exposures were taken at two camera orientations: thin bright rims stayed along the edges. When the search finds separate donuts but is not sure, the edges now decide: they are fitted as one donut and as the ones found, and the better one is taken. This takes a few minutes.
+
 ## [1.0.41] - 2026-12-31
 
 1.0.40 was not handed out: MLR FixStarGlow and MLR Compare did not start in it.
