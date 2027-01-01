@@ -61,7 +61,7 @@ An image that you corrected in place, and have not saved since, still has the or
 
 **From the update repository.** In PixInsight:
 
-1. Open **Resources > Updates > Manage Repositories**, press **Add**, paste the address `https://bvalente22.github.io/MicrolensReflectionRemoval` and press **OK**.
+1. Open **Resources > Updates > Manage Repositories**, press **Add**, paste the address `https://bvalente22.github.io/MicrolensReflectionRemoval/` and press **OK**. Keep the slash at its end: PixInsight does not find the repository without it.
 2. Open **Resources > Updates > Check for Updates**. MicroLensReflection Removal is listed; leave it ticked and press **Apply**.
 3. Close PixInsight when it asks to. The update is installed as it closes; PixInsight may ask for administrator rights for that.
 4. Open PixInsight again. The tool is under **Script > MLR > MicroLensReflection Removal**, with its icon; its two other scripts, **MLR FixStarGlow** and **MLR Compare**, are beside it in the same menu. The tool's documentation (the quick start, then this guide) opens from the dialog's **Help** button and from PixInsight's documentation browser.

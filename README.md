@@ -63,7 +63,7 @@ Documentation: [MLR Compare](docs/compare.md).
 
 ## Status
 
-These are test versions, not signed yet and installed by hand; the update repository is not online yet. [`CHANGELOG.md`](CHANGELOG.md) lists what is new in each version. Every window shows its version at the bottom. The images on this page are made up, and no real photograph is among them.
+Released since 1.0.45 (2027-01-01): signed with the author's PixInsight developer identity, `BValente`, and installed from the update repository below. [`CHANGELOG.md`](CHANGELOG.md) lists what is new in each version. Every window shows its version at the bottom. The images on this page are made up, and no real photograph is among them.
 
 ## Requirements
 
@@ -73,13 +73,13 @@ These are test versions, not signed yet and installed by hand; the update reposi
 
 ## Installing
 
-**From the update repository.** One package holds all three scripts and their documentation. The address will be the one below, but **it is not online yet**:
+**From the update repository.** One package holds all three scripts and their documentation. The address:
 
 ```
-https://bvalente22.github.io/MicrolensReflectionRemoval
+https://bvalente22.github.io/MicrolensReflectionRemoval/
 ```
 
-Once it is, open **Resources > Updates > Manage Repositories** in PixInsight, press **Add** and enter the address. Then use **Resources > Updates > Check for Updates**, and restart PixInsight when it asks. The three scripts are then under **Script > MLR**, and their pages are in PixInsight's documentation browser.
+In PixInsight, open **Resources > Updates > Manage Repositories**, press **Add** and enter the address, with the slash at its end: PixInsight does not find the repository without it. Then use **Resources > Updates > Check for Updates**, press **Apply** and close PixInsight; the update is installed as it closes. The three scripts are then under **Script > MLR**, and their pages are in PixInsight's documentation browser.
 
 **A test version by hand:** unzip it into a folder of your own, then in **Script > Feature Scripts...** press **Add** and choose the folder `src/scripts/MicrolensReflectionRemoval` inside it.
 

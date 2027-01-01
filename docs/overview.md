@@ -152,7 +152,7 @@ The right side of the window follows the quick start: 1 Set Up, 2 Detect, 3 Vane
 
 ## Installing and the guide
 
-- **From the update repository** (once it is published): PixInsight installs the tool and its two companion scripts under **Script > MLR**, with their icon, and the quick start and the guide become a page of PixInsight's documentation, which the dialog's **Help** button opens.
+- **From the update repository** (`https://bvalente22.github.io/MicrolensReflectionRemoval/`, with the slash at its end; since 1.0.45, signed): PixInsight installs the tool and its two companion scripts under **Script > MLR**, with their icon, and the quick start and the guide become a page of PixInsight's documentation, which the dialog's **Help** button opens.
 - **A test version** (a zip, unsigned) is added by hand with **Script > Feature Scripts**. The Help button then shows the quick start in a window of its own.
 - For PixInsight 1.9.6. Made and tested on Windows.
 

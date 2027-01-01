@@ -66,11 +66,11 @@ The order is fixed, because each step seals the one before:
 
 - [ ] The version is set and committed (part (a), step 3): `node tools/set-version.js next`, then part (a) steps 4 to 9 on it.
 - [ ] The package is staged (part (a), step 6), and nothing under `src/` is changed or committed after that.
-- [ ] Sign **all three** entry scripts with **Script > Development > CodeSign**, using the keys file and the password. They are in the staged package, not in `src/`: the folder is `dist/package/<version>/tree/src/scripts/MicrolensReflectionRemoval/`, the files `MicrolensReflectionRemoval.js`, `MLRFixStarGlow.js` and `MLRCompare.js`. CodeSign writes a `.xsgn` beside each; leave them there. A signature covers every file its script includes, and an included file must not be signed itself.
+- [x] Sign **all three** entry scripts with **Script > Development > CodeSign**, using the keys file and the password. They are in the staged package, not in `src/`: the folder is `dist/package/<version>/tree/src/scripts/MicrolensReflectionRemoval/`, the files `MicrolensReflectionRemoval.js`, `MLRFixStarGlow.js` and `MLRCompare.js`. CodeSign writes a `.xsgn` beside each; leave them there. A signature covers every file its script includes, and an included file must not be signed itself.
 
   CodeSign cannot sign the scripts of `src/` ("Exceeded maximum allowed nesting level in include directive"): it follows every `#include`, 16 deep at most, and knows no include guards. `tools/flat-scripts.js` writes the package's scripts so that each one includes every file itself, once; the code is the same, line by line (D459).
-- [ ] `node tools/package.js pack`: makes the archive again with the three signatures in it, and a new `updates.xri`. It refuses to go on when a signature is missing or belongs to another script, and when a script in the staged package is not what the commit gives. Do not run `node tools/package.js` alone after signing: it would stage anew, and refuses as long as there are signatures.
-- [ ] Sign `dist/package/<version>/updates.xri` in place, with CodeSign too (it signs `.xri` files). Its signature is an element of the file, so any later edit breaks it. The command line `PixInsight.exe --sign-xml-file=<file> --xssk-file=<file> --xssk-password=<password>` does the same, but leaves the password in the shell's history. `node tools/package.js pack` once more says "signed by ... updates.xri signed" when all is there, and leaves the signed file as it is.
+- [x] `node tools/package.js pack`: makes the archive again with the three signatures in it, and a new `updates.xri`. It refuses to go on when a signature is missing or belongs to another script, and when a script in the staged package is not what the commit gives. Do not run `node tools/package.js` alone after signing: it would stage anew, and refuses as long as there are signatures.
+- [x] Sign `dist/package/<version>/updates.xri` in place, with CodeSign too (it signs `.xri` files). Its signature is an element of the file, so any later edit breaks it. The command line `PixInsight.exe --sign-xml-file=<file> --xssk-file=<file> --xssk-password=<password>` does the same, but leaves the password in the shell's history. `node tools/package.js pack` once more says "signed by ... updates.xri signed" when all is there, and leaves the signed file as it is.
 - [ ] An agent may then check without the keys: `run --require-signature -c+` on the three unpacked entry scripts, in a new automation instance.
 
 ### 4. The public repository (D280; question 138)
@@ -105,7 +105,11 @@ A dry run on 2026-12-08, on rc.3's tree, made the fresh commit without a branch 
 
 ### 5. The update address (D281; questions 139 and 140)
 
-- [ ] A sandbox address first, HTTPS, with no redirect. The update files go on a branch of their own, `updates`, which GitHub Pages serves (question 139). They are made in a separate folder, so the working tree is not touched:
+**Every address ends in a slash** (owner, 2027-01-01): PixInsight fails on one without it. Write it so wherever a user reads it.
+
+The boxes below were ticked for 1.0.45, the first release (2027-01-01).
+
+- [x] A sandbox address first, HTTPS, with no redirect. The update files go on a branch of their own, `updates`, which GitHub Pages serves (question 139). They are made in a separate folder, so the working tree is not touched:
 
   ```
   git worktree add --orphan -b updates ../mlr-updates
@@ -120,9 +124,9 @@ A dry run on 2026-12-08, on rc.3's tree, made the fresh commit without a branch 
 
   Not `--tree ../mlr-updates`: a worktree's own `.git` file names its absolute path, which that scan finds (tried 2026-12-08 on a throwaway repository, where the commands above worked and the stored archive and `updates.xri` were byte for byte the files).
 
-  On GitHub, under **Settings > Pages**, deploy from the branch `updates`, folder `/ (root)`. The sandbox address is then `https://bvalente22.github.io/MicrolensReflectionRemoval/sandbox` (PixInsight reads `<address>/updates.xri`). Check it with `curl -sI <address>/updates.xri`: it must answer 200, with no `Location:` line.
-- [ ] Add the address to your own PixInsight (**Resources > Updates > Manage Repositories**).
-- [ ] Install the update (PixInsight installs it as it closes, and may ask for administrator rights).
+  On GitHub, under **Settings > Pages**, deploy from the branch `updates`, folder `/ (root)`. The sandbox address is then `https://bvalente22.github.io/MicrolensReflectionRemoval/sandbox/` (PixInsight reads `<address>updates.xri`). Check it with `curl -sI <address>updates.xri`: it must answer 200, with no `Location:` line.
+- [x] Add the address to your own PixInsight (**Resources > Updates > Manage Repositories**).
+- [x] Install the update (PixInsight installs it as it closes, and may ask for administrator rights).
 - [ ] Check what you see:
   - [ ] the three scripts under **Script > MLR**, each with its icon;
   - [ ] the documentation of the three scripts opened by their Help buttons and in the documentation browser, the first script's with the quick start first, with the policy in force and nothing missing on the page;
@@ -130,12 +134,12 @@ A dry run on 2026-12-08, on rc.3's tree, made the fresh commit without a branch 
   - [ ] a process icon made and run;
   - [ ] once the tool is signed, an icon made by the version before still runs;
   - [ ] a second, higher version removes the first one's folders.
-- [ ] Put the same files on the real address, the root of the `updates` branch (`https://bvalente22.github.io/MicrolensReflectionRemoval`), and delete the sandbox's `updates.xri`.
-- [ ] Take "not online yet" out of `README.md` ("Status" and "Installing"). The guide has the address since 1.0.38.
+- [x] Put the same files on the real address, the root of the `updates` branch (`https://bvalente22.github.io/MicrolensReflectionRemoval/`), and delete the sandbox's `updates.xri` (`git mv` of both files in `../mlr-updates`).
+- [x] Take "not online yet" out of `README.md` ("Status" and "Installing"). The guide has the address since 1.0.38, with its slash in the version after 1.0.45.
 
 ### 6. After the release
 
-- [ ] Tag `v<version>` on the release commit.
+- [x] Tag `v<version>` on the commit the package was made from (1.0.45: `9468041`).
 - [ ] `node tools/publish.js` for the everyday copy.
 - [ ] For each new PixInsight version:
   - [ ] run the suites on it;

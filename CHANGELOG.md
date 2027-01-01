@@ -4,7 +4,15 @@ All notable changes to this project are documented here. The format follows [Kee
 
 Every copy that is handed out has the next number: 1.0.0, 1.0.1, 1.0.2. The number is in the title of the tool's window and beside the buttons at its bottom.
 
+## [Unreleased]
+
+### Fixed
+
+- **The address of the update repository in the guide** ends in a slash now: PixInsight does not find the repository without it.
+
 ## [1.0.45] - 2027-01-01
+
+The first public release: signed, and installed from the update repository, `https://bvalente22.github.io/MicrolensReflectionRemoval/`.
 
 ### Changed
 
