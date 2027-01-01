@@ -1267,7 +1267,7 @@ function MLRFitStack( maps, result, adjust, options )
    if ( MLRStackAgainstLog( { copies: B.list }, MLROption( options, "stacking", null ) ) !== null )
       out.starts = [];
    if ( !B.apart )
-      return No( "One place fits: the donuts found are too close together or one of them holds almost no light." );
+      return No( "One place fits: the places found are too close together or one of them holds almost no light." );
    const Round = ( v, d ) => Number( v.toFixed( d ) );
    const shape = MLRStackShape( B.q, eps );
    const Entry = b =>
@@ -1356,7 +1356,7 @@ function MLRFitStack( maps, result, adjust, options )
    entry.orders = out.rows.filter( q => q.ticked ).map( q => q.order );
    Log( "as drawn: " + out.rows.map( q => "(" + q.order + ") " + q.gain.toFixed( 0 ) ).join( ", " ) );
    if ( entry.orders.length === 0 )
-      return No( "Stacked donuts were found, but no reflection gets better by them." );
+      return No( "Several places were found, but no reflection gets better by them." );
    out.found = true;
    delete out.starts;
    out.stack = entry;
@@ -1444,7 +1444,8 @@ function MLRStackText( found )
       return "No stacked reflections: " + found.reason.charAt( 0 ).toLowerCase() + found.reason.slice( 1 );
    const s = found.stack;
    const far = Math.max( ...s.copies.map( ( c, i ) => Math.max( ...s.copies.map( ( d, j ) => (j === i) ? 0 : Math.hypot( c[0] - d[0], c[1] - d[1] ) ) ) ) );
-   let text = "Stacked reflections found: " + s.copies.length + " donuts, up to " + far.toFixed( 0 ) + " px apart (" +
+   // D471: a refractor's reflections are discs, not donuts: the text counts places
+   let text = "Stacked reflections found: each reflection lies at " + s.copies.length + " places, up to " + far.toFixed( 0 ) + " px apart (" +
               s.copies.map( c => (100*c[2]).toFixed( 0 ) + " %" ).join( ", " ) + " of the light).";
    // D466: of a faint pattern the edges' text says how many
    if ( found.tests.faint === undefined )
@@ -1467,7 +1468,7 @@ function MLRStackEdgesText( found )
       return "The edges were left as they are: " + found.reason.charAt( 0 ).toLowerCase() + found.reason.slice( 1 ) + MLRStackTookText( found );
    const s = found.stack;
    const better = found.rows.filter( q => q.ticked ).length;
-   return "Edges fitted" + ((s.copies.length > 1) ? " in all " + s.copies.length + " donuts" : "") + ": " + MLRStackEdgesSizes( s ) + ". " +
+   return "Edges fitted" + ((s.copies.length > 1) ? " at " + ((s.copies.length === 2) ? "both" : "all " + s.copies.length) + " places" : "") + ": " + MLRStackEdgesSizes( s ) + ". " +
           // D317
           ((found.hole !== null && found.hole !== undefined) ?
              "The reflections have a hole the detection did not see: the telescope is a reflector (Telescope line). " : "") +
@@ -1543,8 +1544,8 @@ function MLRStackAroundText( around, stacked )
              ((stacked === false) ? " If the reflections look doubled, use Find stacked reflections first: one around the star is only found so." : "");
    const weak = rows.filter( q => q.weak );
    return ((rows.length === 1) ? " One reflection was found around the star itself, " : " " + rows.length + " reflections were found around the star itself, ") +
-          MLRStarGhostSizesText( rows.map( q => q.R ) ) + " in radius: " + ((rows.length === 1) ? "it is" : "each is") + " drawn as " +
-          ((rows[0].places > 1) ? rows[0].places + " donuts beside each other, like the others," : "a donut") + " with a row of its own." +
+          MLRStarGhostSizesText( rows.map( q => q.R ) ) + " in radius: " + ((rows.length === 1) ? "it is" : "each is") + " drawn " +
+          ((rows[0].places > 1) ? "at " + rows[0].places + " places, like the others, and" : "and") + " has a row of its own." +
           ((weak.length === 0) ? "" : (weak.length === rows.length) ? ((rows.length === 1) ? " It is weak: check it." : " All are weak: check them.") :
              " The one" + ((weak.length > 1) ? "s" : "") + " of " + MLRStarGhostSizesText( weak.map( q => q.R ) ) + ((weak.length > 1) ? " are" : " is") + " weak: check the result there.");
 }
@@ -1628,7 +1629,7 @@ function MLRStackHint( stacking, result, adjust, searched, exposures )
    if ( !MLRStackPatterns( result, adjust ).some( p => !p.copies && One( p.key ) && (searched || []).indexOf( p.key ) < 0 ) )
       return "";
    return "The stacking log holds two camera orientations (" + shares.map( v => (100*v).toFixed( 0 ) + " %" ).join( ", " ) + " of the light): " +
-          "a reflection can be several donuts lying on each other. Under Adjust Individual Reflections, Find stacked reflections " +
+          "each reflection can lie at two places, partly over itself. Under Adjust Individual Reflections, Find stacked reflections " +
           ((exposures === true) ? "measures them in the exposures themselves, which are on this computer." : "looks for them.");
 }
 

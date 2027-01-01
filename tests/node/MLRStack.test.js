@@ -412,7 +412,7 @@ Test( "blur (D300) in the adjust: kept through JSON, by hand only, out of range 
    const Line = x => Q.MLRAdjustReflectionLines( x )[0];
    assert.equal( Line( a ), "S1 (1,0): blur -0.35 (by hand)" );
    assert.equal( Line( Q.MLRAdjustSetReflection( Adjust(), "S1", "1,1", { blur: 0.2 }, "hand" ) ),
-                 "S1 (1,1): blur +0.20 (by hand; not used: not drawn as stacked donuts or with fitted edges)" );
+                 "S1 (1,1): blur +0.20 (by hand; not used: not drawn stacked or with fitted edges)" );
    const rows = { rows: [ "1,0", "0,-1" ].map( key => ( { sourceId: "S1", key, stale: false } ) ) };
    Q.MLRAnalysisMarkStale( rows, Adjust(), a );
    assert.deepEqual( rows.rows.map( r => r.stale ), [ true, false ] );
@@ -486,7 +486,7 @@ Test( "found (D297): three places, their shares, one exposure's edges and hole; 
    const a = Q.MLRApplyStack( suggested, found, sc.result );
    assert.equal( a.reflections.S1["1,0"], undefined, "the suggested edge value is gone" );
    assert.equal( a.reflections.S1["0,-1"].soft, 0.05, "the one set by hand stays" );
-   assert.match( Q.MLRStackText( found ), /^Stacked reflections found: 3 donuts, up to \d+ px apart \(\d+ %, \d+ %, \d+ % of the light\)\. \d+ of 24 measured reflections are now drawn so\. .* agree with these amounts\.$/ );
+   assert.match( Q.MLRStackText( found ), /^Stacked reflections found: each reflection lies at 3 places, up to \d+ px apart \(\d+ %, \d+ %, \d+ % of the light\)\. \d+ of 24 measured reflections are now drawn so\. .* agree with these amounts\.$/ );
    // what is left at the ticked reflections, measured by Analyse
    const Left = adjust => Q.MLRAnalyseReflections( sc.maps, sc.result, adjust, { ref: 0 } );
    const one = Left( Q.MLRNewAdjust( {} ) );

@@ -125,7 +125,7 @@ What you set is kept for the next time, also the folder. The frames and **Previe
 - **In PixInsight's own settings:** what you set in the window, with the folder you chose. Nothing about your images.
 - **In the folder you choose:** the file you create.
 - **In your system's folder for temporary files:** while it writes a WebP or WebM file, one small file per frame, `mlr_compare_...webp`. Each is deleted as soon as it has been read.
-- **In the folder `MicrolensReflectionRemoval/logs`** in your home folder: a run log of each session, unless you turn that off with **Run log...** in the window **Report a problem**: what you set, what was written and any error, with the names and sizes of the images and the folder you chose. It stays on your computer.
+- **In the folder `MicrolensReflectionRemoval/logs`** in your home folder: a run log of each session, unless you turn that off with **Log Settings...** in the window **Report a problem**: what you set, what was written and any error, with the names and sizes of the images and the folder you chose. It stays on your computer.
 - **On your desktop:** the file that **Report a problem...** makes, only when you press **Make the report** there. It holds that log without the folders, and a picture of the window if you leave its box ticked. Nothing is sent by the script: you attach the file to a message yourself.
 - **Other programs:** your system's file browser, after **Create** while **Open the folder when done** is ticked, and after **Make the report**; and your web browser, when you press **Open GitHub Issues** in the window **Report a problem**. (**Starless** runs the star removal tool that you installed in PixInsight; what that tool does is up to its maker.)
 - **The network:** the script itself uses none.

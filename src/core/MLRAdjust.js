@@ -1805,7 +1805,7 @@ function MLRAdjustStackLines( adjust )
                                        ((v.arms !== undefined) ? ", each arm in its place in " + Object.keys( v.arms.orders ).length + " of the reflections" : "") + "; " : "") +
                   // D312: the reflection in the middle
                   ((e.edges !== undefined && e.edges.ghosts !== undefined) ? Object.keys( e.edges.ghosts ).map( k =>
-                     "around the star " + ((e.edges.ghosts[k].copies !== undefined) ? e.edges.ghosts[k].copies.length + " donuts" : "a donut") + " of " +
+                     "around the star" + ((e.edges.ghosts[k].copies !== undefined) ? ", at " + e.edges.ghosts[k].copies.length + " places," : "") + " one of " +
                      (e.edges.ghosts[k].R*e.edges.ghosts[k].outer[0]).toFixed( 1 ) + " px, its hole at " +
                      P( e.edges.ghosts[k].hole[0]/e.edges.ghosts[k].outer[0] ) + " of that; " ).join( "" ) : "") +
                   ((e.orders.length === 0) ? "no reflection drawn so" :
@@ -2497,7 +2497,7 @@ function MLRAdjustReflectionLines( adjust, vaned )
          if ( e.blur !== undefined )
          {
             parts.push( "blur " + ((e.blur >= 0) ? "+" : "") + e.blur.toFixed( 2 ) + " (by hand" +
-                        (MLRAdjustIsStacked( adjust, id, key ) ? "" : "; not used: not drawn as stacked donuts or with fitted edges") + ")" );
+                        (MLRAdjustIsStacked( adjust, id, key ) ? "" : "; not used: not drawn stacked or with fitted edges") + ")" );
             ++hand;
          }
          lines.push( name + ": " + parts.join( ", " ) );

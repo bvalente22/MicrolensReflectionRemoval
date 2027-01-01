@@ -62,6 +62,15 @@ var MLR_PROFILE_OFFSET_FIELDS = [ "x", "y", "K", "sigma", "pierSide", "tiltShare
 var MLR_PROFILE_GHOST_FIELDS = [ "radius", "epsilon", "edgeWidth", "offset" ];
 var MLR_PROFILE_MEASUREMENT_FIELDS = [ "x", "y", "q", "delta", "sigma", "K", "filter", "pierSide" ];
 
+/*
+ * D471 (the owner, 2027-01-01; design 7.114): a telescope's type, as it is
+ * kept: a refractor is one without an obstruction.
+ */
+function MLRTrainType( train )
+{
+   return (train.obstruction > 0) ? "reflector" : "refractor";
+}
+
 // ----------------------------------------------------------------------------
 // The store
 // ----------------------------------------------------------------------------

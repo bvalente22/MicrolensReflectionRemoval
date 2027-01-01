@@ -4,6 +4,23 @@ All notable changes to this project are documented here. The format follows [Kee
 
 Every copy that is handed out has the next number: 1.0.0, 1.0.1, 1.0.2. The number is in the title of the tool's window and beside the buttons at its bottom.
 
+## [1.0.44] - 2027-01-01
+
+### Added
+
+- **Refractor or reflector is part of a telescope's profile** (D471). The window of profiles has a **Type** list in front of the obstruction and a column with each telescope's type, and the Profile list names it, for example "Takahashi TOA-130 (refractor)". Until now a refractor was only told by an obstruction of 0. For a refractor the obstruction and the vanes are greyed, as it has none.
+
+### Changed
+
+- **"Donuts" are now called places** (D471) in the messages and tooltips about stacked reflections. A refractor's reflections are filled discs without a hole: where a master was made at two camera orientations, it holds each of them at two places.
+- **Run log... is now Log Settings...** in the Report a problem window.
+- **The run log and the problem report name the model file** (D473) that MLStarExtraction runs with, without its folder.
+
+### Fixed
+
+- **Faint bright edges stayed on the sides facing the star** (D472) after **Find stacked reflections** on faint patterns. The reflections at their two places were drawn with edges several times too soft, because the script started from the single blurred reflection that the two look like together. It now starts from sharp edges. Patterns that are not stacked are corrected as before. The search can take up to a minute longer.
+- **An old model file of MLStarExtraction stayed in use** (D473). The script asked for the file once and went on with it, also after PixInsight had been set to a newer one. It now uses the one PixInsight is set to.
+
 ## [1.0.43] - 2027-01-01
 
 ### Changed

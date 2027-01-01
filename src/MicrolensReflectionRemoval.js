@@ -259,9 +259,8 @@ function MLRRunHeadless( view, corrected )
 function MLRHeadlessStarTool()
 {
    const state = MLRPersistenceLoadState();
-   const model = MLRSettingsReadText( MLRPersistenceKey( "Stars/Model" ) );
-   return { tool: (state !== null && state !== undefined && state.aids !== undefined) ? state.aids.starTool || "" : "",
-            model: (model !== null && File.exists( model )) ? model : "" };
+   const tool = (state !== null && state !== undefined && state.aids !== undefined) ? state.aids.starTool || "" : "";
+   return { tool, model: MLRStarModel( (tool !== "") ? tool : MLRStarTools()[0] || "" ) };
 }
 
 /*

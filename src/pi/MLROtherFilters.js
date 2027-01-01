@@ -497,10 +497,9 @@ function MLROtherFilterSky( view, channels, others, options )
    }
    if ( views.length === 0 )
       return out;
-   const kept = MLRSettingsReadText( MLRPersistenceKey( "Stars/Model" ) );
-   const model = (kept !== null && File.exists( kept )) ? kept : "";
    const Cells = tool =>
    {
+      const model = MLRStarModel( tool );
       const list = [];
       const total = views.length + 1;
       for ( let k = 0; k < total; ++k )

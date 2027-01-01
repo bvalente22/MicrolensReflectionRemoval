@@ -7012,8 +7012,8 @@ function MLRTestStacked( entry, logFolder )
                                log: { shares: [ 0.4, 0.6 ], agrees: true } } );
             found = R.findStacked();
             MLRTestAssert( found.found && found.fit && found.fit.found && dlg.adjust.stacks[key].copies.length === 2 && dlg.adjust.stacks[key].edges !== undefined, "found: " + R.told );
-            MLRTestAssert( R.told.indexOf( "Stacked reflections found: 2 donuts, up to 15 px apart (40 %, 60 % of the light). The stacking log's two camera orientations (40 %, 60 %) agree " +
-                                           "with these amounts. Edges fitted in all 2 donuts" ) === 0 &&
+            MLRTestAssert( R.told.indexOf( "Stacked reflections found: each reflection lies at 2 places, up to 15 px apart (40 %, 60 % of the light). The stacking log's two camera orientations (40 %, 60 %) agree " +
+                                           "with these amounts. Edges fitted at both places" ) === 0 &&
                            R.told.indexOf( orders.length + " of " + orders.length + " measured reflections come off better this way and are drawn so" ) > 0 &&
                            R.told.indexOf( "are now drawn so" ) < 0, R.told );
             const info = MLRReflectionsStackLogInfo( found );
@@ -7117,9 +7117,9 @@ function MLRTestStacked( entry, logFolder )
             MLRTestAssert( s.orders.length === 2 && s.orders.indexOf( Order( r0 ) ) >= 0 && s.orders.indexOf( Order( r1 ) ) >= 0,
                            "ticked: " + s.orders.join( " " ) );
             MLRTestAssert( R.stackedCheck.checked && Cell( r0 ) === "S" && Cell( r1 ) === "S" && Cell( discs[2] ) === "", "the list: " + Cell( r0 ) );
-            MLRTestAssert( R.info.text.indexOf( "Stacked: drawn as 2 donuts (50 %, 50 % of the light). Its edges do not clearly fit better" ) > 0,
+            MLRTestAssert( R.info.text.indexOf( "Stacked: drawn at 2 places (50 %, 50 % of the light). Its edges do not clearly fit better" ) > 0,
                            "the info box: " + R.info.text );
-            MLRTestAssert( R.told.indexOf( "Stacked reflections found: 2 donuts, up to " ) === 0 &&
+            MLRTestAssert( R.told.indexOf( "Stacked reflections found: each reflection lies at 2 places, up to " ) === 0 &&
                            R.summaryText === R.told && R.summary.text.replace( /\n/g, " " ) === R.told.replace( /\n/g, " " ) &&
                            R.summary.text.split( "\n" ).every( t => R.summary.font.width( t ) <= dlg.panel.width ), R.summary.text );
             dlg.renderNow( false );
@@ -7134,11 +7134,11 @@ function MLRTestStacked( entry, logFolder )
             dlg.hide();
             const both = After();
             MLRTestAssert( !Same( both, plain ), "the preview did not change" );
-            MLRTestAssert( dlg.statusLabel.text.indexOf( "2 reflections drawn as stacked donuts" ) > 0, dlg.statusLabel.text );
+            MLRTestAssert( dlg.statusLabel.text.indexOf( "2 reflections drawn stacked" ) > 0, dlg.statusLabel.text );
             // the tick again and off: no further search
             R.stackedCheck.onCheck( false );
             MLRTestAssert( searches === 1 && !R.stackedCheck.checked && Cell( r0 ) === "", "unticked" );
-            MLRTestAssert( R.info.text.indexOf( "Not stacked: drawn as one donut" ) > 0, R.info.text );
+            MLRTestAssert( R.info.text.indexOf( "Not stacked: drawn at one place" ) > 0, R.info.text );
             R.stackedCheck.onCheck( true );
             dlg.renderNow( false );
             MLRTestAssert( searches === 1 && Same( After(), both ), "ticked again" );
@@ -7276,7 +7276,7 @@ function MLRTestStacked( entry, logFolder )
             MLRTestAssert( E( row.key ).blur === 0.4 && E( row.key ).by.blur === "hand" && !Same( soft, stacked ), "Blur 0.40" );
             const Px = v => Math.round( v*RR );
             R.refreshInfo();
-            MLRTestAssert( R.info.text.indexOf( "Blur +0.40: the donuts' outer edges are drawn " + Px( 0.15 ) + " px wide; measured, they are " +
+            MLRTestAssert( R.info.text.indexOf( "Blur +0.40: the outer edges are drawn " + Px( 0.15 ) + " px wide; measured, they are " +
                                                 Px( 0.05 ) + " px." ) > 0, "the info box: " + R.info.text );
             const Cell = r =>
             {
@@ -7365,7 +7365,7 @@ function MLRTestStacked( entry, logFolder )
             const fitted = After();
             MLRTestAssert( !Same( fitted, plain ), "the preview" );
             MLRTestAssert( dlg.statusLabel.text.indexOf( "1 reflection drawn with fitted edges" ) > 0 &&
-                           dlg.statusLabel.text.indexOf( "stacked donuts" ) < 0, dlg.statusLabel.text );
+                           dlg.statusLabel.text.indexOf( "drawn stacked" ) < 0, dlg.statusLabel.text );
             dlg.show();
             CoreApplication.processEvents();
             dlg.preview.renderOutline();
@@ -7394,7 +7394,7 @@ function MLRTestStacked( entry, logFolder )
             stack.copies = two.copies;
             R.findStacked();
             MLRTestAssert( calls.length === 2 && Cell( r0 ) === "S fit" && R.stackedCheck.text === "Stacked" &&
-                           R.told.indexOf( "Stacked reflections found: 2 donuts" ) === 0 && R.told.indexOf( "Edges fitted in all 2 donuts" ) > 0,
+                           R.told.indexOf( "Stacked reflections found: each reflection lies at 2 places" ) === 0 && R.told.indexOf( "Edges fitted at both places" ) > 0,
                            Cell( r0 ) + ": " + R.told );
             MLRTestAssert( R.info.text.indexOf( "of the light), with fitted edges: the outer edge at 108 %" ) > 0, R.info.text );
             R.fitEdges();
@@ -7604,6 +7604,45 @@ function MLRTestAids( entry )
          MLR_STAR_TOOLS.push( Tool( "OtherStars" ) );
          MLRTestAssert( runs === 0, "a tool ran" );
          return "installed here: " + ((names.length > 0) ? names.join( ", " ) : "none");
+      } );
+
+      MLRTestCheck( "aids (D473): a process gets the model file kept here only where PixInsight has set it to none; the log and the report name the file it runs with", () =>
+      {
+         const folder = File.systemTempDirectory.replace( /\\/g, "/" ).replace( /\/$/, "" );
+         const own = folder + "/mlr-test-own_v2.xmlm";
+         const kept = folder + "/mlr-test-kept_v1.xmlm";
+         const key = MLRPersistenceKey( "Stars/Model" );
+         let path = own;
+         for ( const f of [ own, kept ] )
+            File.writeTextFile( f, "a model" );
+         MLR_STAR_TOOLS.push( { name: "ModelStars", model: true, here: () => true, make: o => ( { modelPath: (o.model !== "") ? o.model : path } ) } );
+         try
+         {
+            const Is = ( model, said, what ) =>
+            {
+               const given = MLRWithStarModel( "ModelStars", false, m => ( { ok: true, m } ) ).m;
+               const list = MLRStarToolsSaid();
+               MLRTestAssert( MLRStarModel( "ModelStars" ) === model && given === model && list[list.length - 1] === said, what + ": " + JSON.stringify( [ MLRStarModel( "ModelStars" ), given, list ] ) );
+            };
+            Is( "", "ModelStars (mlr-test-own_v2)", "PixInsight's own, none kept" );
+            MLRSettingsWriteText( key, kept );
+            Is( "", "ModelStars (mlr-test-own_v2)", "PixInsight's own, an older one kept" );
+            path = "";
+            Is( kept, "ModelStars (mlr-test-kept_v1)", "none of its own" );
+            path = folder + "/mlr-test-gone.xmlm";
+            Is( kept, "ModelStars (mlr-test-kept_v1)", "its own is no longer there" );
+            MLRSettingsWriteText( key, path );
+            Is( "", "ModelStars", "neither is there" );
+            MLRTestAssert( MLRStarModel( "TestStars" ) === "" && MLRStarToolsSaid()[0] === "TestStars", "a process without a model" );
+            return MLRStarToolsSaid().join( ", " );
+         }
+         finally
+         {
+            MLR_STAR_TOOLS.pop();
+            Settings.remove( key );
+            for ( const f of [ own, kept ] )
+               File.remove( f );
+         }
       } );
 
       const a = MLRTestDetectedDialog( w.mainView, planOptions );
@@ -10249,22 +10288,56 @@ function MLRTestSetUp( entry, logFolder )
             const v = new MLRProfilesDialog( c );
             v.selectOffer();
             const id = v.m_Selected().id;
-            MLRTestAssert( v.obstructionEdit.edit.text === "" && /\nNot known yet: the obstruction \(type it, 0 for a refractor\), the aperture\.$/.test( v.note.text ), v.note.text );
+            MLRTestAssert( v.obstructionEdit.edit.text === "" && /\nNot known yet: whether it is a refractor or a reflector \(choose the Type\), the aperture\.$/.test( v.note.text ) && v.typeCombo.itemText( v.typeCombo.currentItem ) === "Choose...", v.note.text );
             shots.push( MLRTestScreenshot( v, "profiles-offer-missing" ) );
             // going through the empty field leaves it empty
             v.obstructionEdit.edit.onEditCompleted();
             MLRTestAssert( v.obstructionEdit.edit.text === "" && v.missing[id] === true, "empty: " + v.obstructionEdit.edit.text );
-            MLRTestAssert( v.save() === false && Kept().length === 0 && /^Nothing was saved: type the obstruction of My big scope first\./.test( v.note.text ), v.note.text );
+            MLRTestAssert( v.save() === false && Kept().length === 0 && /^Nothing was saved: choose the type of My big scope first\./.test( v.note.text ), v.note.text );
             // a change of another telescope is not lost by it, and Close stays here
             v.askUnsaved = () => StdButton_Yes;
             MLRTestAssert( v.leave() === false, "stays" );
+            // D471: a reflector whose obstruction is not known yet, then a refractor
+            const Type = ( w, type ) =>
+            {
+               w.typeCombo.currentItem = MLR_PROFILE_TYPES.findIndex( q => q.type === type );
+               w.typeCombo.onItemSelected( w.typeCombo.currentItem );
+            };
+            Type( v, "reflector" );
+            MLRTestAssert( v.missing[id] === "reflector" && v.obstructionEdit.edit.text === "" && v.obstructionEdit.enabled && v.list.currentNode.text( 6 ) === "reflector" &&
+                           /\nNot known yet: the obstruction \(type it\), the aperture\.$/.test( v.note.text ), "a reflector: " + v.note.text );
+            MLRTestAssert( v.save() === false && Kept().length === 0 && /^Nothing was saved: type the obstruction of My big scope first\./.test( v.note.text ), v.note.text );
+            shots.push( MLRTestScreenshot( v, "profiles-type-reflector" ) );
+            Type( v, "refractor" );
+            MLRTestAssert( v.missing[id] === undefined && v.obstructionEdit.edit.text === "0" && !v.obstructionEdit.enabled && !v.vanesCheck.enabled && !v.anglesEdit.enabled &&
+                           v.list.currentNode.text( 6 ) === "refractor", "a refractor: " + v.note.text );
+            Type( v, "reflector" );
             v.obstructionEdit.edit.text = "0";
             v.obstructionEdit.edit.onEditCompleted();
             MLRTestAssert( v.missing[id] === undefined && v.obstructionEdit.edit.text === "0" && !/obstruction/.test( v.note.text ), "a 0 typed: " + v.note.text );
+            Type( v, "reflector" );
             v.obstructionEdit.edit.text = "38";
             v.apertureEdit.edit.text = "400";
             MLRTestAssert( v.save() === true && Kept().length === 1 && Kept()[0].obstruction === 0.38 && Kept()[0].apertureMm === 400, "saved: " + JSON.stringify( Kept().map( q => [ q.name, q.obstruction, q.apertureMm ] ) ) );
             c.m_ProfilesClosed( v );
+            MLRTestAssert( c.trainCombo.itemText( c.trainCombo.currentItem ) === "My big scope (reflector)", c.trainCombo.itemText( c.trainCombo.currentItem ) );
+            // the type of a saved telescope changed: a refractor has neither obstruction nor vanes; back, it has again what is kept
+            const u = new MLRProfilesDialog( c );
+            u.selectTrain( id );
+            u.setFields( id, { spiderAnglesDeg: [ 40, 130 ], vanes: true } );
+            u.save();
+            Type( u, "refractor" );
+            const r = u.m_Selected();
+            MLRTestAssert( r.obstruction === 0 && r.vanes === undefined && r.spiderAnglesDeg.length === 0 && u.saveButton.enabled && Kept()[0].obstruction === 0.38, "changed: " + JSON.stringify( [ r.obstruction, r.vanes ] ) );
+            Type( u, "reflector" );
+            MLRTestAssert( u.m_Selected().obstruction === 0.38 && u.m_Selected().vanes === true && u.anglesEdit.text === "40.0, 130.0" && !u.saveButton.enabled, "back: " + u.note.text );
+            Type( u, "refractor" );
+            MLRTestAssert( u.save() === true && Kept()[0].obstruction === 0 && MLRTrainType( Kept()[0] ) === "refractor" && u.list.currentNode.text( 6 ) === "refractor", "saved: " + u.note.text );
+            Type( u, "reflector" );
+            MLRTestAssert( u.missing[id] === "reflector" && u.obstructionEdit.edit.text === "" && u.save() === false, "asked for again: " + u.note.text );
+            Type( u, "refractor" );
+            MLRTestAssert( !u.saveButton.enabled && u.missing[id] === undefined && u.drafts[id] === undefined, "no change" );
+            u.leave();
             MLRTestAssert( c.chosenTrain() !== null && Math.abs( c.focalEdit.value - 6 ) < 0.01 && Math.abs( c.obstructionEdit.value - 38 ) < 0.5, "f/" + c.focalEdit.value );
             c.onClose();
          }

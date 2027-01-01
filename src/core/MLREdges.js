@@ -139,7 +139,7 @@ var MLR_EDGES_OPTIONS = {
    sectors:        16,      // a reflection's cells in so many sectors
    folds:          4,       // and these in so many parts, one left out at a time
    sure:           3,       // D399: the gain on the parts left out is this many times its error
-   placeEdge:      0.05,    // D468: two donuts looked for in one: how soft their edges
+   placeEdge:      0.05,    // D468: two donuts looked for in one: how soft their edges; D472: and at the start of their fit, at most
    placeTurn:      15,      // in directions so many degrees apart
    placeApart:     [ 0.12, 0.17, 0.23 ], // and so far apart (radii)
    placeNear:      0.03,    // a start that is this near to another, with the same shares (within placeShare), is not fitted again
@@ -3885,17 +3885,24 @@ function MLRFitFaintStack( maps, result, adjust, starts, options )
    const stacking = MLROption( options, "stacking", null );
    const o = MLR_EDGES_OPTIONS;
    const R = pattern.lattice.discRadius;
-   // what the single donut shows, where no start is near it
+   // D472 (design 7.114): the edges of one donut drawn over several places are
+   // as soft as the places lie apart; a fit that starts from them, and is held
+   // near them, does not find the sharp ones. The soft ones are tried too where
+   // the sharp start does not clearly do better than one donut
+   const Sharp = s => Object.assign( {}, s, { outer: [ s.outer[0], Math.min( o.placeEdge, s.outer[1] ) ] } );
    const list = starts.slice();
    const base = (starts.length > 0) ? starts[0] : Object.assign( {}, rival, { edges: undefined } );
    const Near = ( p, q ) => p.length === q.length && [ [ 0, 1 ], [ 1, 0 ] ].some( at => at.every( ( k, i ) =>
       Math.hypot( p[i][0] - q[k][0], p[i][1] - q[k][1] ) < o.placeNear*R && Math.abs( p[i][2] - q[k][2] ) < o.placeShare ) );
+   // what the single donut shows, where no start is near it
    for ( const copies of (one.places || []).slice( 0, 1 ) )
       if ( !list.some( s => Near( s.copies, copies ) ) )
          list.push( Object.assign( {}, base, { copies: copies.map( c => c.slice() ) } ) );
    let best = null;
-   for ( const start of list )
+   for ( const start of list.map( Sharp ).concat( list.filter( s => s.outer[1] > o.placeEdge ) ) )
    {
+      if ( start.outer[1] > o.placeEdge && best.found && best.tests.places.sure >= o.sure )
+         break;
       const two = MLRFitEdges( maps, result, MLRAdjustSetStack( bare, key, start ),
                                Object.assign( {}, options, { against: rival, lightWide: one.tests.smooth !== undefined } ) );
       const places = two.tests.places;
@@ -3918,11 +3925,11 @@ function MLRFitFaintStack( maps, result, adjust, starts, options )
             if ( !(places.sure >= o.sure) && !known )
                No( "One place fits as well as " + copies.length + ": the edges do not clearly come off better with them." );
             else if ( !(least.share >= MLR_STACK_OPTIONS.minShare && least.separation >= MLR_STACK_OPTIONS.minSeparation*R) )
-               No( "One place fits: the donuts found are too close together or one of them holds almost no light." );
+               No( "One place fits: the places found are too close together or one of them holds almost no light." );
             else if ( places.turned.some( v => !(v < MLR_STACK_OPTIONS.nullShare*places.gain) ) )
                No( "The same places turned about their middle fit nearly as well: this is not the pattern." );
          }
-         Log( copies.length + " places from " + start.copies.map( c => "(" + c[0].toFixed( 0 ) + ", " + c[1].toFixed( 0 ) + ")" ).join( " " ) + ": " +
+         Log( copies.length + " places from " + start.copies.map( c => "(" + c[0].toFixed( 0 ) + ", " + c[1].toFixed( 0 ) + ")" ).join( " " ) + ", edges of " + start.outer[1].toFixed( 2 ) + ": " +
               copies.map( c => "(" + c[0].toFixed( 0 ) + ", " + c[1].toFixed( 0 ) + ") " + c[2].toFixed( 2 ) ).join( "; " ) + ", " +
               places.sure.toFixed( 1 ) + " times the error" + ((log !== null) ? "; off the log's shares by " + log.off.toFixed( 2 ) : "") + ": " + (two.found ? "taken" : two.reason) );
       }

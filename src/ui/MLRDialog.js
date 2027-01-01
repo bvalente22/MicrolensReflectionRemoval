@@ -4056,7 +4056,8 @@ var MLRDialog = class extends Dialog
          this.trainCombo.clear();
          this.trainIds = merged.trains.map( t => t.id );
          for ( const t of merged.trains )
-            this.trainCombo.addItem( t.name );
+            // D471: with its type, which the profile keeps
+            this.trainCombo.addItem( t.name + " (" + MLRTrainType( t ) + ")" );
          this.trainCombo.addItem( "None" );
          const id = (typeof chosen === "string") ? chosen : ((this.trainBefore !== null) ? this.trainBefore : planTrain);
          const k = (id === null || id === "none") ? this.trainIds.length : this.trainIds.indexOf( id );
@@ -4661,7 +4662,7 @@ var MLRDialog = class extends Dialog
                fitted += e.orders.length;
          }
          if ( stacked > 0 )
-            changed.push( stacked + " reflection" + ((stacked === 1) ? "" : "s") + " drawn as stacked donuts" );
+            changed.push( stacked + " reflection" + ((stacked === 1) ? "" : "s") + " drawn stacked" );
          if ( fitted > 0 )
             changed.push( fitted + " reflection" + ((fitted === 1) ? "" : "s") + " drawn with fitted edges" );
          const ticks = (this.reflections !== undefined) ? this.reflections.ticksChanged() : 0;
@@ -8272,7 +8273,7 @@ var MLR_DIALOG_DETAILS = {
    // M11m (design 7.31, D185)
    centreReflection: "fitting the centre reflection",
    // D297 (design 7.41)
-   stack: "fitting several donuts to every reflection",
+   stack: "fitting several places to every reflection",
    // D431 (design 7.92)
    exposures: "finding where the reflections are in each exposure",
    // D306 (design 7.45)

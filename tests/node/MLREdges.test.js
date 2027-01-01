@@ -625,6 +625,43 @@ Test( "faint stacked reflections (D466): a single donut with a wide soft edge is
    assert.match( Q.MLRStackText( Object.assign( {}, found, { edges: false } ) ), /^No stacked reflections: / );
 }, { slow: true } );
 
+Test( "faint stacked reflections (D472): the places' fit starts with sharp edges, however soft those of the one donut, or of the search; the soft ones are tried where that is not sure", () =>
+{
+   const scene = One();
+   const none = Q.MLRNewAdjust( {} );
+   const was = Q.MLRFitEdges;
+   const Starts = ( starts, edge, sure ) =>
+   {
+      const given = [];
+      const one = { copies: [ [ 0, 0, 1 ] ], hole: [ 0, 0, 0, 0 ], outer: [ 1.02, edge ], orders: START.orders };
+      Q.MLRFitEdges = ( maps, result, adjust, options ) =>
+      {
+         if ( options.against === undefined )
+            return { found: true, stack: one, tests: {}, reason: "", places: [ [ [ 2, 9, 0.5 ], [ -2, -9, 0.5 ] ] ] };
+         const s = adjust.stacks.S1;
+         given.push( s );
+         const places = { gain: sure( s.outer[1] )*10, sure: sure( s.outer[1] ), apart: 9, turned: [ -50, -50 ] };
+         return { found: true, stack: Object.assign( {}, s, { copies: [ [ 2, 90, 0.5 ], [ -2, -90, 0.5 ] ] } ), tests: { places }, reason: "" };
+      };
+      try
+      {
+         const f = Q.MLRFitFaintStack( scene.maps, scene.result, none, starts, { key: "S1" } );
+         given.push( { outer: [ f.found ? "taken" : "no", f.tests.places.sure ] } );
+      }
+      finally
+      {
+         Q.MLRFitEdges = was;
+      }
+      return given.map( s => s.outer.join( "," ) ).join( " " );
+   };
+   assert.equal( Starts( [], 0.177, () => 4 ), "1.02,0.05 taken,4", "sure: the soft start is not needed" );
+   assert.equal( Starts( [ START ], 0.177, () => 4 ), "1.02,0.05 1.02,0.05 taken,4", "the search's places, and those of the one donut" );
+   assert.equal( Starts( [], 0.177, e => (e > 0.05) ? 3.5 : 1 ), "1.02,0.05 1.02,0.177 taken,3.5", "the soft start does better" );
+   assert.equal( Starts( [], 0.177, e => (e > 0.05) ? 1 : 2 ), "1.02,0.05 1.02,0.177 no,2", "neither is sure: the better one is told" );
+   assert.equal( Starts( [], 0.03, () => 1 ), "1.02,0.03 no,1", "sharp already" );
+   assert.equal( START.outer[1], 0.08, "the search's own entry is not touched" );
+} );
+
 Test( "the fit from a copy without its stars (D307): the starless maps are what is fitted", () =>
 {
    const scene = One();

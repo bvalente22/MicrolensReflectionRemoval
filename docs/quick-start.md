@@ -25,7 +25,7 @@ You give the tool the log in step 1; the other masters it uses by itself when th
 
 Tell the tool what you know. The log and the other filters matter most; it works without any of these, but less well. What you set in your last session is already there, as far as it fits this image: the line under the preview says what came back. **Reset to defaults**, at the bottom of the window, starts afresh.
 
-- **Telescope and Profile:** choose **Profile** in the Telescope line and your telescope in the list under it, or leave **Auto**. When the telescope that took the image has no profile yet, the tool says so under the list: press **Profiles...**, fill in what is missing there and press **Save**. **New...** makes one for any other telescope. A profile without vane angles is fine: the tool looks for the vanes itself.
+- **Telescope and Profile:** choose **Profile** in the Telescope line and your telescope in the list under it, or leave **Auto**. When the telescope that took the image has no profile yet, the tool says so under the list: press **Profiles...**, choose its type (refractor or reflector), fill in what else is missing there and press **Save**. **New...** makes one for any other telescope. A profile without vane angles is fine: the tool looks for the vanes itself.
 - **Check the two numbers beside Telescope,** because they set the size of the reflections and of their holes:
   - **%** is the diameter of the central obstruction as a share of the aperture. Correct it if it is wrong. It is empty for a refractor.
   - **f/** is the focal ratio, from the image or from the profile. When it is empty and says "needed", type it.

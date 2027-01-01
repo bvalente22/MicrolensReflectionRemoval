@@ -197,7 +197,7 @@ The window's size and how the preview was set are remembered for the next time. 
 - **PixInsight's Gaia process,** to look up the stars of your image in the databases you have set up there. The script only reads them. It does not change the settings of the process, and nothing is sent or downloaded.
 - **PixInsight's settings,** for the window's size and the preview, and **MicroLensReflection Removal's run logs,** which it only reads.
 
-- **The folder `MicrolensReflectionRemoval/logs`** in your home folder: a run log of each session, unless you turn that off with **Run log...** in the window **Report a problem**: the stars, their values, what you set and any error, with the names of the images. It stays on your computer.
+- **The folder `MicrolensReflectionRemoval/logs`** in your home folder: a run log of each session, unless you turn that off with **Log Settings...** in the window **Report a problem**: the stars, their values, what you set and any error, with the names of the images. It stays on your computer.
 - **Your desktop,** only when you press **Report a problem...** and then **Make the report**: one file with that log without the folders, and a picture of the window if you leave its box ticked. Nothing is sent by the script: you attach the file to a message yourself. While the file is made, the picture lies for a moment in your system's folder for temporary files.
 
 It starts two other programs, only from the window **Report a problem**: your system's file browser, to show that file, and your web browser, when you press **Open GitHub Issues**.

@@ -444,7 +444,7 @@ Test( "a stack around the star is drawn donut by donut (D325): kept through JSON
       assert.throws( () => Q.MLRNewAdjust( f ), /G109: copies must be/, JSON.stringify( bad ) );
    }
    const Row = ( R, weak ) => ( { key: "G" + R, R, z: 5, amount: 1, sigma: 0.1, weak, places: 3 } );
-   assert.match( Q.MLRStackAroundText( { rows: [ Row( 421, true ), Row( 322, false ) ] }, true ), /each is drawn as 3 donuts beside each other, like the others, with a row of its own\. The one of 421 px is weak/ );
+   assert.match( Q.MLRStackAroundText( { rows: [ Row( 421, true ), Row( 322, false ) ] }, true ), /each is drawn at 3 places, like the others, and has a row of its own\. The one of 421 px is weak/ );
    assert.match( Q.MLRStackAroundText( { rows: [] }, false ), /use Find stacked reflections first/ );
    assert.ok( !/Find stacked/.test( Q.MLRStackAroundText( { rows: [] }, true ) ) );
 } );

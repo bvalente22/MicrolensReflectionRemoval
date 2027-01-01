@@ -21,8 +21,10 @@
  *    MLRStarTools()                          the names of those installed
  *    r = MLRRemoveStars( channels, width, height, name, options )
  *                                            { ok, planes, seconds, reason }
+ *    MLRStarModel( name )                    the model file to give a process
  *    MLRWithStarModel( name, ask, run )      run( model file ) with the model that
  *                                            a process of some kinds needs
+ *    MLRStarToolsSaid()                      the names, each with its model's
  *    MLRStarsKey( channels )                 a short text of the pixels, to
  *                                            tell whether the image changed
  *
@@ -172,14 +174,67 @@ function MLRRemoveStars( channels, width, height, name, options )
 }
 
 /*
- * Returns run( model )'s result ({ ok, ... }), with the model file kept for the
- * tools that need one ("": none). When such a tool did not run and ask is true,
- * its user is asked for the file, and one that works is kept.
+ * D473 (design 7.115): the model file that PixInsight has set a process to (its
+ * user's default for it), or "".
+ */
+function MLRStarModelOwn( name )
+{
+   const tool = MLRStarTool( name );
+   if ( tool === null || !tool.model )
+      return "";
+   try
+   {
+      const path = tool.make( { linear: true, model: "" } ).modelPath;
+      return (typeof path === "string" && path.length > 0 && File.exists( path )) ? path : "";
+   }
+   catch ( x )
+   {
+      return "";
+   }
+}
+
+/*
+ * The model file kept here for the tools that need one, or "".
+ */
+function MLRStarModelKept()
+{
+   const kept = MLRSettingsReadText( MLRPersistenceKey( "Stars/Model" ) );
+   return (kept !== null && kept.length > 0 && File.exists( kept )) ? kept : "";
+}
+
+/*
+ * D473: the model file to give a process: "" (it keeps its own) where PixInsight
+ * has set it to one, for that is the one its user works with now; the one kept
+ * here may be years old, and is for a process without any.
+ */
+function MLRStarModel( name )
+{
+   const tool = MLRStarTool( name );
+   return (tool === null || !tool.model || MLRStarModelOwn( name ) !== "") ? "" : MLRStarModelKept();
+}
+
+/*
+ * The names of the tools installed, each with the name of the model file that
+ * it runs with (no folder), for the run log and the problem report.
+ */
+function MLRStarToolsSaid()
+{
+   return MLRStarTools().map( name =>
+   {
+      const path = MLRStarModelOwn( name ) || ((MLRStarTool( name ).model) ? MLRStarModelKept() : "");
+      return (path !== "") ? name + " (" + File.extractName( path ) + ")" : name;
+   } );
+}
+
+/*
+ * Returns run( model )'s result ({ ok, ... }), with the model file of
+ * MLRStarModel() for the tools that need one ("": none). When such a tool did
+ * not run and ask is true, its user is asked for the file, and one that works is
+ * kept.
  */
 function MLRWithStarModel( name, ask, run )
 {
-   const kept = MLRSettingsReadText( MLRPersistenceKey( "Stars/Model" ) );
-   let r = run( (kept !== null && File.exists( kept )) ? kept : "" );
+   let r = run( MLRStarModel( name ) );
    if ( !r.ok && ask && MLRStarTool( name ).model && !CoreApplication.automationMode )
    {
       const d = new OpenFileDialog;

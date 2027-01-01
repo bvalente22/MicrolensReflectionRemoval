@@ -359,7 +359,7 @@ var MLRReportDialog = class extends Dialog
       this.showButton = Button( "Show the file", "Shows the file in its folder, ready to drag into the message.", () => this.showFile() );
       this.pageButton = Button( "Open GitHub Issues", "Opens the page for problems and questions in your web browser. You need a GitHub account, which is free. " +
                                 "Choose Problem and drag the file into the form.", () => this.openPage() );
-      this.runLogButton = Button( "Run log...", MLR_RUNLOG_BUTTON_TIP, () =>
+      this.runLogButton = Button( "Log Settings...", MLR_RUNLOG_BUTTON_TIP, () =>
       {
          (new MLRRunLogDialog( { runLog: o.log, adjust: o.adjust() } )).execute();
       } );

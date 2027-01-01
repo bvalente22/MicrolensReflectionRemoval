@@ -124,7 +124,7 @@ var MLR_REFLECTIONS_LIST_TIP =
    "   vanes  what is left follows the vane shadows (step 3, Vanes).\n" +
    "Set: hand = changed by you, sugg. = set by Analyse; ! = a smooth shape is set; F = its own floor level; " +
    "V = its own vane amount; E = its own edge values (Rim, Outer edge, Hole size, Soft edge, Hole moved); S = drawn as " +
-   "several stacked donuts; fit = drawn with fitted edges; B = its own blur; added = added by you.";
+   "stacked, at several places; fit = drawn with fitted edges; B = its own blur; added = added by you.";
 
 /*
  * M11n (design 7.31, D187 to D192): the tooltips of the edge controls;
@@ -149,7 +149,7 @@ var MLR_REFLECTIONS_SOFT_TIP =
    "Double-click to reset.";
 var MLR_REFLECTIONS_HOLE_TIP =
    "Moves the dark hole inside this reflection, in image pixels, without moving the reflection. Use it when one side " +
-   "of the hole's edge is left bright and the other dark, so that the donut looks raised. Analyse sets it where this " +
+   "of the hole's edge is left bright and the other dark, so that the ring looks raised. Analyse sets it where this " +
    "reflection's edges clearly ask for it. With 'Arrow keys move: hole' chosen, the arrow keys move it (1 px, Shift " +
    "10 px, Ctrl 0.1 px). Double-click a field to reset. Greyed for a reflection without a hole.";
 var MLR_REFLECTIONS_ARROWS_TIP =
@@ -180,15 +180,15 @@ var MLR_REFLECTIONS_VANE_TIP =
  * D297 (design 7.41): the tooltips of the stacked reflections.
  */
 var MLR_REFLECTIONS_STACKED_TIP =
-   "Draws this reflection as two or three donuts lying on each other, not quite aligned, instead of one. Use it when " +
+   "Draws this reflection at two or three places lying on each other, not quite aligned, instead of one. Use it when " +
    "you see double or triple edges in it: the image was stacked from exposures in which the reflections did not fall " +
    "on the same place (the telescope changed sides, the camera was turned, or something in the light path shifted in " +
    "between). The first tick " +
-   "measures where the donuts lie and how strong each one is, from all reflections of the pattern together; that can " +
-   "take a minute, and Cancel stops it. Untick to draw it as one donut again. Greyed for a centre ghost.";
+   "measures where the places lie and how strong the reflection is at each, from all reflections of the pattern together; that can " +
+   "take a minute, and Cancel stops it. Untick to draw it at one place again. Greyed for a centre ghost.";
 var MLR_REFLECTIONS_FIND_STACKED_TIP =
-   "Looks for several donuts lying on each other in the reflections of this pattern, and ticks Stacked on every " +
-   "reflection that is removed better that way. Nothing changes when one donut fits as well. If a stacking log was " +
+   "Finds out whether the reflections of this pattern lie at several places, partly over each other, and ticks Stacked on every " +
+   "reflection that is removed better that way. Nothing changes when one place fits as well. If a stacking log was " +
    "read (step 1), the amounts found are compared with it; and when the exposures it names are still on this computer, " +
    "they are read (never changed), which shows where the reflections were in each one, without the nebula: by far the " +
    "best way for a master of many nights. With several patterns, select a reflection of " +
@@ -201,7 +201,7 @@ var MLR_REFLECTIONS_FIND_STACKED_TIP =
 var MLR_REFLECTIONS_FIT_EDGES_TIP =
    "Finds where the edges of this pattern's reflections really are, and how the light changes round them, from all the " +
    "reflections together, and draws every reflection that comes off better with them. Use it when bright or dark arcs " +
-   "are left along the edges. It works on single and on stacked donuts, and runs by itself after every detection and " +
+   "are left along the edges. It works on single and on stacked reflections, and runs by itself after every detection and " +
    "after Find stacked reflections. If a star removal tool is installed, it is run once on a copy first, because stars " +
    "disturb the fit. Press again to go back to the edges as they were. Your own changes to each reflection stay on top.";
 
@@ -221,8 +221,8 @@ var MLR_REFLECTIONS_UNDO_ADD_TIP =
  * D300 (design 7.42): the tooltip of a stacked reflection's Blur.
  */
 var MLR_REFLECTIONS_BLUR_TIP =
-   "Makes the donuts of this stacked reflection softer (to the right) or sharper (to the left) than they were measured: " +
-   "their outer edges, the edges of their holes and their vane shadows. Move right if the correction leaves thin, crisp " +
+   "Makes this stacked reflection softer (to the right) or sharper (to the left) than it was measured: " +
+   "its outer edges, the edges of its holes and its vane shadows. Move right if the correction leaves thin, crisp " +
    "lines or arcs in this reflection; move left if it leaves bright and dark lines side by side along every edge. 0 is " +
    "as measured, one sharpness for all the reflections of the pattern; -1 is hard edges; 1 adds a quarter of the " +
    "reflection's radius. Greyed unless Stacked (or Fitted edges) is ticked. Double-click to return to 0.";
@@ -1504,9 +1504,9 @@ var MLRReflectionsPanel = class
       if ( e.copies.length === 1 )
          return "\n" + (on ? "Fitted edges: drawn with " + MLRStackEdgesSizes( e ) + "." : "Drawn without the edges that were fitted in this pattern.") +
                 measured;
-      return "\n" + (on ? "Stacked: drawn as " + e.copies.length + " donuts (" + e.copies.map( c => (100*c[2]).toFixed( 0 ) + " %" ).join( ", " ) +
+      return "\n" + (on ? "Stacked: drawn at " + e.copies.length + " places (" + e.copies.map( c => (100*c[2]).toFixed( 0 ) + " %" ).join( ", " ) +
                           " of the light)" + (fitted ? ", with fitted edges: " + MLRStackEdgesSizes( e ) : "") + "." :
-                          "Not stacked: drawn as one donut, though stacked donuts were found in this pattern.") + measured;
+                          "Not stacked: drawn at one place, though several were found in this pattern.") + measured;
    }
 
    /*
@@ -1519,10 +1519,10 @@ var MLRReflectionsPanel = class
          return "";
       const Signed = ((value > 0) ? "+" : "-") + Math.abs( value ).toFixed( 2 );
       if ( this.stackOf( this.selected, true ) === null )
-         return "\nIts blur (" + Signed + ") is not used: it is not drawn as stacked donuts or with fitted edges.";
+         return "\nIts blur (" + Signed + ") is not used: it is not drawn stacked or with fitted edges.";
       const L = MLRAdjustLattice( this.selected.lattice, this.dialog.adjust, this.selected.sourceId, this.stackOf( this.selected, true ) );
       const Px = l => Math.round( (l.edgeWidth > 0) ? l.edgeWidth : 0 );
-      return "\nBlur " + Signed + ": the " + ((this.stackOf( this.selected, true ).copies.length > 1) ? "donuts' outer edges are" : "outer edge is") +
+      return "\nBlur " + Signed + ": the " + ((this.stackOf( this.selected, true ).copies.length > 1) ? "outer edges are" : "outer edge is") +
              " drawn " + Px( MLRStackBlurred( L, value ) ) + " px wide; measured, " +
              ((this.stackOf( this.selected, true ).copies.length > 1) ? "they are " : "it is ") + Px( L ) + " px.";
    }
@@ -2150,7 +2150,7 @@ var MLRReflectionsPanel = class
       let found = null;
       try
       {
-         found = d.m_RunBusy( "Looking for stacked reflections", "searching", "Comparing one donut with several in every reflection",
+         found = d.m_RunBusy( "Looking for stacked reflections", "searching", "Comparing one place with several in every reflection",
                               () => d.session.fitStack( adjust, { key } ), true,
                               d.exposuresThere() ? "The exposures are read: a minute or more, the first time." : "Up to a minute or two on a full-size master." );
       }
@@ -2227,7 +2227,7 @@ var MLRReflectionsPanel = class
             text += " " + this.m_EdgesText( found.fit );
       }
       else if ( this.edgesOf( key ) === null )
-         text += " Fit edges can still fit the edges of the single donuts.";
+         text += " Fit edges can still fit their edges.";
       this.m_Tell( text );
       this.fill();
       d.m_FillSources();

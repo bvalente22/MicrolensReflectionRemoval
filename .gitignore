@@ -23,6 +23,7 @@ docs/ui-briefing.md
 # Build and local output
 dist/
 tests/local/output/
+tests/local/ui/output/
 tests/pi/output/
 node_modules/
 # Release (M13, design 11; D279, D280): signing keys files never enter the

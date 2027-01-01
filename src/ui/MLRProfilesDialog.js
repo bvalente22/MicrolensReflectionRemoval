@@ -20,13 +20,24 @@
  * the main dialog. The store is pi/MLRProfileStore.js over
  * core/MLRProfiles.js. D287: both hold the telescope's vanes and their angles;
  * D288: the Profiles window edits the selected telescope. D464: it offers a
- * profile for the telescope that took the image, when there is none.
+ * profile for the telescope that took the image, when there is none. D471: a
+ * telescope's type, refractor or reflector.
  */
 
 #ifndef __MLRProfilesDialog_js
 #define __MLRProfilesDialog_js
 
 #include <pjsr/CheckState.jsh>
+
+/*
+ * D471: the Type list of the Profiles window: type (MLRTrainType(); "": not
+ * known yet), its text there and in the list of telescopes.
+ */
+var MLR_PROFILE_TYPES = [
+   { type: "",          text: "Choose...", list: "-" },
+   { type: "refractor", text: "Refractor", list: "refractor" },
+   { type: "reflector", text: "Reflector", list: "reflector" }
+];
 
 /*
  * A one-line text prompt: { text } on OK, null on Cancel.
@@ -282,9 +293,15 @@ var MLRSaveProfileDialog = class extends Dialog
  * D464 (the owner, 2026-12-31; design 7.107): the telescope that took the
  * image stands in the list when it has no profile (offered: its id, in fresh
  * without a draft), filled in from the image, to be completed and kept with
- * Save; left alone, it is no change and Close does not ask. missing: of the
- * telescopes made here, those whose obstruction nobody knows yet (the field
- * is empty, and Save asks for it: 0 would say that it is a refractor).
+ * Save; left alone, it is no change and Close does not ask. missing: the
+ * telescopes whose obstruction nobody knows yet (the field is empty, and Save
+ * asks for it: 0 would say that it is a refractor).
+ *
+ * D471 (the owner, 2027-01-01; design 7.114): Type, Refractor or Reflector, in
+ * front of the obstruction (setType()) and in the list. It is kept with the
+ * telescope as its obstruction, 0 for a refractor: MLRTrainType(). missing of
+ * a telescope made a reflector by hand, until its obstruction is typed, is
+ * "reflector".
  */
 var MLRProfilesDialog = class extends Dialog
 {
@@ -309,11 +326,11 @@ var MLRProfilesDialog = class extends Dialog
       sizer.margin = 8;
       sizer.spacing = 6;
       this.list = new TreeBox( this );
-      this.list.numberOfColumns = 6;
+      this.list.numberOfColumns = 7;
       this.list.headerVisible = true;
       this.list.rootDecoration = false;
       this.list.alternateRowColor = true;
-      for ( const [ k, t ] of [ "Telescope", "Camera", "Focal length", "Focal ratio", "Saved patterns", "Kind" ].entries() )
+      for ( const [ k, t ] of [ "Telescope", "Camera", "Focal length", "Focal ratio", "Saved patterns", "Kind", "Type" ].entries() )
          this.list.setHeaderText( k, t );
       this.list.setScaledMinSize( 640, 200 );
       this.list.toolTip = MLRTip( "The telescopes the tool knows. 'Saved patterns' lists the filters and binnings with a pattern " +
@@ -353,20 +370,39 @@ var MLRProfilesDialog = class extends Dialog
          };
          return e;
       };
+      // D471
+      const tl = new Label( this );
+      tl.text = "Type:";
+      tl.textAlignment = TextAlign_Right|TextAlign_VertCenter;
+      const type = new HorizontalSizer;
+      type.spacing = 4;
+      type.add( tl );
+      this.typeCombo = new ComboBox( this );
+      for ( const q of MLR_PROFILE_TYPES )
+         this.typeCombo.addItem( q.text );
+      this.typeCombo.toolTip = tl.toolTip = MLRTip( "Refractor: a telescope with lenses in front and nothing in the middle of its aperture. Its reflections are " +
+                                                    "filled discs. Reflector: a telescope with a secondary mirror in front, such as a Newtonian, a Ritchey-" +
+                                                    "Chretien or a Schmidt-Cassegrain. Its reflections are rings with a hole. It is saved with the telescope." );
+      this.typeCombo.onItemSelected = function( k )
+      {
+         self.typeChosen( MLR_PROFILE_TYPES[k].type );
+      };
+      type.add( this.typeCombo );
+      optic.add( type );
       this.obstructionEdit = Field( "Obstruction:", "%", 0, 90, "000M",
-                                      "The selected telescope's central obstruction: its diameter as a share of the aperture. " +
-                                      "0 for a refractor.", v => ( { obstruction: v/100 } ) );
+                                      "The selected telescope's central obstruction: the diameter of its secondary mirror as a share of the " +
+                                      "aperture. Greyed for a refractor, which has none.", v => ( { obstruction: v/100 } ) );
       // D464: left empty, an obstruction that is not known stays so (the field
       // itself would make it 0); a 0 typed there is one that is known
       const evaluate = this.obstructionEdit.evaluate;
       this.obstructionEdit.evaluate = function()
       {
          const t = self.m_Selected();
-         const unknown = t !== null && self.missing[t.id] === true;
+         const unknown = t !== null && self.missing[t.id] !== undefined;
          if ( unknown && this.edit.text.trim().length === 0 )
             return;
          evaluate.call( this );
-         if ( unknown && self.missing[t.id] === true )
+         if ( unknown && self.missing[t.id] !== undefined )
             self.setFields( t.id, { obstruction: this.value/100 } );
       };
       optic.add( this.obstructionEdit );
@@ -522,11 +558,13 @@ var MLRProfilesDialog = class extends Dialog
     */
    m_NotKnown( t )
    {
-      if ( t === null || this.fresh[t.id] === undefined )
+      if ( t === null || (this.fresh[t.id] === undefined && this.missing[t.id] === undefined) )
          return "";
       const words = [];
       if ( this.missing[t.id] === true )
-         words.push( "the obstruction (type it, 0 for a refractor)" );
+         words.push( "whether it is a refractor or a reflector (choose the Type)" );
+      else if ( this.missing[t.id] !== undefined )
+         words.push( "the obstruction (type it)" );
       if ( !(t.apertureMm > 0) )
          words.push( "the aperture" );
       if ( !(t.focalLengthMm > 0) )
@@ -567,8 +605,9 @@ var MLRProfilesDialog = class extends Dialog
          node.setText( 5, (fresh !== undefined) ? (this.m_IsOffered( t ) ? "this image's, no profile yet" : "new, not saved") :
                           (this.drafts[t.id] !== undefined) ? "changes not saved" :
                           (stored ? (shipped ? "shipped, changed" : "saved") : "shipped") );
+         node.setText( 6, MLR_PROFILE_TYPES.find( q => q.type === this.m_Type( t ) ).list );
       }
-      for ( let k = 0; k < 6; ++k )
+      for ( let k = 0; k < 7; ++k )
          this.list.adjustColumnWidthToContents( k );
       this.m_Enable();
    }
@@ -580,6 +619,16 @@ var MLRProfilesDialog = class extends Dialog
          return null;
       return this.drafts[n.trainId] || this.merged.trains.find( t => t.id === n.trainId ) ||
              ((this.fresh[n.trainId] !== undefined) ? this.fresh[n.trainId].train : null);
+   }
+
+   /*
+    * D471: a telescope's type as the window shows it: "refractor",
+    * "reflector", or "" when nobody has said it yet.
+    */
+   m_Type( t )
+   {
+      const missing = (t !== null) ? this.missing[t.id] : true;
+      return (missing === true) ? "" : ((missing !== undefined) ? missing : MLRTrainType( t ));
    }
 
    /*
@@ -657,14 +706,19 @@ var MLRProfilesDialog = class extends Dialog
       // M11r (D237): the selected telescope's obstruction and vanes (setting
       // the state does not call onCheck)
       this.obstructionEdit.setValue( (t !== null) ? 100*t.obstruction : 0 );
-      if ( t !== null && this.missing[t.id] === true )
+      if ( t !== null && this.missing[t.id] !== undefined )
          this.obstructionEdit.edit.text = "";
+      // D471 (setting the item does not call onItemSelected)
+      const kind = this.m_Type( t );
+      this.typeCombo.currentItem = MLR_PROFILE_TYPES.findIndex( q => q.type === kind );
       this.apertureEdit.setValue( (t !== null && t.apertureMm > 0) ? t.apertureMm : 0 );
       this.focalEdit.setValue( (t !== null && t.focalLengthMm > 0) ? t.focalLengthMm : 0 );
       this.anglesEdit.text = (t !== null) ? MLRVaneAnglesText( t.spiderAnglesDeg ) : "";
-      for ( const c of [ this.obstructionEdit, this.apertureEdit, this.focalEdit, this.vanesCheck ] )
+      for ( const c of [ this.typeCombo, this.apertureEdit, this.focalEdit ] )
          c.enabled = t !== null;
-      this.anglesEdit.enabled = t !== null && t.vanes !== false;
+      // D471: what a refractor does not have
+      this.obstructionEdit.enabled = this.vanesCheck.enabled = t !== null && kind !== "refractor";
+      this.anglesEdit.enabled = this.vanesCheck.enabled && t.vanes !== false;
       this.onImageButton.enabled = this.anglesEdit.enabled && this.mainDialog.vanesCanBeDrawn();
       this.vanesCheck.state = (t === null || (t.vanes !== true && t.vanes !== false)) ? CheckState_ThirdState :
                               (t.vanes ? CheckState_Checked : CheckState_Unchecked);
@@ -688,6 +742,43 @@ var MLRProfilesDialog = class extends Dialog
          }
       }
       return false;
+   }
+
+   /*
+    * D471: a type was chosen in the list, which shows what came of it.
+    */
+   typeChosen( type )
+   {
+      const t = this.m_Selected();
+      if ( t !== null && !this.setType( t.id, type ) )
+         this.m_Enable();
+   }
+
+   /*
+    * D471: makes a telescope a "refractor" (no obstruction, no vanes) or a
+    * "reflector": with what is kept of it when that was one, else its
+    * obstruction is asked for. A draft until save(). Returns true when it is a
+    * change.
+    */
+   setType( id, type )
+   {
+      const fresh = this.fresh[id];
+      const kept = (fresh !== undefined) ? fresh.train : this.merged.trains.find( q => q.id === id );
+      const now = this.drafts[id] || kept;
+      if ( now === undefined || (type !== "refractor" && type !== "reflector") || this.m_Type( now ) === type )
+         return false;
+      if ( type === "refractor" )
+         return this.setFields( id, { obstruction: 0, vanes: null, spiderAnglesDeg: [] } );
+      if ( kept.obstruction > 0 )
+         return this.setFields( id, { obstruction: kept.obstruction, vanes: (kept.vanes === undefined) ? null : kept.vanes,
+                                      spiderAnglesDeg: kept.spiderAnglesDeg.slice() } );
+      this.missing[id] = "reflector";
+      this.drafts[id] = now;
+      this.m_Fill();
+      this.selectTrain( id );
+      this.m_Say( "" );
+      this.obstructionEdit.edit.hasFocus = true;
+      return true;
    }
 
    /*
@@ -763,12 +854,12 @@ var MLRProfilesDialog = class extends Dialog
          return false;
       }
       // D464: an obstruction that was not known is now, a 0 too
-      const given = fields.obstruction !== undefined && this.missing[id] === true;
+      const given = fields.obstruction !== undefined && this.missing[id] !== undefined;
       if ( given )
          delete this.missing[id];
       if ( !given && JSON.stringify( train ) === Clean( now ) )
          return false;
-      if ( fresh === undefined && JSON.stringify( train ) === Clean( kept ) )
+      if ( fresh === undefined && this.missing[id] === undefined && JSON.stringify( train ) === Clean( kept ) )
          delete this.drafts[id];
       else
          this.drafts[id] = train;
@@ -859,13 +950,13 @@ var MLRProfilesDialog = class extends Dialog
       const names = this.m_Unsaved();
       if ( names.length === 0 )
          return true;
-      const unknown = Object.keys( this.drafts ).find( id => this.missing[id] === true );
+      const unknown = Object.keys( this.drafts ).find( id => this.missing[id] !== undefined );
       if ( unknown !== undefined )
       {
          const name = this.drafts[unknown].name;
          this.m_Fill();
          this.selectTrain( unknown );
-         this.m_Say( "Nothing was saved: type the obstruction of " + name + " first." );
+         this.m_Say( "Nothing was saved: " + ((this.missing[unknown] === true) ? "choose the type of " : "type the obstruction of ") + name + " first." );
          return false;
       }
       let store = this.store;
@@ -979,6 +1070,7 @@ var MLRProfilesDialog = class extends Dialog
       if ( ask.execute() !== StdButton_Yes )
          return;
       delete this.drafts[t.id];
+      delete this.missing[t.id];
       this.m_Write( MLRProfileStoreRemove( this.store, t.id ) );
       this.m_Say( shipped ? t.name + " is as shipped again." : "Deleted: " + t.name + "." );
    }
@@ -1060,6 +1152,7 @@ var MLRProfilesDialog = class extends Dialog
       {
          store = MLRProfileStorePut( store, t, null );
          delete this.drafts[t.id];
+         delete this.missing[t.id];
       }
       this.m_Write( store );
       this.m_Say( "Imported: " + r.store.trains.map( t => t.name ).join( ", " ) + "." );

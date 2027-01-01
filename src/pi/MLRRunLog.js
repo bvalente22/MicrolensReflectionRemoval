@@ -820,8 +820,8 @@ function MLRRunLogStartRecord( o, view, main, d )
    {
       if ( main !== null )
          history = MLRViewHistory( main );
-      if ( typeof MLRStarTools === "function" )
-         tools = MLRStarTools();
+      if ( typeof MLRStarToolsSaid === "function" )
+         tools = MLRStarToolsSaid();
    }
    catch ( x )
    {
