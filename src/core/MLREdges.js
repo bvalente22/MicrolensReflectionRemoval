@@ -1,10 +1,10 @@
 // ----------------------------------------------------------------------------
 // MicrolensReflectionRemoval - PixInsight Script for microlens reflections
 // ----------------------------------------------------------------------------
-// MLREdges.js - Released 2026-12-31
+// MLREdges.js - Released 2027-01-01
 // ----------------------------------------------------------------------------
 //
-// This file is part of MicrolensReflectionRemoval script version 1.0.42
+// This file is part of MicrolensReflectionRemoval script version 1.0.43
 //
 // Copyright (c) 2026 Brian Valente
 //
@@ -3936,4 +3936,4 @@ function MLRFitFaintStack( maps, result, adjust, starts, options )
 #endif   // __MLREdges_js
 
 // ----------------------------------------------------------------------------
-// EOF MLREdges.js - Released 2026-12-31
+// EOF MLREdges.js - Released 2027-01-01

@@ -1,10 +1,10 @@
 // ----------------------------------------------------------------------------
 // MicrolensReflectionRemoval - PixInsight JavaScript Runtime (PJSR) script
 // ----------------------------------------------------------------------------
-// MLRSky.js - Released 2026-12-31
+// MLRSky.js - Released 2027-01-01
 // ----------------------------------------------------------------------------
 //
-// This file is part of MicrolensReflectionRemoval script version 1.0.42
+// This file is part of MicrolensReflectionRemoval script version 1.0.43
 //
 // Copyright (c) 2026 Brian Valente
 //
@@ -946,5 +946,5 @@ function MLRSkyTaken( X, W, H, sky, width, height, factor, starless )
 #endif   // __MLRSky_js
 
 // ----------------------------------------------------------------------------
-// EOF MLRSky.js - Released 2026-12-31
+// EOF MLRSky.js - Released 2027-01-01
 // ----------------------------------------------------------------------------

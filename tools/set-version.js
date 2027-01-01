@@ -1,10 +1,10 @@
 // ----------------------------------------------------------------------------
 // MicrolensReflectionRemoval - release tool (not shipped)
 // ----------------------------------------------------------------------------
-// set-version.js - Released 2026-12-31
+// set-version.js - Released 2027-01-01
 // ----------------------------------------------------------------------------
 //
-// This file is part of MicrolensReflectionRemoval script version 1.0.42
+// This file is part of MicrolensReflectionRemoval script version 1.0.43
 //
 // Copyright (c) 2026 Brian Valente
 //
@@ -208,4 +208,4 @@ if ( require.main === module )
 module.exports = { ENTRIES, ParseVersion, CompareVersions, NextVersion, SetVersion, PresentVersion, ValidDate };
 
 // ----------------------------------------------------------------------------
-// EOF set-version.js - Released 2026-12-31
+// EOF set-version.js - Released 2027-01-01

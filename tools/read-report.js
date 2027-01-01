@@ -1,10 +1,10 @@
 // ----------------------------------------------------------------------------
 // MicrolensReflectionRemoval - problem report reader (not shipped)
 // ----------------------------------------------------------------------------
-// read-report.js - Released 2026-12-31
+// read-report.js - Released 2027-01-01
 // ----------------------------------------------------------------------------
 //
-// This file is part of MicrolensReflectionRemoval script version 1.0.42
+// This file is part of MicrolensReflectionRemoval script version 1.0.43
 //
 // Copyright (c) 2026 Brian Valente
 //
@@ -305,5 +305,5 @@ if ( require.main === module )
    Main();
 
 // ----------------------------------------------------------------------------
-// EOF read-report.js - Released 2026-12-31
+// EOF read-report.js - Released 2027-01-01
 // ----------------------------------------------------------------------------

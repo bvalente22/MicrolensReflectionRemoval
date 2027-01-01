@@ -1,10 +1,10 @@
 // ----------------------------------------------------------------------------
 // MicrolensReflectionRemoval - PixInsight JavaScript Runtime (PJSR) script
 // ----------------------------------------------------------------------------
-// MLRAnimGif.js - Released 2026-12-31
+// MLRAnimGif.js - Released 2027-01-01
 // ----------------------------------------------------------------------------
 //
-// This file is part of MicrolensReflectionRemoval script version 1.0.42
+// This file is part of MicrolensReflectionRemoval script version 1.0.43
 //
 // Copyright (c) 2026 Brian Valente
 //
@@ -491,5 +491,5 @@ function MLRGifAnimation( seconds, frame, width, height, rounds )
 #endif   // __MLRAnimGif_js
 
 // ----------------------------------------------------------------------------
-// EOF MLRAnimGif.js - Released 2026-12-31
+// EOF MLRAnimGif.js - Released 2027-01-01
 // ----------------------------------------------------------------------------

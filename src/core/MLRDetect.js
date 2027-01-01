@@ -1,10 +1,10 @@
 // ----------------------------------------------------------------------------
 // MicrolensReflectionRemoval - PixInsight JavaScript Runtime (PJSR) script
 // ----------------------------------------------------------------------------
-// MLRDetect.js - Released 2026-12-31
+// MLRDetect.js - Released 2027-01-01
 // ----------------------------------------------------------------------------
 //
-// This file is part of MicrolensReflectionRemoval script version 1.0.42
+// This file is part of MicrolensReflectionRemoval script version 1.0.43
 //
 // Copyright (c) 2026 Brian Valente
 //
@@ -263,4 +263,4 @@ function MLRDetectBrightStars( maps, options )
 #endif   // __MLRDetect_js
 
 // ----------------------------------------------------------------------------
-// EOF MLRDetect.js - Released 2026-12-31
+// EOF MLRDetect.js - Released 2027-01-01

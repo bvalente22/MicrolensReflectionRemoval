@@ -1,10 +1,10 @@
 // ----------------------------------------------------------------------------
 // MicrolensReflectionRemoval - Node.js development tooling (not shipped)
 // ----------------------------------------------------------------------------
-// nebula-nulls.js - Released 2026-12-31
+// nebula-nulls.js - Released 2027-01-01
 // ----------------------------------------------------------------------------
 //
-// This file is part of MicrolensReflectionRemoval script version 1.0.42
+// This file is part of MicrolensReflectionRemoval script version 1.0.43
 //
 // Copyright (c) 2026 Brian Valente
 //
@@ -319,4 +319,4 @@ Main().then( code => process.exit( code ), x =>
 } );
 
 // ----------------------------------------------------------------------------
-// EOF nebula-nulls.js - Released 2026-12-31
+// EOF nebula-nulls.js - Released 2027-01-01

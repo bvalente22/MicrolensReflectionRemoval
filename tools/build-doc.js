@@ -1,10 +1,10 @@
 // ----------------------------------------------------------------------------
 // MicrolensReflectionRemoval - release tool (not shipped)
 // ----------------------------------------------------------------------------
-// build-doc.js - Released 2026-12-31
+// build-doc.js - Released 2027-01-01
 // ----------------------------------------------------------------------------
 //
-// This file is part of MicrolensReflectionRemoval script version 1.0.42
+// This file is part of MicrolensReflectionRemoval script version 1.0.43
 //
 // Copyright (c) 2026 Brian Valente
 //
@@ -676,4 +676,4 @@ if ( require.main === module )
 }
 
 // ----------------------------------------------------------------------------
-// EOF build-doc.js - Released 2026-12-31
+// EOF build-doc.js - Released 2027-01-01

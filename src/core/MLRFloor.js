@@ -1,10 +1,10 @@
 // ----------------------------------------------------------------------------
 // MicrolensReflectionRemoval - PixInsight JavaScript Runtime (PJSR) script
 // ----------------------------------------------------------------------------
-// MLRFloor.js - Released 2026-12-31
+// MLRFloor.js - Released 2027-01-01
 // ----------------------------------------------------------------------------
 //
-// This file is part of MicrolensReflectionRemoval script version 1.0.42
+// This file is part of MicrolensReflectionRemoval script version 1.0.43
 //
 // Copyright (c) 2026 Brian Valente
 //
@@ -1029,4 +1029,4 @@ function MLRFloorPrepare( plan, channels, width, height, floor, options )
 #endif   // __MLRFloor_js
 
 // ----------------------------------------------------------------------------
-// EOF MLRFloor.js - Released 2026-12-31
+// EOF MLRFloor.js - Released 2027-01-01

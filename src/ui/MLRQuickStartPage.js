@@ -1,10 +1,10 @@
 // ----------------------------------------------------------------------------
 // MicrolensReflectionRemoval - PixInsight JavaScript Runtime (PJSR) script
 // ----------------------------------------------------------------------------
-// MLRQuickStartPage.js - Released 2026-12-31
+// MLRQuickStartPage.js - Released 2027-01-01
 // ----------------------------------------------------------------------------
 //
-// This file is part of MicrolensReflectionRemoval script version 1.0.42
+// This file is part of MicrolensReflectionRemoval script version 1.0.43
 //
 // Copyright (c) 2026 Brian Valente
 //
@@ -175,5 +175,5 @@ var MLR_QUICK_START_PAGE = [
 #endif   // __MLRQuickStartPage_js
 
 // ----------------------------------------------------------------------------
-// EOF MLRQuickStartPage.js - Released 2026-12-31
+// EOF MLRQuickStartPage.js - Released 2027-01-01
 // ----------------------------------------------------------------------------

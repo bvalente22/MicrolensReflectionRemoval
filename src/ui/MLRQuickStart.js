@@ -1,10 +1,10 @@
 // ----------------------------------------------------------------------------
 // MicrolensReflectionRemoval - PixInsight JavaScript Runtime (PJSR) script
 // ----------------------------------------------------------------------------
-// MLRQuickStart.js - Released 2026-12-31
+// MLRQuickStart.js - Released 2027-01-01
 // ----------------------------------------------------------------------------
 //
-// This file is part of MicrolensReflectionRemoval script version 1.0.42
+// This file is part of MicrolensReflectionRemoval script version 1.0.43
 //
 // Copyright (c) 2026 Brian Valente
 //
@@ -97,5 +97,5 @@ var MLRQuickStartWindow = class extends Dialog
 #endif   // __MLRQuickStart_js
 
 // ----------------------------------------------------------------------------
-// EOF MLRQuickStart.js - Released 2026-12-31
+// EOF MLRQuickStart.js - Released 2027-01-01
 // ----------------------------------------------------------------------------

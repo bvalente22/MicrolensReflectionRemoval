@@ -1,10 +1,10 @@
 // ----------------------------------------------------------------------------
 // MicrolensReflectionRemoval - PixInsight JavaScript Runtime (PJSR) script
 // ----------------------------------------------------------------------------
-// MLRRenderer.js - Released 2026-12-31
+// MLRRenderer.js - Released 2027-01-01
 // ----------------------------------------------------------------------------
 //
-// This file is part of MicrolensReflectionRemoval script version 1.0.42
+// This file is part of MicrolensReflectionRemoval script version 1.0.43
 //
 // Copyright (c) 2026 Brian Valente
 //
@@ -2562,4 +2562,4 @@ function MLRNewCaptureBuffers( n )
 #endif   // __MLRRenderer_js
 
 // ----------------------------------------------------------------------------
-// EOF MLRRenderer.js - Released 2026-12-31
+// EOF MLRRenderer.js - Released 2027-01-01

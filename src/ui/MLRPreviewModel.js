@@ -1,10 +1,10 @@
 // ----------------------------------------------------------------------------
 // MicrolensReflectionRemoval - PixInsight JavaScript Runtime (PJSR) script
 // ----------------------------------------------------------------------------
-// MLRPreviewModel.js - Released 2026-12-31
+// MLRPreviewModel.js - Released 2027-01-01
 // ----------------------------------------------------------------------------
 //
-// This file is part of MicrolensReflectionRemoval script version 1.0.42
+// This file is part of MicrolensReflectionRemoval script version 1.0.43
 //
 // Copyright (c) 2026 Brian Valente
 //
@@ -1248,4 +1248,4 @@ function MLRPreviewModelImage( channels, width, height )
 #endif   // __MLRPreviewModel_js
 
 // ----------------------------------------------------------------------------
-// EOF MLRPreviewModel.js - Released 2026-12-31
+// EOF MLRPreviewModel.js - Released 2027-01-01

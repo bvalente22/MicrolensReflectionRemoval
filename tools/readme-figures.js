@@ -1,10 +1,10 @@
 // ----------------------------------------------------------------------------
 // MicrolensReflectionRemoval - PixInsight and Node test tooling (not shipped)
 // ----------------------------------------------------------------------------
-// readme-figures.js - Released 2026-12-31
+// readme-figures.js - Released 2027-01-01
 // ----------------------------------------------------------------------------
 //
-// This file is part of MicrolensReflectionRemoval script version 1.0.42
+// This file is part of MicrolensReflectionRemoval script version 1.0.43
 //
 // Copyright (c) 2026 Brian Valente
 //
@@ -152,5 +152,5 @@ function Main()
 Main();
 
 // ----------------------------------------------------------------------------
-// EOF readme-figures.js - Released 2026-12-31
+// EOF readme-figures.js - Released 2027-01-01
 // ----------------------------------------------------------------------------

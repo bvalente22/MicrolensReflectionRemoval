@@ -1,10 +1,10 @@
 // ----------------------------------------------------------------------------
 // MicrolensReflectionRemoval - PixInsight JavaScript Runtime (PJSR) script
 // ----------------------------------------------------------------------------
-// MLRStarColour.js - Released 2026-12-31
+// MLRStarColour.js - Released 2027-01-01
 // ----------------------------------------------------------------------------
 //
-// This file is part of MicrolensReflectionRemoval script version 1.0.42
+// This file is part of MicrolensReflectionRemoval script version 1.0.43
 //
 // Copyright (c) 2026 Brian Valente
 //
@@ -507,5 +507,5 @@ function MLRStarColour( field, sources, most )
 #endif   // __MLRStarColour_js
 
 // ----------------------------------------------------------------------------
-// EOF MLRStarColour.js - Released 2026-12-31
+// EOF MLRStarColour.js - Released 2027-01-01
 // ----------------------------------------------------------------------------

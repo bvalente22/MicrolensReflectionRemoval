@@ -1,10 +1,10 @@
 // ----------------------------------------------------------------------------
 // MicrolensReflectionRemoval - publishing tool (not shipped)
 // ----------------------------------------------------------------------------
-// publish.js - Released 2026-12-31
+// publish.js - Released 2027-01-01
 // ----------------------------------------------------------------------------
 //
-// This file is part of MicrolensReflectionRemoval script version 1.0.42
+// This file is part of MicrolensReflectionRemoval script version 1.0.43
 //
 // Copyright (c) 2026 Brian Valente
 //
@@ -175,4 +175,4 @@ catch ( x )
 }
 
 // ----------------------------------------------------------------------------
-// EOF publish.js - Released 2026-12-31
+// EOF publish.js - Released 2027-01-01

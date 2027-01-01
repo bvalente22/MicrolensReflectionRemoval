@@ -1,10 +1,10 @@
 // ----------------------------------------------------------------------------
 // MicrolensReflectionRemoval - PixInsight JavaScript Runtime (PJSR) script
 // ----------------------------------------------------------------------------
-// MLRContrast.js - Released 2026-12-31
+// MLRContrast.js - Released 2027-01-01
 // ----------------------------------------------------------------------------
 //
-// This file is part of MicrolensReflectionRemoval script version 1.0.42
+// This file is part of MicrolensReflectionRemoval script version 1.0.43
 //
 // Copyright (c) 2026 Brian Valente
 //
@@ -776,5 +776,5 @@ function MLRContrastPlane( plane, levels, field, tile, strength )
 #endif   // __MLRContrast_js
 
 // ----------------------------------------------------------------------------
-// EOF MLRContrast.js - Released 2026-12-31
+// EOF MLRContrast.js - Released 2027-01-01
 // ----------------------------------------------------------------------------

@@ -1,10 +1,10 @@
 // ----------------------------------------------------------------------------
 // MicrolensReflectionRemoval - PixInsight JavaScript Runtime (PJSR) script
 // ----------------------------------------------------------------------------
-// MLRPlan.js - Released 2026-12-31
+// MLRPlan.js - Released 2027-01-01
 // ----------------------------------------------------------------------------
 //
-// This file is part of MicrolensReflectionRemoval script version 1.0.42
+// This file is part of MicrolensReflectionRemoval script version 1.0.43
 //
 // Copyright (c) 2026 Brian Valente
 //
@@ -710,4 +710,4 @@ function MLRPlanRun( input, options )
 #endif   // __MLRPlan_js
 
 // ----------------------------------------------------------------------------
-// EOF MLRPlan.js - Released 2026-12-31
+// EOF MLRPlan.js - Released 2027-01-01

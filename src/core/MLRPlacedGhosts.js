@@ -1,10 +1,10 @@
 // ----------------------------------------------------------------------------
 // MicrolensReflectionRemoval - PixInsight JavaScript Runtime (PJSR) script
 // ----------------------------------------------------------------------------
-// MLRPlacedGhosts.js - Released 2026-12-31
+// MLRPlacedGhosts.js - Released 2027-01-01
 // ----------------------------------------------------------------------------
 //
-// This file is part of MicrolensReflectionRemoval script version 1.0.42
+// This file is part of MicrolensReflectionRemoval script version 1.0.43
 //
 // Copyright (c) 2026 Brian Valente
 //
@@ -805,5 +805,5 @@ function MLRPlacedGhostEntry( d, amounts, options )
 #endif   // __MLRPlacedGhosts_js
 
 // ----------------------------------------------------------------------------
-// EOF MLRPlacedGhosts.js - Released 2026-12-31
+// EOF MLRPlacedGhosts.js - Released 2027-01-01
 // ----------------------------------------------------------------------------
