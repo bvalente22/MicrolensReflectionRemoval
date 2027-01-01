@@ -53,7 +53,7 @@ var MLR_ANIM_STARLESS_TIP = "Show the selected frames without their stars, so th
    "PixInsight takes them out of a copy of the image, once for each image: a few seconds with a graphics card, some minutes without. Your images keep their " +
    "stars. A correction does not need it: the stars are the same before and after, and cancel.";
 var MLR_ANIM_STARLESS_NONE_TIP = "Shows frames without their stars. It needs StarXTerminator, StarNet2 or MLStarExtraction, and none of them is installed in " +
-   "this PixInsight.";
+   "this PixInsight. When you have one, " + MLR_STAR_TOOLS_INSTALL_TIP;
 
 var MLR_ANIM_CONTRAST_TIP = "Make faint reflections and small changes easy to see, as Contrast in MicroLensReflection Removal does. The sky, the nebula's glow and the " +
    "star's glow are flattened to mid-grey and the grain is smoothed: light that is left shows lighter, light taken out in excess shows darker. Give it to the frame " +
@@ -587,9 +587,10 @@ var MLRCompareDialog = class extends Dialog
       frames.sizer.add( this.m_Row( this.m_Label( frames, "Its contrast:", labelWidth ), [ this.contrastCheck, 50 ], [ this.contrastSlider, 50 ] ) );
       this.starlessCheck = this.m_Check( frames, "Starless", false, (this.starTools.length > 0) ? MLR_ANIM_STARLESS_TIP : MLR_ANIM_STARLESS_NONE_TIP,
                                          checked => this.setStarless( checked ) );
-      this.starToolCombo = this.m_Combo( frames, this.starTools, "The star removal tool that Starless uses, for all frames.",
+      this.starToolCombo = this.m_Combo( frames, this.starTools, "The star removal tool that Starless uses, for all frames.\n\n" + MLR_STAR_TOOLS_MISSING_TIP,
                                          index => this.setStarTool( this.starTools[index] ) );
-      this.starToolCombo.visible = this.starTools.length > 1;
+      // D474: one alone is shown too, so that it can be seen which one runs
+      this.starToolCombo.visible = this.starTools.length > 0;
       frames.sizer.add( this.m_Row( this.m_Label( frames, "Its stars:", labelWidth ), this.starlessCheck, null, this.starToolCombo ) );
       this.captionEdit = new Edit( frames );
       this.captionEdit.toolTip = MLRTip( "The name shown in the selected frame. At first the image's name in PixInsight; type what you like, for example Before." );
@@ -629,7 +630,8 @@ var MLRCompareDialog = class extends Dialog
       // ---- the file -------------------------------------------------------
       this.formatCombo = this.m_Combo( this, MLR_ANIM_FORMATS.map( f => f.text ),
          "Animated WebP: small files in full colour; every current web browser shows them.\nAnimated GIF: shown everywhere, also by old programs and forums, " +
-         "but larger, and with 255 colours at most.\nWebM video: small files in full colour, for sites that take videos. It ends after its rounds.", () =>
+         "but larger, and with 255 colours at most.\nWebM video: small files in full colour, for sites that take videos. It ends after its rounds.\n\n" +
+         "AstroBin lists animated GIF and WebM video among the files it takes, but not WebP. A GIF repeats without end there; a video has better colours and a smaller file.", () =>
          {
             this.m_EnableControls();
             this.m_Status( "" );

@@ -391,8 +391,8 @@ var MLR_DIALOG_STARLESS_TIP = "Hide the stars, so the reflections under them are
    "in PixInsight takes them out of a copy of the image, once: a few seconds with a graphics card, some minutes without. " +
    "Display only: your image keeps its stars. A bright star stays in view where its centre reflection is removed.";
 var MLR_DIALOG_STARLESS_NONE_TIP = "Hides the stars in the preview. It needs StarXTerminator, StarNet2 or MLStarExtraction, " +
-   "and none of them is installed in this PixInsight.";
-var MLR_DIALOG_STARTOOL_TIP = "The star removal tool that Starless uses.";
+   "and none of them is installed in this PixInsight. When you have one, " + MLR_STAR_TOOLS_INSTALL_TIP;
+var MLR_DIALOG_STARTOOL_TIP = "The star removal tool that Starless uses.\n\n" + MLR_STAR_TOOLS_MISSING_TIP;
 var MLR_DIALOG_NEBULA_TIP = "Hide the nebula that this image shares with the other filters, so the reflections in front of it " +
    "are easy to see. It needs Other filters, chosen before the detection. Display only: your image keeps its nebula.";
 var MLR_DIALOG_OTHERS_TIP = "Shows which pictures tell nebula from reflections, and lets you change them: your open masters of this " +
@@ -983,7 +983,8 @@ var MLRDialog = class extends Dialog
       for ( const name of this.starTools )
          this.starToolCombo.addItem( name );
       this.starToolCombo.toolTip = MLRTip( MLR_DIALOG_STARTOOL_TIP );
-      this.starToolCombo.visible = this.starTools.length > 1;
+      // D474: one alone is shown too, so that it can be seen which one runs
+      this.starToolCombo.visible = this.starTools.length > 0;
       this.starToolCombo.onItemSelected = function( index )
       {
          // another tool: the stars it takes out, when they are hidden now
@@ -4070,7 +4071,9 @@ var MLRDialog = class extends Dialog
       const how = (made !== null) ? made.trainMethod : "none";
       const pending = this.trainEdited === true ||
                       (typeof chosen === "string" && chosen !== planTrain && !(chosen === "none" && planTrain === null));
-      this.trainNote.text = pending ? "Detect again" :
+      // (short: the names in the list have the telescope's type; the status line
+      // says to press Detect again)
+      this.trainNote.text = pending ? "changed" :
                             ((made === null) ? ((this.trainBefore !== null) ? "remembered" : "") : ((how === "focalLength") ? "matched" : ((how === "only") ? "the only one" :
                              ((how === "user") ? "chosen" : "no match"))));
       this.trainNote.toolTip = MLRTip( pending ? "Press Detect again to search with this telescope." :

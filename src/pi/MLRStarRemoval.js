@@ -71,6 +71,15 @@ var MLR_STAR_TOOLS = [
                                                                      (o.model !== "") ? { modelPath: o.model } : {} ) ) }
 ];
 
+/*
+ * D474 (the owner, 2027-01-01; design 15.1): what a window's list of these
+ * tools says about one that is not in it. PixInsight offers only the processes
+ * of the modules that it has installed, which an update may leave out.
+ */
+var MLR_STAR_TOOLS_INSTALL_TIP = "install its module again (Process > Modules > Install Modules) and restart PixInsight.";
+var MLR_STAR_TOOLS_MISSING_TIP = "StarXTerminator, StarNet2 and MLStarExtraction are offered when they are installed in PixInsight. When one that you have " +
+   "is missing here, " + MLR_STAR_TOOLS_INSTALL_TIP;
+
 function MLRStarTool( name )
 {
    return MLR_STAR_TOOLS.find( t => t.name === name ) || null;

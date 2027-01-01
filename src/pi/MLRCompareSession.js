@@ -68,11 +68,12 @@
 /*
  * most: the largest quality (0: it has none); video: it ends, after so many
  * rounds. WebP's 100 is another way of writing, without loss, that a video does
- * not know.
+ * not know. D475 (the owner, 2027-01-01): the list says which ones AstroBin
+ * takes.
  */
 var MLR_ANIM_FORMATS = [ { key: "webp", text: "Animated WebP", extension: ".webp", most: 100, video: false },
-                         { key: "gif", text: "Animated GIF", extension: ".gif", most: 0, video: false },
-                         { key: "webm", text: "WebM video", extension: ".webm", most: 99, video: true } ];
+                         { key: "gif", text: "Animated GIF (AstroBin)", extension: ".gif", most: 0, video: false },
+                         { key: "webm", text: "WebM video (AstroBin)", extension: ".webm", most: 99, video: true } ];
 
 /*
  * A frame of a source, with its caption; seconds and stretch null: as set for

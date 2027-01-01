@@ -187,6 +187,15 @@ function Synthetic()
       Assert( d.pictures.length === 2, "the pictures" );
       d.m_Closing();
       Settings.remove( MLRPersistenceKey( "Compare/State" ) );
+      // D474: one tool alone is named in its list; D475: the formats that AstroBin takes
+      MLR_STAR_TOOLS.push( { name: "OnlyStars", model: false, here: () => true, make: () => null } );
+      const e = new MLRCompareDialog( { auto: false } );
+      MLR_STAR_TOOLS.pop();
+      Assert( e.starToolCombo.numberOfItems === 1 && e.starToolCombo.itemText( 0 ) === "OnlyStars" && e.session.starTool === "OnlyStars", "one tool" );
+      const formats = [ 0, 1, 2 ].map( k => e.formatCombo.itemText( k ) );
+      Assert( formats.join() === "Animated WebP,Animated GIF (AstroBin),WebM video (AstroBin)", formats.join() );
+      e.m_Closing();
+      Settings.remove( MLRPersistenceKey( "Compare/State" ) );
       return "installed here: " + (real.filter( t => t.here() ).map( t => t.name ).join( ", " ) || "none");
    } );
    MLR_STAR_TOOLS.push( Tool( "TestStars" ), Tool( "OtherStars" ) );
@@ -1110,12 +1119,17 @@ function Synthetic()
    } );
    Check( "shown, the window looks at the images by itself; a change shows after its pause", () =>
    {
+      // D474: a tool is named in the window when it is the only one too
+      // (visible is false for all controls of a window that is not shown)
+      const other = MLR_STAR_TOOLS.pop();
       const d = new MLRCompareDialog();
+      MLR_STAR_TOOLS.push( other );
       d.show();
       const T = new ElapsedTime;
       while ( T.value < 10 && !d.started )
          CoreApplication.processEvents();
       Assert( d.started && d.session.images.length === 6 && d.imageTree.numberOfChildren === 6, "not started" );
+      Assert( d.starToolCombo.visible && d.starToolCombo.numberOfItems === 1, "the only star removal tool is not shown" );
       d.addImages( [ "ba_before", "ba_after" ] );
       while ( T.value < 20 && d.pictures.length === 0 )
          CoreApplication.processEvents();

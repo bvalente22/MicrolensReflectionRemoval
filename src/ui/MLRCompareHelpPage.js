@@ -74,12 +74,13 @@ var MLR_ANIM_HELP_PAGE = [
    "bottom. Untick <b>Show the name in the frames</b> if you do not want names in the picture.</li><li><b>To show only a ",
    "part of the images,</b> drag a rectangle over the preview. Every frame is cut to it. <b>Whole image</b> takes it back. ",
    "A part around the star usually shows a correction much better than the whole field.</li></ol><h3>4. ",
-   "Output</h3><ol><li><b>Choose the format:</b> <b>Animated WebP</b> for web pages, <b>Animated GIF</b> where WebP is not ",
-   "taken, <b>WebM video</b> where a site takes videos. AstroBin, for example, lists GIF and WebM among the files it takes, ",
-   "but not WebP.</li><li><b>Set the longest side</b> of the picture in pixels. 1200 suits most web ",
-   "pages.</li><li><b>Choose the folder</b> and the file's name, and press <b>Create</b>. With <b>Open the folder when ",
-   "done</b> ticked, the folder opens with the new file in it. The window stays open, so you can change something and write ",
-   "another file.</li></ol></body></html>"
+   "Output</h3><ol><li><b>Choose the format:</b> <b>Animated WebP</b> for web pages, <b>Animated GIF (AstroBin)</b> where ",
+   "WebP is not taken, <b>WebM video (AstroBin)</b> where a site takes videos. For AstroBin choose one of the two that have ",
+   "its name: the animated GIF, which repeats without end, or the WebM video, which has better colours and a smaller file ",
+   "but ends after its rounds. AstroBin does not list WebP among the files it takes.</li><li><b>Set the longest side</b> of ",
+   "the picture in pixels. 1200 suits most web pages.</li><li><b>Choose the folder</b> and the file's name, and press ",
+   "<b>Create</b>. With <b>Open the folder when done</b> ticked, the folder opens with the new file in it. The window stays ",
+   "open, so you can change something and write another file.</li></ol></body></html>"
    // the end of the page
 ].join( "" );
 

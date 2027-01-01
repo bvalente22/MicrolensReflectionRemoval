@@ -47,7 +47,7 @@ Open the images you want to compare: for a correction, the original and the corr
 
 ### 4. Output
 
-1. **Choose the format:** **Animated WebP** for web pages, **Animated GIF** where WebP is not taken, **WebM video** where a site takes videos. AstroBin, for example, lists GIF and WebM among the files it takes, but not WebP.
+1. **Choose the format:** **Animated WebP** for web pages, **Animated GIF (AstroBin)** where WebP is not taken, **WebM video (AstroBin)** where a site takes videos. For AstroBin choose one of the two that have its name: the animated GIF, which repeats without end, or the WebM video, which has better colours and a smaller file but ends after its rounds. AstroBin does not list WebP among the files it takes.
 2. **Set the longest side** of the picture in pixels. 1200 suits most web pages.
 3. **Choose the folder** and the file's name, and press **Create**. With **Open the folder when done** ticked, the folder opens with the new file in it. The window stays open, so you can change something and write another file.
 
@@ -82,7 +82,7 @@ The list shows the images that are open in PixInsight, with their size and kind.
 - **Seconds per frame:** from 0.05 to 60.
 - **This one:** a time of its own for the selected frames. Untick it to give them the time of all frames again.
 - **Its stretch:** how the selected frames are brightened, whatever step 3 says. Choose from the list, or move the slider for an amount of its own. **PI Stretch** works here for a stretched image too. For a correction, **None** shows its light evenly from black to white, and the more you give, the more its faint parts are lifted. **As set in 3 Look**, or a double-click on the slider, takes the frame's own stretch away again.
-- **Starless:** shows the selected frames without their stars. The script uses the same tools as MicroLensReflection Removal: StarXTerminator, StarNet2 or MLStarExtraction. When more than one of them is installed, a list beside the box offers the choice, for all frames. The tool works on a copy of the image, once for each image, and your images keep their stars. The brightness stays as it was, so only the stars go. What a tool leaves of a very bright star stays in the picture. A correction needs no star removal, because the stars are the same before and after and cancel: the box does nothing for it.
+- **Starless:** shows the selected frames without their stars. The script uses the same tools as MicroLensReflection Removal: StarXTerminator, StarNet2 or MLStarExtraction. The list beside the box shows the ones that are installed in PixInsight and offers the choice, for all frames. When one that you have is missing there, install its module again in PixInsight (**Process > Modules > Install Modules**) and restart PixInsight: an update of PixInsight can leave modules out. The tool works on a copy of the image, once for each image, and your images keep their stars. The brightness stays as it was, so only the stars go. What a tool leaves of a very bright star stays in the picture. A correction needs no star removal, because the stars are the same before and after and cancel: the box does nothing for it.
 - **Contrast:** makes faint reflections stand out in the selected frames, as **Contrast** does in MicroLensReflection Removal. The slider beside it goes from gentle to extreme; a double-click returns it to 50.
   - The sky, the nebula's glow and the star's glow become mid-grey, and the grain is smoothed. **Lighter** than that is light that is still there, **darker** means that too much was taken out. A reflection that was corrected well is gone in the frame after the correction.
   - Images that show the same picture are measured together, on the corrected one, as long as **Same stretch for images alike** is ticked in step 3. So before and after differ only by what was corrected. For that, put both into the animation, also when only one of them has the contrast. An image alone works too, but its own reflections then count as background in part, and stand out less.
@@ -110,8 +110,8 @@ The list shows the images that are open in PixInsight, with their size and kind.
 ### The output
 
 - **Animated WebP** files are small and in full colour, and every current web browser shows them. With **Quality** at 100 every pixel is kept exactly.
-- **Animated GIF** files work everywhere, also in old programs and forums. They hold at most 255 colours, so smooth colours are made of fine dots, and the files are larger. Grey images look the same as in WebP.
-- **WebM video** files are small and in full colour too, for sites that take videos; current web browsers play them. A video ends, unless the player starts it again: **Rounds** says how often all frames are shown before that, from 1 to 100. The time of each frame is kept to a twentieth of a second.
+- **Animated GIF (AstroBin)** files work everywhere, also in old programs and forums. They hold at most 255 colours, so smooth colours are made of fine dots, and the files are larger. Grey images look the same as in WebP.
+- **WebM video (AstroBin)** files are small and in full colour too, for sites that take videos; current web browsers play them. A video ends, unless the player starts it again: **Rounds** says how often all frames are shown before that, from 1 to 100. The time of each frame is kept to a twentieth of a second.
 - **Quality:** for WebP and WebM, from 1 to 100. Lower values make smaller files, and 90 is hard to tell from 100.
 - **Longest side:** from 100 to 4000 pixels. Images are made smaller for it, but never larger.
 - **Images of different sizes:** the picture is as wide as the widest image and as high as the highest one. Smaller images lie in its middle, not enlarged, and the space around them is black.
@@ -148,4 +148,4 @@ What you set is kept for the next time, also the folder. The frames and **Previe
 - **The images are not aligned.** Before and after must show the same part of the sky in the same place. Register them first if they do not.
 - **Only whole images are listed,** no previews. Drag a rectangle over the picture for a part.
 - **The open images are read when the window opens.** To add one that you open later, close the window and start the script again.
-- **An animated picture has no pause button.** For long sequences choose **WebM video**.
+- **An animated picture has no pause button.** For long sequences choose **WebM video (AstroBin)**.

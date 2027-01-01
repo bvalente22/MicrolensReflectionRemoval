@@ -823,7 +823,7 @@ function MLRTestDialogScene( entry, screenshots )
          dlg.trainCombo.currentItem = k;
          dlg.trainCombo.onItemSelected( k );
          MLRTestAssert( dlg.obstructionEdit.enabled && dlg.obstructionEdit.edit.text === "39", "back: " + dlg.obstructionEdit.edit.text );
-         MLRTestAssert( dlg.trainNote.text === "Detect again" && /Detect again/.test( dlg.statusLabel.text ), "pending: " + dlg.trainNote.text );
+         MLRTestAssert( dlg.trainNote.text === "changed" && /Detect again/.test( dlg.statusLabel.text ), "pending: " + dlg.trainNote.text );
          if ( settingsName !== null )
             MLRTestAssert( MLRPersistenceTrain( settingsName ) === "cdk20", "remembered" );
          // a typed obstruction over it, then Profile again
@@ -3775,9 +3775,11 @@ function MLRTestDialogScene( entry, screenshots )
          dlg.folds.missing.section.show();
          Layout();
          Check( "panel", dlg.panel );
-         for ( const [ b, line ] of [ [ dlg.logButton, dlg.logLine ], [ dlg.othersButton, dlg.othersLine ] ] )
-            if ( line.localToControl( dlg.panel, 0, 0 ).x < b.localToControl( dlg.panel, 0, 0 ).x + b.width )
-               bad.push( "the words over '" + b.text + "'" );
+         if ( dlg.logLine.localToControl( dlg.panel, 0, 0 ).x < dlg.logButton.localToControl( dlg.panel, 0, 0 ).x + dlg.logButton.width )
+            bad.push( "the words over '" + dlg.logButton.text + "'" );
+         // D469: these have a line of their own under the button
+         if ( dlg.othersLine.localToControl( dlg.panel, 0, 0 ).y < dlg.othersButton.localToControl( dlg.panel, 0, 0 ).y + dlg.othersButton.height )
+            bad.push( "the words over '" + dlg.othersButton.text + "'" );
          for ( const [ fold, section ] of [ [ "Vanes", dlg.folds.vanes.section ], [ "Background Floor", dlg.folds.floor.section ],
                                             [ "Adjust", dlg.folds.adjust.section ], [ "Reflections", R.section ],
                                             [ "Geometry", G.section ] ] )
@@ -3935,7 +3937,7 @@ function MLRTestDialogScene( entry, screenshots )
          const editShot = unsavedShot + "; " + MLRTestScreenshot( pd, "profiles-edit" );
          pd.hide();
          dlg.profilesChanged();
-         MLRTestAssert( dlg.trainNote.text === "Detect again" && Math.abs( dlg.obstructionEdit.value - 47 ) < 0.5, "the edited telescope in use: " + dlg.trainNote.text );
+         MLRTestAssert( dlg.trainNote.text === "changed" && Math.abs( dlg.obstructionEdit.value - 47 ) < 0.5, "the edited telescope in use: " + dlg.trainNote.text );
          // D287: the Save window: the vanes offered, changed by hand, and none
          const offered = { "": { vanes: true, anglesDeg: [ 40, 129.5 ], from: "hand" }, [t.id]: { vanes: true, anglesDeg: [], from: "none" } };
          const sd = new MLRSaveProfileDialog( { trains: [ e ], matchedId: null, matchedHow: "", key, filterText: "Filter HA", lines: [ "x" ], notes: [],
@@ -7589,7 +7591,7 @@ function MLRTestAids( entry )
    let dlg = null;
    try
    {
-      MLRTestCheck( "aids (D303): with no star removal tool Starless is greyed and its tooltip says what it needs; with one it is greyed until there is a picture; with two there is a choice", () =>
+      MLRTestCheck( "aids (D303): with no star removal tool Starless is greyed and its tooltip says what it needs; with one it is greyed until there is a picture, and the tool is named (D474); with two there is a choice", () =>
       {
          const d0 = new MLRDialog( w.mainView, { plan: Object.assign( {}, planOptions ), autoDetect: false, rememberFocal: false } );
          MLRTestAssert( d0.starTools.length === 0 && !d0.starlessCheck.enabled && !d0.starToolCombo.visible &&
@@ -7598,7 +7600,7 @@ function MLRTestAids( entry )
          d0.onClose();
          MLR_STAR_TOOLS.push( Tool( "TestStars" ) );
          const d1 = new MLRDialog( w.mainView, { plan: Object.assign( {}, planOptions ), autoDetect: false, rememberFocal: false } );
-         MLRTestAssert( d1.starTools.join() === "TestStars" && !d1.starlessCheck.enabled && !d1.starToolCombo.visible &&
+         MLRTestAssert( d1.starTools.join() === "TestStars" && !d1.starlessCheck.enabled && d1.starToolCombo.numberOfItems === 1 && d1.starToolCombo.itemText( 0 ) === "TestStars" &&
                         d1.starlessCheck.toolTip === MLRTip( MLR_DIALOG_STARLESS_TIP ), "one tool, no picture yet" );
          d1.onClose();
          MLR_STAR_TOOLS.push( Tool( "OtherStars" ) );
@@ -8928,7 +8930,7 @@ function MLRTestAutoEdges( entry, half )
             const k = d.trainIds.indexOf( "cdk20" );
             d.trainCombo.currentItem = k;
             d.trainCombo.onItemSelected( k );
-            MLRTestAssert( d.session.options.plan.trainId === "cdk20" && Kind( d ) === "profile" && d.trainCombo.currentItem === k && d.trainNote.text === "Detect again",
+            MLRTestAssert( d.session.options.plan.trainId === "cdk20" && Kind( d ) === "profile" && d.trainCombo.currentItem === k && d.trainNote.text === "changed",
                            "chosen: " + d.session.options.plan.trainId + ", " + Kind( d ) + ", " + d.trainNote.text );
          }
          finally

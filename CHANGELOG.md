@@ -4,6 +4,17 @@ All notable changes to this project are documented here. The format follows [Kee
 
 Every copy that is handed out has the next number: 1.0.0, 1.0.1, 1.0.2. The number is in the title of the tool's window and beside the buttons at its bottom.
 
+## [1.0.45] - 2027-01-01
+
+### Changed
+
+- **The star removal tool is always named beside Starless** (D474), in this script and in MLR Compare. The list was hidden when PixInsight offered only one tool, so nobody could see which one ran or that another was missing. Its tooltip says what to do when StarXTerminator, StarNet2 or MLStarExtraction is missing although you have it: install its module again with **Process > Modules > Install Modules**, as an update of PixInsight can leave modules out.
+- **MLR Compare marks the formats that AstroBin takes** (D475): **Animated GIF (AstroBin)** and **WebM video (AstroBin)**. AstroBin does not list WebP among the files it takes.
+
+### Fixed
+
+- **A long name in the Profile list was cut** at its end by the telescope's type that 1.0.44 added. The note beside the list is shorter now: "changed" in place of "Detect again", until you press **Detect again**.
+
 ## [1.0.44] - 2027-01-01
 
 ### Added
