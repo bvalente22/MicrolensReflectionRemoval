@@ -67,6 +67,8 @@
 #define MLR_OTHERSKY_CUT_WIDTH    15      // cells
 #define MLR_OTHERSKY_CLOSE        0.1     // two lines nearer than this share of the wavelength are too close
 #define MLR_OTHERSKY_LOW          0.01    // the sky is counted from this quantile of it
+#define MLR_OTHERSKY_LIKE         0.1     // D469: a picture less like the image than this tells nothing of its nebula
+#define MLR_OTHERSKY_LIKE_CUT     4       // what stands out more (times the usual size) is cut: stars, a galaxy
 #define MLR_PICTURE_STEP          16      // cells between the places whose sky coordinates are worked out
 #define MLR_PICTURE_MEDIAN        15      // cells, at least: a star stands out of the median over so many
 #define MLR_PICTURE_MEDIAN_PIXELS 5       // and at least so many of the picture's pixels
@@ -736,6 +738,57 @@ function MLRSkyFromOthers( target, others, width, height, options )
    for ( let q = 0; q < n; ++q )
       out[q] = sky[q] - low;
    return out;
+}
+
+/*
+ * D469 (design 7.112): how alike two maps of cells are: the correlation of
+ * their structures between 3 and 31 cells, what stands out of them cut. R93:
+ * 0.3 to 0.9 for a picture that shows the image's nebula, 0.01 to 0.2 for the
+ * near infrared plate, the warm dust or a line the nebula does not shine in,
+ * about 0 for another part of the sky.
+ */
+function MLRSkyLikeness( a, b, width, height )
+{
+   const n = width*height;
+   const some = [];
+   const Shown = c =>
+   {
+      const fine = MLRSkyBox( new Float64Array( c ), width, height, 3, true );
+      const wide = MLRSkyBox( new Float64Array( c ), width, height, 31, true );
+      some.length = 0;
+      for ( let q = 0; q < n; ++q )
+      {
+         fine[q] -= wide[q];
+         if ( q % 7 === 0 && a[q] > 0 && b[q] > 0 )
+            some.push( Math.abs( fine[q] ) );
+      }
+      const most = (some.length > 0) ? MLR_OTHERSKY_LIKE_CUT*1.4826*MLRMedian( some ) : 0;
+      for ( let q = 0; q < n; ++q )
+         fine[q] = Math.max( -most, Math.min( most, fine[q] ) );
+      return fine;
+   };
+   const x = Shown( a );
+   const y = Shown( b );
+   let count = 0;
+   let sx = 0;
+   let sy = 0;
+   let xx = 0;
+   let yy = 0;
+   let xy = 0;
+   for ( let q = 0; q < n; ++q )
+      if ( a[q] > 0 && b[q] > 0 )
+      {
+         ++count;
+         sx += x[q];
+         sy += y[q];
+         xx += x[q]*x[q];
+         yy += y[q]*y[q];
+         xy += x[q]*y[q];
+      }
+   if ( count === 0 )
+      return 0;
+   const v = (xx - sx*sx/count)*(yy - sy*sy/count);
+   return (v > 0) ? (xy - sx*sy/count)/Math.sqrt( v ) : 0;
 }
 
 /*

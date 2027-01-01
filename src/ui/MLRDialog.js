@@ -395,11 +395,15 @@ var MLR_DIALOG_STARLESS_NONE_TIP = "Hides the stars in the preview. It needs Sta
 var MLR_DIALOG_STARTOOL_TIP = "The star removal tool that Starless uses.";
 var MLR_DIALOG_NEBULA_TIP = "Hide the nebula that this image shares with the other filters, so the reflections in front of it " +
    "are easy to see. It needs Other filters, chosen before the detection. Display only: your image keeps its nebula.";
-var MLR_DIALOG_OTHERS_TIP = "Choose masters of this same target taken through other filters, open in PixInsight and registered " +
-   "to this image, or pictures of this field by another telescope or a public survey, plate solved. The nebula they share with it " +
-   "is set aside while the reflections are looked for and measured, which finds " +
-   "and fits faint reflections in front of a bright nebula. The nebula stays in the corrected image. Press Detect again " +
-   "afterwards. The first detection takes longer: a star removal tool, when one is installed, runs once on a copy of each image.";
+var MLR_DIALOG_OTHERS_TIP = "Shows which pictures tell nebula from reflections, and lets you change them: your open masters of this " +
+   "target taken through other filters, and public survey pictures of the field. The tool ticks those that help.\n\nThe nebula they share " +
+   "with this image is set aside while the reflections are looked for and measured, which finds and fits faint reflections in front " +
+   "of a bright nebula. The nebula stays in the corrected image. The first detection takes longer: a star removal tool, when one is " +
+   "installed, runs once on a copy of each picture.";
+
+// D469 (design 7.112): what the first detection of a session uses: the open
+// images that the tool chooses itself (the PixInsight tests: none)
+var MLR_OTHERS_AUTO_DEFAULT = true;
 // D438: receiver: MLRSurveyReceiver() of the source that is set
 var MLRDialogSurveysTip = receiver =>
    "Get pictures of this field from public sky surveys when they can help, with no question. They show " +
@@ -625,6 +629,8 @@ var MLRDialog = class extends Dialog
                                              log: o.log, adjust: null } );
       const image = this.session.view.image;
       this.isColor = image.numberOfChannels >= 3;
+      // D469: what the last detection's pictures were asked with
+      this.m_OthersAsked = null;
       this.m_Build( view, image );
 
       // timers (design 7.15): a draft render while a control moves (D302: at
@@ -962,6 +968,8 @@ var MLRDialog = class extends Dialog
       aidsLabel.textAlignment = TextAlign_Left|TextAlign_VertCenter;
       aidsSizer.add( aidsLabel );
       this.starTools = MLRStarTools();
+      if ( MLR_OTHERS_AUTO_DEFAULT && (this.session.options.plan.others === undefined || this.session.options.plan.others === null) )
+         this.session.options.plan.others = { auto: true, tool: this.starTools[0] || "" };
       this.starlessCheck = new CheckBox( this );
       this.starlessCheck.text = "Starless";
       this.starlessCheck.checked = false;
@@ -1338,22 +1346,27 @@ var MLRDialog = class extends Dialog
       };
       MLRFitButtonWidth( this.othersButton );
       othersRow.add( this.othersButton );
+      othersRow.addStretch();
+      this.othersResetButton = new PushButton( setUp );
+      this.othersResetButton.text = "Reset";
+      this.othersResetButton.toolTip = MLRTip( "Let the tool choose the pictures again, as at first. Press Detect again afterwards." );
+      this.othersResetButton.enabled = false;
+      this.othersResetButton.onClick = function()
+      {
+         self.resetOthers();
+      };
+      othersRow.add( this.othersResetButton );
+      setUp.sizer.add( othersRow );
+      // (D469: who chose and what, in a row of its own)
+      const othersLineRow = new HorizontalSizer;
+      othersLineRow.addUnscaledSpacing( rowLabelWidth + this.logicalPixelsToPhysical( 6 ) );
       this.othersLine = new Label( setUp );
       this.othersLine.text = "";
       this.othersLine.textAlignment = TextAlign_Left|TextAlign_VertCenter;
-      this.othersLine.toolTip = MLRTip( "The images the nebula is worked out from." );
+      this.othersLine.toolTip = MLRTip( "The pictures the nebula is worked out from." );
       this.othersLine.setMinWidth( 1 );
-      othersRow.add( this.othersLine, 100 );
-      this.othersForgetButton = new PushButton( setUp );
-      this.othersForgetButton.text = "Forget";
-      this.othersForgetButton.toolTip = MLRTip( "Stop using the other filters. Press Detect again afterwards." );
-      this.othersForgetButton.enabled = false;
-      this.othersForgetButton.onClick = function()
-      {
-         self.forgetOthers();
-      };
-      othersRow.add( this.othersForgetButton );
-      setUp.sizer.add( othersRow );
+      othersLineRow.add( this.othersLine, 100 );
+      setUp.sizer.add( othersLineRow );
       // D340: the survey pictures without being asked for
       const surveysRow = new HorizontalSizer;
       surveysRow.addUnscaledSpacing( rowLabelWidth + this.logicalPixelsToPhysical( 6 ) );
@@ -1521,7 +1534,7 @@ var MLRDialog = class extends Dialog
          missing.sizer.add( row );
       };
       Try( "1", null, "Press Details, under the picture: what does it say?" );
-      Try( "2", null, "Choose the other filters in step 1, then Detect again." );
+      Try( "2", null, "Open the other filters' masters, then Detect again." );
       // M11g (design 7.28, D136): areas left out of the search (Alt + Shift
       // + drag, or Leave out area), and the automatic area's tick box
       const leave = new HorizontalSizer;
@@ -2664,7 +2677,6 @@ var MLRDialog = class extends Dialog
       if ( this.othersButton !== undefined )
       {
          this.othersButton.enabled = !this.busy;
-         this.surveysCheck.enabled = !this.busy;
          this.m_ShowOthers();
          this.m_ShowSurveys();
       }
@@ -2684,8 +2696,9 @@ var MLRDialog = class extends Dialog
    {
       const plan = this.session.options.plan;
       const sky = this.session.sky;
-      const now = ((plan.others !== undefined && plan.others !== null) ? plan.others.views : [])
-                  .concat( (sky !== null && sky !== undefined) ? sky.used.filter( q => q.survey !== true ).map( q => q.id ) : [] );
+      const now = ((plan.others !== undefined && plan.others !== null && Array.isArray( plan.others.views )) ? plan.others.views : [])
+                  .concat( (sky !== null && sky !== undefined) ? sky.used.filter( q => q.survey !== true ).map( q => q.id ) : [] )
+                  .concat( (this.session.judged || []).filter( q => !q.survey ).map( q => q.id ) );
       for ( const id of now )
          if ( this.m_OtherNames.indexOf( id ) < 0 )
             this.m_OtherNames.push( id );
@@ -2711,7 +2724,7 @@ var MLRDialog = class extends Dialog
    m_OthersUsed( sky, nothing )
    {
       if ( sky !== null && sky !== undefined && (sky.used.length > 0 || sky.notes.length > 0) )
-         return sky.notes.map( t => "Other filters: " + t + "." ).concat( (sky.less !== null) ?
+         return sky.notes.map( t => "Other filters: " + t + "." ).concat( this.m_OthersLeftOut(), (sky.less !== null) ?
                 [ "The nebula was worked out from " + MLROtherFilterNames( sky ) + " and set aside while the pattern was measured." ]
                    // D321
                    .concat( (MLROtherFilterCleanText( sky ) !== "") ? [ MLROtherFilterCleanText( sky ).replace( /^./, c => c.toUpperCase() ) + "." ] : [] ) : [] );
@@ -2719,6 +2732,18 @@ var MLRDialog = class extends Dialog
          return [ "A bright nebula can hide the reflections. If the other open images show this target through other filters, choose " +
                   "them under Other filters and press Detect again." ];
       return [];
+   }
+
+   /*
+    * D469: what the tool left out by itself, and why: [ line ].
+    */
+   m_OthersLeftOut()
+   {
+      const out = (this.session.judged || []).filter( q => !q.used );
+      const Name = q => q.survey ? MLRSurveyTitle( q.of ) : q.id;
+      const none = out.filter( q => q.why === "" ).map( Name );
+      return out.filter( q => q.why !== "" ).map( q => "Left out: " + Name( q ) + ", as " + q.why + "." )
+             .concat( (none.length > 0) ? [ "Left out, as " + ((none.length > 1) ? "they do" : "it does") + " not show this nebula: " + none.join( ", " ) + "." ] : [] );
    }
 
    /*
@@ -3227,7 +3252,7 @@ var MLRDialog = class extends Dialog
       const info = this.m_DetectInfo || {};
       this.runLog.finish( () => MLRRunRecordDetect( {
          how, ok, seconds: Math.round( 100*seconds )/100, cancelled: info.cancelled === true, error: info.error,
-         problems: info.problems, plan: s.plan, planOptions: s.options.plan, timings: s.timings, surveys: s.surveys, solved: s.solved,
+         problems: info.problems, plan: s.plan, planOptions: s.options.plan, timings: s.timings, surveys: s.surveys, judged: s.judged, solved: s.solved,
          found: ok ? this.runLog.found( s.result, s.plan, true ) : null, kept: info.kept } ), this.adjust );
    }
 
@@ -3253,6 +3278,7 @@ var MLRDialog = class extends Dialog
       if ( this.m_Detections > 1 )
          this.backNote = "";
       this.m_PlanSurveys();
+      this.m_OthersAsked = this.m_OthersText();
       this.m_DetectedPlan = this.m_PlanTexts();
       // M11g (D140): the focal ratio asked once, before the first search
       this.m_AskFocalRatio();
@@ -3281,7 +3307,7 @@ var MLRDialog = class extends Dialog
       this.session.options.stacksOf = this.adjust;
       this.session.options.progress = function( stage, done, total )
       {
-         self.stage = { stage, done, total, second: (self.session.surveys !== null && self.session.surveys !== undefined) ? self.session.surveys.second : "" };
+         self.stage = { stage, done, total, second: self.session.second || "" };
          hook.label = "";
          hook.force = true;
          hook();
@@ -3588,36 +3614,61 @@ var MLRDialog = class extends Dialog
    }
 
    /*
-    * D313: Choose images... of the Other filters row. ids: given instead of
-    * asked (the tests). They go into the plan options of the next detection
-    * with the star removal tool that Starless uses ("": none installed).
-    * Returns the ids chosen, or null.
+    * D469 (design 7.112): the plan option others while nobody has chosen: the
+    * tool's own choice, with the star removal tool that Starless uses ("":
+    * none installed).
     */
-   chooseOthers( ids )
+   m_OthersAuto()
    {
-      const plan = this.session.options.plan;
-      const chosen = (plan.others !== undefined && plan.others !== null) ? plan.others.views : [];
-      const views = (ids !== undefined) ? ids : MLRAskFilters( this.session.view, chosen, () => this.clearSurveys() );
-      if ( views === null || views.length === 0 )
-         return null;
-      plan.others = { views: views.slice(), tool: this.starTools[this.starToolCombo.currentItem] || "" };
-      this.lastSetUp.forgotten = false;
-      this.m_ShowOthers();
-      this.statusLabel.text = "Other filters chosen: press Detect again to use them.";
-      return plan.others.views;
+      return { auto: true, tool: this.starTools[this.starToolCombo.currentItem] || "" };
    }
 
    /*
-    * Forget: the next detection runs on the image as it is.
+    * Whether the pictures were chosen by hand.
     */
-   forgetOthers()
+   othersByHand()
    {
-      delete this.session.options.plan.others;
-      this.lastSetUp.forgotten = true;
-      this.lastSetUp.out = [];
-      this.lastSetUp.release();
+      const o = this.session.options.plan.others;
+      return o !== undefined && o !== null && o.auto !== true;
+   }
+
+   /*
+    * D313, D469: Choose images... of the Other filters row. choice: given
+    * instead of asked (the tests): { auto: true }, or { views, pictures (left
+    * out: the box for the survey pictures rules) }, or the ids of views alone. It
+    * goes into the plan options of the next detection. Returns the plan option,
+    * or null.
+    */
+   chooseOthers( choice )
+   {
+      const plan = this.session.options.plan;
+      const own = this.othersByHand() ? plan.others : null;
+      let c = choice;
+      if ( c === undefined )
+         c = MLRAskFilters( this.session.view, (own !== null) ? { views: own.views, pictures: own.pictures } : null,
+                            { judged: this.session.judged || null, auto: this.surveysCheck.checked, clear: () => this.clearSurveys() } );
+      else if ( Array.isArray( c ) )
+         c = (c.length > 0) ? { views: c } : null;
+      if ( c === null )
+         return null;
+      plan.others = (c.auto === true) ? this.m_OthersAuto() :
+                    Object.assign( { views: c.views.slice(), tool: this.m_OthersAuto().tool }, Array.isArray( c.pictures ) ? { pictures: c.pictures.slice() } : {} );
+      this.lastSetUp.forgotten = false;
       this.m_ShowOthers();
-      this.statusLabel.text = "Other filters forgotten: press Detect again.";
+      this.statusLabel.text = (c.auto === true && this.m_OthersText() === this.m_OthersAsked) ? "The tool goes on choosing the pictures itself." :
+                              "Other pictures chosen: press Detect again to use them.";
+      return plan.others;
+   }
+
+   /*
+    * D469 (the owner, 2026-12-31; Forget before): the tool chooses again.
+    */
+   resetOthers()
+   {
+      this.session.options.plan.others = this.m_OthersAuto();
+      this.lastSetUp.out = [];
+      this.m_ShowOthers();
+      this.statusLabel.text = "The tool chooses the other pictures again: press Detect again.";
    }
 
    /*
@@ -3633,12 +3684,8 @@ var MLRDialog = class extends Dialog
       const q = MLRClearPictures( this.session.view.window );
       MLRAutoSurveysForget();
       const plan = this.session.options.plan;
-      if ( plan.others !== undefined && plan.others !== null )
-      {
+      if ( this.othersByHand() )
          plan.others.views = plan.others.views.filter( id => q.ids.indexOf( id ) < 0 );
-         if ( plan.others.views.length === 0 )
-            delete plan.others;
-      }
       this.lastSetUp.before = this.lastSetUp.before.filter( e => !MLRIsKeptPictureFile( e.file ) );
       this.m_ShowOthers();
       this.m_ShowSurveys();
@@ -3682,32 +3729,97 @@ var MLRDialog = class extends Dialog
    m_PlanSurveys()
    {
       const plan = this.session.options.plan;
+      const tool = this.starTools[this.starToolCombo.currentItem] || "";
       if ( this.surveysCheck.checked )
-         plan.surveys = { tool: this.starTools[this.starToolCombo.currentItem] || "" };
+         plan.surveys = { tool };
       else
          delete plan.surveys;
+      // (D469: with the tool that is set now)
+      if ( plan.others !== undefined && plan.others !== null )
+         plan.others.tool = tool;
    }
 
    /*
-    * The row's line: the images chosen, or how many could be.
+    * Which pictures the next detection asks for, as a text to compare.
+    */
+   m_OthersText()
+   {
+      const plan = this.session.options.plan;
+      return JSON.stringify( [ MLROthersParameterText( plan ), this.othersByHand() ? plan.others.views : this.m_OthersLikely() ] );
+   }
+
+   /*
+    * The row's line: who chose, and which pictures are used; after a detection
+    * with the tool's own choice, what that detection used.
     */
    m_ShowOthers()
    {
       const o = this.session.options.plan.others;
-      const has = o !== undefined && o !== null && o.views.length > 0;
-      this.othersForgetButton.enabled = has && !this.busy;
+      const byHand = this.othersByHand();
+      const sky = this.session.sky;
+      this.othersResetButton.enabled = byHand && !this.busy;
+      // (the pictures chosen by hand count, not the box)
+      const ruled = byHand && Array.isArray( o.pictures );
+      this.surveysCheck.enabled = !this.busy && !ruled;
       // D365: those of the last session that do not serve here
       const out = this.lastSetUp.out.map( t => "\nLeft out, " + t + "." ).join( "" );
-      if ( has )
+      const Surveys = ids => ids.map( id => MLRSurveyTitle( id ) );
+      let views = [];
+      let pictures = [];
+      let text = "";
+      let tip = "";
+      if ( byHand )
       {
-         this.othersLine.text = MLRDialogOthersLine( o.views );
-         this.othersLine.toolTip = MLRTip( "The nebula is worked out from " + o.views.join( ", " ) + "." + out );
-         return;
+         views = o.views;
+         pictures = ruled ? Surveys( o.pictures ) : [];
+         text = MLRDialogOthersLine( views, pictures.length );
+         tip = (views.length + pictures.length > 0) ? "You chose: " + views.concat( pictures ).join( ", " ) + "." :
+               "You chose none: the pattern is measured on the image as it is.";
       }
-      const n = this.othersOpen();
-      this.othersLine.text = (n > 0) ? n + " can be used" : "";
-      this.othersLine.toolTip = MLRTip( ((n > 0) ? n + " open image" + ((n > 1) ? "s" : "") + " can be used here. " : "") +
-                                "Nothing is chosen: the pattern is measured on the image as it is." + out );
+      else if ( this.detected && this.session.judged !== undefined && this.session.judged !== null && this.m_OthersText() === this.m_OthersAsked )
+      {
+         const used = (sky !== null && sky !== undefined && sky.less !== null) ? this.session.judged.filter( q => q.used ) : [];
+         views = used.filter( q => !q.survey ).map( q => q.id );
+         pictures = Surveys( used.filter( q => q.survey ).map( q => q.of ) );
+         text = (used.length > 0) ? "Automatic: " + MLRDialogOthersLine( views, pictures.length ) : "Automatic: none used";
+         tip = (used.length > 0) ? "The tool chose: " + views.concat( pictures ).join( ", " ) + "." :
+               "The pictures at hand show too little of what this image shows: the pattern was measured on the image as it is.";
+      }
+      else
+      {
+         views = (o !== undefined && o !== null) ? this.m_OthersLikely() : [];
+         const surveys = this.surveysCheck.checked;
+         const n = this.othersOpen();
+         if ( o !== undefined && o !== null )
+         {
+            text = (views.length > 0) ? "Automatic: " + MLRDialogOthersLine( views, 0 ) + (surveys ? ", survey pictures" : "") :
+                   (surveys ? "Automatic: survey pictures" : "Automatic: none open");
+            tip = "The next detection uses " + ((views.length > 0) ? views.join( ", " ) + (surveys ? " and the survey pictures of this field that help" : "") :
+                  (surveys ? "the survey pictures of this field that help" : "the image alone")) + ".";
+         }
+         else
+         {
+            text = (n > 0) ? n + " can be used" : "";
+            tip = ((n > 0) ? n + " open image" + ((n > 1) ? "s" : "") + " can be used here. " : "") + "Nothing is chosen: the pattern is measured on the image as it is.";
+         }
+      }
+      this.othersLine.text = text;
+      this.othersLine.toolTip = MLRTip( tip + out );
+   }
+
+   /*
+    * The open images that the tool chooses by itself.
+    */
+   m_OthersLikely()
+   {
+      try
+      {
+         return MLROtherFiltersAuto( this.session.view );
+      }
+      catch ( x )
+      {
+         return [];
+      }
    }
 
    /*
@@ -7752,12 +7864,16 @@ var MLRDialog = class extends Dialog
       if ( typeof t.others === "string" )
       {
          const x = MLROthersFromText( t.others );
+         const auto = x !== null && x.auto === true;
          const open = MLROtherFilterViews( this.session.view ).filter( q => q.usable ).map( q => q.id );
-         const views = (x !== null) ? x.views.filter( id => open.indexOf( id ) >= 0 ) : [];
-         if ( views.length > 0 )
-            plan.others = { views, tool: (this.starTools.indexOf( x.tool ) >= 0) ? x.tool : (this.starTools[0] || "") };
+         const views = (x !== null && !auto) ? x.views.filter( id => open.indexOf( id ) >= 0 ) : [];
+         const tool = (x !== null && this.starTools.indexOf( x.tool ) >= 0) ? x.tool : (this.starTools[0] || "");
+         if ( auto )
+            plan.others = { auto: true, tool };
+         else if ( views.length > 0 || x !== null && Array.isArray( x.pictures ) )
+            plan.others = Object.assign( { views, tool }, Array.isArray( x.pictures ) ? { pictures: x.pictures } : {} );
          // (D340: a text may hold the survey pictures' switch alone; the box here rules)
-         if ( (x === null) ? MLRSurveysFromText( t.others ) === null : views.length < x.views.length )
+         if ( (x === null) ? MLRSurveysFromText( t.others ) === null : !auto && views.length < x.views.length )
             notes.push( "some of its other filters are not open here: left out" );
       }
       const after = this.m_PlanTexts();
@@ -7871,8 +7987,9 @@ MLRRunLogWrap( MLRDialog.prototype, {
    forgetWBPPLog:            { name: "stackingLog", always: true, info: { op: "forgotten" } },
    // (D313: how many images, never their names)
    chooseOthers:             { name: "otherFilters", always: true,
-                               info: ( d, a, r ) => (r === null || r === undefined) ? false : { op: "chosen", images: r.length } },
-   forgetOthers:             { name: "otherFilters", always: true, info: { op: "forgotten" } },
+                               info: ( d, a, r ) => (r === null || r === undefined) ? false :
+                                                    ((r.auto === true) ? { op: "automatic" } : { op: "chosen", images: r.views.length, pictures: r.pictures }) },
+   resetOthers:              { name: "otherFilters", always: true, info: { op: "automatic" } },
    setSurveys:               { name: "surveys", always: true, info: ( d, a ) => ( { on: a[0] === true } ) },
    clearSurveys:             { name: "surveys", always: true,
                                info: ( d, a, r ) => (r === null || r === undefined) ? false : { op: "cleared", files: r.files, images: r.images } },
@@ -7915,12 +8032,16 @@ function MLRDialogLoadShape( adjust )
 
 /*
  * D313: the Other filters row's line: the images' names, or how many when
- * they are long.
+ * they are long, and (D469) how many survey pictures.
  */
-function MLRDialogOthersLine( ids )
+function MLRDialogOthersLine( ids, pictures )
 {
-   const text = ids.join( ", " );
-   return (text.length <= 34) ? text : ids.length + " images";
+   const n = (pictures > 0) ? pictures : 0;
+   const names = ids.join( ", " );
+   const text = (names.length <= ((n > 0) ? 16 : 34)) ? names : ids.length + " image" + ((ids.length > 1) ? "s" : "");
+   if ( n === 0 )
+      return (ids.length > 0) ? text : "none";
+   return ((ids.length > 0) ? text + ", " : "") + n + " survey picture" + ((n > 1) ? "s" : "");
 }
 
 /*
@@ -8108,7 +8229,7 @@ function MLRDialogStepText( s )
       break;
    }
    // (D340)
-   return "Step " + (index + 1) + " of " + MLR_DIALOG_STEPS.length + ": " + what + (s.second ? " (second look, " + s.second + " survey pictures)" : "");
+   return "Step " + (index + 1) + " of " + MLR_DIALOG_STEPS.length + ": " + what + (s.second ? " (second look, " + s.second + " other pictures)" : "");
 }
 
 /*

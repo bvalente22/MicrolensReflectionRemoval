@@ -603,7 +603,7 @@ Test( "faint stacked reflections (D466): two places the search was not sure of, 
 {
    const scene = Faint( { donut: { fall: 0.8 }, places: [ [ 2, 9, 0.45 ], [ -1.64, -7.36, 0.55 ] ] } );
    const none = Q.MLRNewAdjust( {} );
-   const found = Q.MLRFitFaintStack( scene.maps, scene.result, none, START, Object.assign( { key: "S1", stacking: LOG_OF_TWO }, FAINT ) );
+   const found = Q.MLRFitFaintStack( scene.maps, scene.result, none, [ START ], Object.assign( { key: "S1", stacking: LOG_OF_TWO }, FAINT ) );
    assert.ok( found.found, found.reason );
    const c = found.stack.copies;
    assert.equal( c.length, 2 );
@@ -619,7 +619,7 @@ Test( "faint stacked reflections (D466): two places the search was not sure of, 
 Test( "faint stacked reflections (D466): a single donut with a wide soft edge is not taken for two", () =>
 {
    const scene = Faint( { donut: { fall: 0.8, soft: 0.25 } } );
-   const found = Q.MLRFitFaintStack( scene.maps, scene.result, Q.MLRNewAdjust( {} ), START, Object.assign( { key: "S1", stacking: LOG_OF_TWO }, FAINT ) );
+   const found = Q.MLRFitFaintStack( scene.maps, scene.result, Q.MLRNewAdjust( {} ), [ START ], Object.assign( { key: "S1", stacking: LOG_OF_TWO }, FAINT ) );
    assert.ok( !found.found && found.stack === null, "found" );
    assert.match( found.reason, /^(One place fits|The same places turned)/ );
    assert.match( Q.MLRStackText( Object.assign( {}, found, { edges: false } ) ), /^No stacked reflections: / );

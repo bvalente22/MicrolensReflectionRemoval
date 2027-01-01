@@ -323,6 +323,28 @@ Test( "obstructedVanes, blind: pattern centre within 10 px, K within 1 %, source
    assert.ok( e.K <= 0.01, "K " + e.K );
 }, { slow: true } );
 
+Test( "D470: a second look with rings is for a telescope known to have no hole, or a small one", () =>
+{
+   assert.equal( P.MLRPipelineFilled( { obstruction: 0 } ), true );
+   assert.equal( P.MLRPipelineFilled( { obstruction: 0.2, obstructionUnknown: false } ), true );
+   assert.equal( P.MLRPipelineFilled( { obstruction: 0.45 } ), false );
+   assert.equal( P.MLRPipelineFilled( { obstruction: 0, obstructionUnknown: true } ), false, "rings were laid already" );
+} );
+
+Test( "D470: what the second look finds counts with a refractor's filled discs, and not with a reflector's rings", () =>
+{
+   const Look = name =>
+   {
+      const scene = Scene( name );
+      return P.MLRPipelineWithRings( scene.composite, scene.width, scene.height,
+                                     Object.assign( TrainOptions( scene ), { fitGhost: false, obstruction: 0, vanes: null } ) );
+   };
+   const filled = Look( "window" );
+   assert.ok( filled !== null, "the refractor's pattern" );
+   assert.ok( filled.lattices.every( l => l.epsilon < 0.25 ) );
+   assert.equal( Look( "obstructedVanes" ), null, "a hole of 0.45 is not this telescope's" );
+}, { slow: true } );
+
 // ----------------------------------------------------------------------------
 // Sources without a visible star, several sources, a replaced core
 // ----------------------------------------------------------------------------

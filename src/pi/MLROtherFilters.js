@@ -32,7 +32,10 @@
  *             { less: the channels less the nebula, or null, ... }
  *
  * others is the plan option { views: [ id ], tool: "" or the name of a star
- * removal tool }; it travels with an icon as the parameter "others".
+ * removal tool, pictures: [ id of a survey ] (D469: the survey pictures chosen
+ * by hand; left out: nobody chose any) }, or { auto: true, tool }: the images are
+ * chosen here (MLROtherFiltersAuto()); it travels with an icon as the parameter
+ * "others".
  */
 
 #ifndef __MLROtherFilters_js
@@ -195,6 +198,78 @@ function MLROtherFilterViews( view )
    }
    // those that can be used first (WBPP's crop masks are of another size)
    return out.filter( q => q.usable ).concat( out.filter( q => !q.usable ) );
+}
+
+/*
+ * D469 (design 7.112): why an open image (an entry of MLROtherFilterViews()) is
+ * not used without being asked for, or "": it must show this field through
+ * another filter that is known, or come from another telescope. Not the maps that
+ * WBPP puts beside its masters, and no survey picture (the tool takes these
+ * itself).
+ */
+function MLROtherFilterUnasked( view, q )
+{
+   const other = View.viewById( q.id );
+   if ( !q.usable )
+      return q.reason;
+   if ( MLRIsKeptPictureFile( other.window.filePath ) )
+      return "a survey's picture";
+   if ( /rejection|slope_?map|crop_?mask/i.test( q.id ) )
+      return "a map, not a picture";
+   if ( q.other )
+      return "";
+   if ( q.close )
+      return "too near this image's own colour";
+   return q.known ? MLROtherFilterFieldFault( view, other ) : "its filter is not known";
+}
+
+/*
+ * The ids of the open images that are used without being asked for: of those
+ * taken through one filter a linear one, as WBPP leaves it, else the first.
+ * list: MLROtherFilterViews()'s, where it is known already; each entry gets
+ * unasked, the reason why it is left alone, or "".
+ */
+function MLROtherFiltersAuto( view, list )
+{
+   const all = (list !== undefined) ? list : MLROtherFilterViews( view );
+   const taken = {};
+   const Dark = q =>
+   {
+      const im = View.viewById( q.id ).image;
+      const a = Math.min( 512, im.width, im.height );
+      const x = (im.width - a) >> 1;
+      const y = (im.height - a) >> 1;
+      return im.median( new Rect( x, y, x + a, y + a ) ) < MLR_OTHERS_LINEAR_BELOW;
+   };
+   for ( const q of all )
+   {
+      q.unasked = MLROtherFilterUnasked( view, q );
+      if ( q.unasked !== "" || q.other )
+         continue;
+      const key = MLRLookupFilter( q.filter, null ).id;
+      const before = taken[key];
+      const linear = Dark( q );
+      if ( before === undefined || linear && !before.linear )
+      {
+         if ( before !== undefined )
+            before.q.unasked = q.id + " serves for this filter";
+         taken[key] = { q, linear };
+      }
+      else
+         q.unasked = before.q.id + " serves for this filter";
+   }
+   return all.filter( q => q.unasked === "" ).map( q => q.id );
+}
+
+/*
+ * The images of the plan option others: { views, tool }, null without any.
+ */
+function MLROtherFiltersChosen( view, others )
+{
+   if ( others === undefined || others === null )
+      return null;
+   const views = (others.auto === true) ? MLROtherFiltersAuto( view ) : (others.views || []);
+   return (views.length > 0) ? { views: views.slice(), tool: others.tool || "" } : null;
 }
 
 /*
@@ -368,14 +443,16 @@ function MLROtherFilterPicture( view, picture, factor )
  * and the view's channels less it. options: progress( done, total, what: ""
  * or "clean" ), optics: { pitch (um), focalRatio, hole (radii, or null: not
  * known) }, for the images' own reflections (D321); pictures: the ids of
- * those that are a survey's, taken by the tool itself (D340).
+ * those that are a survey's, taken by the tool itself (D340); judge (D469): the
+ * ids of those that nobody chose by hand: one that does not show this image's
+ * nebula (MLRSkyLikeness()) is left out.
  * Returns { less (whole channels, or null: nothing could be used), cells
  * (the nebula per channel, or null for one without), width, height, factor,
  * used: [ { id, filter, survey (D340: taken by the tool itself) } ],
  * left (MLRSkyLeft()), stars: the view's own
  * MLROtherFilterCells(), cleaned: [ { id, found: true, false, or null: not
  * looked for } ] (D321: whether an image's own reflections were taken out of
- * it first; [] without optics),
+ * it first; [] without optics), judged: [ { id, survey, like, used } ] (D469),
  * notes: [ what was left out, and why ] }. Images that are no longer open,
  * or of another size, are left out, and so are those made from the view's own
  * image (D432: they hold its reflections, which would pass for nebula). Everything runs with the stars out or
@@ -384,12 +461,12 @@ function MLROtherFilterPicture( view, picture, factor )
  */
 function MLROtherFilterSky( view, channels, others, options )
 {
-   const o = Object.assign( { progress: null, optics: null, pictures: [] }, options || {} );
+   const o = Object.assign( { progress: null, optics: null, pictures: [], judge: [] }, options || {} );
    const W = view.image.width;
    const H = view.image.height;
    const factor = MLRSkyFactor( W );
    const out = { less: null, cells: null, width: Math.ceil( W/factor ), height: Math.ceil( H/factor ), factor,
-                 used: [], left: 1, stars: null, cleaned: [], notes: [] };
+                 used: [], left: 1, stars: null, cleaned: [], judged: [], notes: [] };
    const open = MLROtherFilterViews( view );
    for ( const q of open )
       if ( o.pictures.indexOf( q.id ) >= 0 )
@@ -398,7 +475,7 @@ function MLROtherFilterSky( view, channels, others, options )
          q.other = q.solved;
          q.close = false;
       }
-   const views = [];
+   let views = [];
    for ( const id of (others.views || []) )
    {
       if ( id === view.id )
@@ -409,7 +486,12 @@ function MLROtherFilterSky( view, channels, others, options )
       else if ( !q.usable )
          out.notes.push( id + ((q.reason.indexOf( "it shows" ) === 0) ? " " + q.reason.replace( /^it /, "" ) : " has another size") + ": left out" );
       else if ( !q.solved && Math.abs( MLRSkySameGrain( channels[0], MLRReadChannels( View.viewById( id ).image )[0], W, H ) ) > MLR_SKY_GRAIN_SAME )
-         out.notes.push( id + " was made from this image (it has the same noise), so the reflections are in it too: left out" );
+      {
+         // (D469: said of one that was chosen)
+         if ( o.judge.indexOf( id ) < 0 )
+            out.notes.push( id + " was made from this image (it has the same noise), so the reflections are in it too: left out" );
+         out.judged.push( { id, survey: false, like: NaN, used: false, why: "it was made from this image (it has the same noise), so the reflections are in it too" } );
+      }
       else
          views.push( q );
    }
@@ -445,6 +527,17 @@ function MLROtherFilterSky( view, channels, others, options )
       made = Cells( "" );
    }
    out.stars = made.list[0];
+   // D469: how much of this nebula each of them shows
+   const judged = views.map( ( q, k ) =>
+   {
+      const like = Math.max( ...out.stars.cells.flatMap( a => made.list[k + 1].cells.map( b => MLRSkyLikeness( a, b, out.width, out.height ) ) ) );
+      return { id: q.id, survey: q.survey === true, like, used: o.judge.indexOf( q.id ) < 0 || like >= MLR_OTHERSKY_LIKE, why: "" };
+   } );
+   out.judged = out.judged.concat( judged );
+   made.list = made.list.filter( ( c, k ) => k === 0 || judged[k - 1].used );
+   views = views.filter( ( q, k ) => judged[k].used );
+   if ( views.length === 0 )
+      return out;
    const refs = out.refs = MLROtherFilterClean( out, view, channels, views, made.list, o );
    out.cells = channels.map( ( X, c ) => (c < out.stars.cells.length) ?
                                          MLRSkyFromOthers( out.stars.cells[c], refs, out.width, out.height ) : null );
@@ -646,11 +739,15 @@ function MLROtherFilterLine( sky )
 function MLROthersParameterText( plan )
 {
    const p = (plan !== null && plan !== undefined) ? plan : {};
-   const o = (p.others !== null && p.others !== undefined && Array.isArray( p.others.views ) && p.others.views.length > 0) ? p.others : null;
+   const o = (p.others !== null && p.others !== undefined) ? p.others : null;
    const surveys = p.surveys !== null && p.surveys !== undefined;
    if ( o === null && !surveys )
       return null;
-   const t = { views: (o !== null) ? o.views : [], tool: ((o !== null) ? o.tool : p.surveys.tool) || "" };
+   const t = { views: (o !== null && Array.isArray( o.views )) ? o.views : [], tool: ((o !== null) ? o.tool : p.surveys.tool) || "" };
+   if ( o !== null && o.auto === true )
+      t.auto = true;
+   if ( o !== null && Array.isArray( o.pictures ) )
+      t.pictures = o.pictures;
    if ( surveys )
       t.surveys = true;
    return MLRParamEncode( JSON.stringify( t ) );
@@ -686,8 +783,12 @@ function MLROthersFromText( text )
       const o = JSON.parse( MLRParamDecode( text ) );
       if ( o === null || typeof o !== "object" || !Array.isArray( o.views ) )
          return null;
+      const tool = (typeof o.tool === "string") ? o.tool : "";
+      if ( o.auto === true )
+         return { auto: true, tool };
       const views = o.views.filter( id => typeof id === "string" && /^[A-Za-z_][A-Za-z0-9_]*$/.test( id ) );
-      return (views.length > 0) ? { views, tool: (typeof o.tool === "string") ? o.tool : "" } : null;
+      const pictures = Array.isArray( o.pictures ) ? { pictures: MLR_SURVEYS.map( s => s.id ).filter( id => o.pictures.indexOf( id ) >= 0 ) } : {};
+      return (views.length > 0 || o.pictures !== undefined) ? Object.assign( { views, tool }, pictures ) : null;
    }
    catch ( x )
    {

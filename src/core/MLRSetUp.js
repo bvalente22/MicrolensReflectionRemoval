@@ -29,9 +29,11 @@
  * The record: { v, image: { file, width, height, channels }, name (the
  * telescope's, as MLRTelescopeSettingsName() gives it, or null), telescope,
  * exclude (parameter texts or null), log (the stacking log's path or null),
- * others: [ entry ], adjusted (true: Last/Session has this session's
- * adjustments) }. An entry: { file, id, filter, elsewhere (taken by another
- * telescope: a survey's picture) }; file "" for an image that was never saved.
+ * others: [ entry ], hand (D469: the pictures were chosen by hand, for this
+ * image), pictures (the ids of the surveys chosen then, or null), adjusted
+ * (true: Last/Session has this session's adjustments) }. An entry: { file, id,
+ * filter, elsewhere (taken by another telescope), off (remembered, but not in
+ * use for that image) }; file "" for an image that was never saved.
  *
  * It holds paths and names of files: it stays in PixInsight's settings, and
  * neither an icon, the image's history nor the run log gets any of it.
@@ -64,7 +66,7 @@ function MLRSetUpEntryClean( e )
 {
    if ( e === null || typeof e !== "object" || typeof e.file !== "string" || typeof e.id !== "string" || (e.file === "" && e.id === "") )
       return null;
-   return { file: e.file, id: e.id, filter: (typeof e.filter === "string") ? e.filter : "", elsewhere: e.elsewhere === true };
+   return { file: e.file, id: e.id, filter: (typeof e.filter === "string") ? e.filter : "", elsewhere: e.elsewhere === true, off: e.off === true };
 }
 
 /*
@@ -81,6 +83,7 @@ function MLRSetUpClean( o )
             image: { file: Text( im.file ) || "", width: Size( im.width ), height: Size( im.height ), channels: Size( im.channels ) },
             name: Text( o.name ), telescope: Text( o.telescope ), exclude: Text( o.exclude ), log: Text( o.log ),
             others: (Array.isArray( o.others ) ? o.others : []).map( MLRSetUpEntryClean ).filter( e => e !== null ).slice( 0, MLR_SETUP_OTHERS_MAX ),
+            hand: o.hand === true, pictures: Array.isArray( o.pictures ) ? o.pictures.filter( id => typeof id === "string" && /^[a-z]+$/.test( id ) ) : null,
             adjusted: o.adjusted === true };
 }
 
@@ -156,16 +159,18 @@ function MLROthersFieldFault( a, b )
  * now; chosen: the entries in use at the end of the session; left: those that
  * the review left out only because they are this image, or too near its
  * colour (the next image may be another); own: this image's entry, or null.
- * With none in use what was remembered stays, unless the user forgot them.
+ * With none in use what was remembered stays (D469: as not in use), unless the
+ * user forgot them.
  */
 function MLRSetUpOthers( before, chosen, left, own, forgotten )
 {
    if ( forgotten )
       return [];
+   const Off = e => Object.assign( {}, e, { off: true } );
    if ( chosen.length === 0 )
-      return before;
+      return before.map( Off );
    const out = [];
-   for ( const e of chosen.concat( left, (own !== null) ? [ own ] : [] ) )
+   for ( const e of chosen.concat( left.map( Off ), (own !== null) ? [ Off( own ) ] : [] ) )
       if ( !out.some( q => (e.file !== "") ? MLRSetUpSameFile( q.file, e.file ) : (q.file === "" && q.id === e.id) ) )
          out.push( e );
    return out.slice( 0, MLR_SETUP_OTHERS_MAX );

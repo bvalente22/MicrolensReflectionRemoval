@@ -25,18 +25,19 @@ const PJSRNode = require( "../../tools/pjsr-node.js" );
 
 const U = PJSRNode.Load( path.join( ROOT, "src", "core", "MLRSetUp.js" ) ).context;
 const Same = v => JSON.parse( JSON.stringify( v ) );
-const E = ( file, filter, o ) => Object.assign( { file, id: file.replace( /\W/g, "" ), filter, elsewhere: false }, o || {} );
+const E = ( file, filter, o ) => Object.assign( { file, id: file.replace( /\W/g, "" ), filter, elsewhere: false, off: false }, o || {} );
 
 Test( "setUpRecord: a round trip; what is damaged or of another version is none; bad entries fall out", () =>
 {
    const r = { v: 1, image: { file: "Z:/QXPLANTEDQX/a/Ha.xisf", width: 300, height: 200, channels: 1 }, name: "Scope_1000mm", telescope: "t", exclude: null, log: "Z:/QXPLANTEDQX/logs/1.log",
-               others: [ E( "Z:/QXPLANTEDQX/a/O.xisf", "O" ), E( "Z:/QXPLANTEDQX/s/survey_1.fits", "", { elsewhere: true } ) ], adjusted: true };
+               others: [ E( "Z:/QXPLANTEDQX/a/O.xisf", "O" ), E( "Z:/QXPLANTEDQX/s/survey_1.fits", "", { elsewhere: true, off: true } ) ],
+               hand: true, pictures: [ "halpha", "red" ], adjusted: true };
    assert.deepEqual( Same( U.MLRSetUpRead( U.MLRSetUpText( r ) ) ), r );
    for ( const t of [ null, "", "{", "[]", "null", JSON.stringify( Object.assign( {}, r, { v: 2 } ) ) ] )
       assert.equal( U.MLRSetUpRead( t ), null, String( t ) );
-   const odd = U.MLRSetUpRead( JSON.stringify( { v: 1, image: null, others: [ null, 3, { file: 1, id: "x" }, { file: "", id: "" }, { file: "", id: "x" } ], log: 5 } ) );
+   const odd = U.MLRSetUpRead( JSON.stringify( { v: 1, image: null, others: [ null, 3, { file: 1, id: "x" }, { file: "", id: "" }, { file: "", id: "x" } ], pictures: [ 1, "../x", "red" ], log: 5 } ) );
    assert.deepEqual( Same( odd ), { v: 1, image: { file: "", width: 0, height: 0, channels: 0 }, name: null, telescope: null, exclude: null, log: null,
-                                    others: [ { file: "", id: "x", filter: "", elsewhere: false } ], adjusted: false } );
+                                    others: [ { file: "", id: "x", filter: "", elsewhere: false, off: false } ], hand: false, pictures: [ "red" ], adjusted: false } );
 } );
 
 Test( "setUpSameImage: one file of one size, however its path is written; images that were never saved are never the same", () =>
@@ -75,12 +76,13 @@ Test( "othersFieldFault: the position decides, else the target's name, else the 
 Test( "setUpOthers: the image itself and those left out for this colour are kept for the next one; none in use changes nothing; forgotten is empty", () =>
 {
    const [ H, O, S, B ] = [ "H", "O", "S", "B" ].map( f => E( "Z:/QXPLANTEDQX/a/" + f + ".xisf", f ) );
-   const Files = l => Array.from( l, e => e.filter ).join( "" );
-   assert.equal( Files( U.MLRSetUpOthers( [], [ O, B ], [], H, false ) ), "OBH" );
+   // (those remembered, but not in use: small letters)
+   const Files = l => Array.from( l, e => e.off ? e.filter.toLowerCase() : e.filter ).join( "" );
+   assert.equal( Files( U.MLRSetUpOthers( [], [ O, B ], [], H, false ) ), "OBh" );
    // then O: H, S and B serve it; then H again: S is left out and still kept
-   assert.equal( Files( U.MLRSetUpOthers( [ O, B, H, S ], [ B, H, S ], [ O ], O, false ) ), "BHSO" );
-   assert.equal( Files( U.MLRSetUpOthers( [ B, H, S, O ], [ B, O ], [ H, S ], H, false ) ), "BOHS" );
-   assert.equal( Files( U.MLRSetUpOthers( [ O, B ], [], [], H, false ) ), "OB" );
+   assert.equal( Files( U.MLRSetUpOthers( [ O, B, H, S ], [ B, H, S ], [ O ], O, false ) ), "BHSo" );
+   assert.equal( Files( U.MLRSetUpOthers( [ B, H, S, O ], [ B, O ], [ H, S ], H, false ) ), "BOhs" );
+   assert.equal( Files( U.MLRSetUpOthers( [ O, B ], [], [], H, false ) ), "ob" );
    assert.equal( U.MLRSetUpOthers( [ O, B ], [ O ], [], H, true ).length, 0 );
    assert.equal( U.MLRSetUpOthers( [], [ E( "", "", { id: "a" } ), E( "", "", { id: "b" } ), E( "", "", { id: "a" } ) ], [], null, false ).length, 2, "images without a file by their names" );
 } );

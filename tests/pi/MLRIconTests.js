@@ -297,6 +297,7 @@ function MLRIconMake( root )
       "MLR_PROFILE_SETTINGS_PREFIX = \"MicrolensReflectionRemoval_Test/\";",
       "MLR_RUNLOG_FOLDER = " + JSON.stringify( dir + "/runlogs" ) + ";",
       "MLR_RUNLOG_DEFAULT = true;",
+      "MLR_OTHERS_AUTO_DEFAULT = false;",
       "MLR_SURVEYS_AUTO_DEFAULT = false;",
       "MLR_EDGES_AUTO_DEFAULT = false;",
       "MLR_GHOSTS_DEFAULT = true;",
@@ -349,6 +350,7 @@ function MLRIconPrepare( root )
    // the icon's two runs (logged although off by default: D285)
    MLR_RUNLOG_FOLDER = dir + "/reference-runlogs";
    MLR_RUNLOG_DEFAULT = true;
+   MLR_OTHERS_AUTO_DEFAULT = false;
    MLR_SURVEYS_AUTO_DEFAULT = false;
    MLR_EDGES_AUTO_DEFAULT = false;
    MLR_GHOSTS_DEFAULT = true;
@@ -483,6 +485,7 @@ function MLRIconLoad( root )
    // the dialog's run log apart from the icon's two runs
    MLR_RUNLOG_FOLDER = dir + "/reference-runlogs";
    MLR_RUNLOG_DEFAULT = true;
+   MLR_OTHERS_AUTO_DEFAULT = false;
    MLR_SURVEYS_AUTO_DEFAULT = false;
    MLR_EDGES_AUTO_DEFAULT = false;
    MLR_GHOSTS_DEFAULT = true;

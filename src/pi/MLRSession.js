@@ -72,7 +72,7 @@
  * "unneeded" (a pattern was found before they were asked for), "without" (the
  * result is that of the image as it is), "little" (they show little of it: not
  * used), "none" (no survey reaches the field), "unsolved" or "fault", kind
- * ("lines", "plates" or null), pictures, left, note, seconds, second (the
+ * ("lines", "plates", "chosen" (D469: by hand, others.pictures) or null), pictures, left, note, seconds, second (the
  * second look, when there was one: "with" or "without" them, or "") }. D461:
  * an image that is not plate solved is solved for them on a hidden copy;
  * session.solved is MLRSolveView()'s, or null where that was not needed.
@@ -363,7 +363,8 @@ var MLRSession = class
 
    /*
     * D340: the survey pictures of the image's field, of one kind ("lines" or
-    * "plates"): MLRAutoSurveys()'s, or null without any. Fills this.surveys.
+    * "plates"), or those of the surveys whose ids are given (D469):
+    * MLRAutoSurveys()'s, or null without any. Fills this.surveys.
     */
    m_TakeSurveys( kind, Lap, T )
    {
@@ -378,7 +379,7 @@ var MLRSession = class
       const s = this.surveys;
       s.state = (a.state === "got") ? "used" : a.state;
       s.pictures = a.ids.length;
-      s.kind = kind;
+      s.kind = Array.isArray( kind ) ? "chosen" : kind;
       s.note = (a.state === "unsolved" && this.solved !== null) ? this.solved.reason : a.note;
       s.seconds += T.value - t0;
       const line = (a.state === "none" && kind === "lines") ? "" : MLRAutoSurveysLine( s );
@@ -404,7 +405,7 @@ var MLRSession = class
          const v = View.viewById( id );
          return v !== null && !v.isNull && (v.image.width !== W || v.image.height !== H) && v.window.hasAstrometricSolution;
       };
-      const wanted = (p.surveys !== undefined && p.surveys !== null) ||
+      const wanted = this.m_SurveysAsked() ||
                      (p.others !== undefined && p.others !== null && (p.others.views || []).some( Other ));
       if ( !wanted || MLRSolutionWindow( this.view ).hasAstrometricSolution )
          return;
@@ -420,19 +421,43 @@ var MLRSession = class
    }
 
    /*
+    * D469 (design 7.112): the ids of the surveys chosen by hand, or null: nobody
+    * chose; and whether survey pictures are wanted at all.
+    */
+   m_SurveysByHand()
+   {
+      const o = this.options.plan.others;
+      return (o !== undefined && o !== null && Array.isArray( o.pictures )) ? o.pictures : null;
+   }
+
+   m_SurveysAsked()
+   {
+      const byHand = this.m_SurveysByHand();
+      const s = this.options.plan.surveys;
+      return (byHand !== null) ? byHand.length > 0 : s !== undefined && s !== null;
+   }
+
+   /*
     * The images the nebula is worked out from, as MLROtherFilterSky() takes
-    * them: those of the plan option others and the survey pictures; null
-    * without any.
+    * them, with judge, the ids of those that nobody chose by hand: those of the
+    * plan option others and the survey pictures; null without any.
     */
    m_Others( auto )
    {
       const p = this.options.plan;
-      const chosen = (p.others !== undefined && p.others !== null) ? (p.others.views || []) : [];
+      const own = MLROtherFiltersChosen( this.view, p.others );
+      const chosen = (own !== null) ? own.views : [];
       const views = chosen.concat( (auto !== null) ? auto.ids.filter( id => chosen.indexOf( id ) < 0 ) : [] );
       if ( auto !== null )
+      {
          // (one chosen by hand is no longer the tool's own)
+         auto.surveys = auto.surveys.filter( ( s, k ) => chosen.indexOf( auto.ids[k] ) < 0 );
          auto.ids = auto.ids.filter( id => chosen.indexOf( id ) < 0 );
-      return (views.length > 0) ? { views, tool: ((chosen.length > 0) ? p.others.tool : p.surveys.tool) || "" } : null;
+      }
+      if ( views.length === 0 )
+         return null;
+      const tool = (p.others !== undefined && p.others !== null) ? p.others.tool : p.surveys.tool;
+      return { views, tool: tool || "", judge: ((own !== null && p.others.auto === true) ? chosen : []).concat( (auto !== null && this.m_SurveysByHand() === null) ? auto.ids : [] ) };
    }
 
    /*
@@ -445,6 +470,9 @@ var MLRSession = class
       if ( s === null || s.state !== "used" )
          return;
       s.left = sky.left;
+      // (D469: chosen by hand, they are used)
+      if ( s.kind === "chosen" )
+         return;
       if ( sky.used.some( q => q.survey !== true ) || (sky.less !== null && sky.left <= MLR_OTHERS_LEFT_MOST) )
          return;
       s.state = "little";
@@ -535,12 +563,17 @@ var MLRSession = class
       // else needs the time. The plates, and pictures whose stars nothing can
       // take out, only when nothing was found without them (below)
       this.m_Solve( Lap, T );
-      const asked = o.plan.surveys !== undefined && o.plan.surveys !== null;
-      const byHand = o.plan.others !== undefined && o.plan.others !== null && (o.plan.others.views || []).length > 0;
-      const early = asked && ((byHand ? o.plan.others.tool : o.plan.surveys.tool) || "") !== "";
+      const asked = this.m_SurveysAsked();
+      const byHand = this.m_SurveysByHand();
+      const given = (o.plan.others !== undefined && o.plan.others !== null) ? o.plan.others : o.plan.surveys;
+      const early = asked && (byHand !== null || ((given !== undefined && given !== null) ? given.tool || "" : "") !== "");
       this.surveys = asked ? { state: "unneeded", kind: null, pictures: 0, left: null, note: "", seconds: 0, second: "" } : null;
-      const auto = early ? this.m_TakeSurveys( "lines", Lap, T ) : null;
+      const auto = early ? this.m_TakeSurveys( (byHand !== null) ? byHand : "lines", Lap, T ) : null;
       const others = this.m_Others( auto );
+      // D469: nobody chose any of them
+      const unasked = given !== undefined && given !== null && given.auto === true;
+      this.judged = null;
+      this.second = "";
       let maps = (others !== null) ? null : MLRBuildMapsFromImage( image, plan.pipeline.factor );
       if ( others === null )
          Lap( "maps", t0 );
@@ -558,12 +591,21 @@ var MLRSession = class
             optics: { pitch: plan.pipeline.pitchUm, focalRatio: plan.pipeline.focalRatio,
                       hole: (plan.pipeline.obstructionUnknown === true || !(plan.pipeline.obstruction >= 0)) ? null : plan.pipeline.obstruction },
             pictures: (pictures !== null) ? pictures.ids : [],
+            judge: images.judge || [],
             progress: ( done, total, what ) =>
             {
                if ( typeof o.progress === "function" )
                   o.progress( (what === "clean") ? "clean" : "sky", done, total );
             } } );
+         // D469: which survey each of them was (their windows are closed now)
+         for ( const q of sky.judged )
+            if ( q.survey && pictures !== null )
+               q.of = pictures.surveys[pictures.ids.indexOf( q.id )];
          this.m_CloseSurveys();
+         this.judged = sky.judged;
+         for ( const q of sky.judged )
+            if ( !q.used )
+               this.m_Log( "MLR: " + q.id + " is left out: " + ((q.why !== "") ? q.why : "it does not show this image's nebula (" + (100*q.like).toFixed( 0 ) + " % alike)") );
          this.m_SurveysUsed( sky );
          for ( const n of sky.notes )
             this.m_Log( "MLR: ! Other filters: " + n + "." );
@@ -584,12 +626,13 @@ var MLRSession = class
       if ( others !== null )
       {
          this.sky = Sky( others, auto );
-         if ( MLRAutoSurveysWeak( this.sky ) )
+         if ( byHand === null && MLRAutoSurveysWeak( this.sky, unasked ) )
          {
             later = this.sky;
             this.sky = null;
-            this.surveys.state = "unneeded";
-            this.m_Log( "MLR: the survey pictures are a weak help here: the image is looked at as it is first" );
+            if ( this.surveys !== null && this.surveys.state === "used" )
+               this.surveys.state = "unneeded";
+            this.m_Log( "MLR: the other pictures of the nebula are a weak help here: the image is looked at as it is first" );
          }
          maps = Maps();
       }
@@ -611,56 +654,65 @@ var MLRSession = class
       if ( o.asOne === true ||
            Object.values( ((o.stacksOf !== undefined) ? o.stacksOf : this.adjust).stacks || {} ).some( e => (e.copies || []).length > 1 ) )
          pipelineOptions.fitOptions = Object.assign( {}, pipelineOptions.fitOptions || {}, { fitCopies: false } );
-      const Look = maps => MLRRunPipeline( this.measured(), W, H, Object.assign( {}, pipelineOptions, { maps } ) );
       const Located = r => r.located !== null && r.located !== undefined;
       const Found = r => Located( r ) && r.lattices.length > 0;
+      const Look = maps =>
+      {
+         const all = Object.assign( {}, pipelineOptions, { maps } );
+         const r = MLRRunPipeline( this.measured(), W, H, all );
+         // D470 (design 7.113)
+         if ( !Located( r ) || Found( r ) || !MLRPipelineFilled( all ) )
+            return r;
+         this.m_Log( "MLR: nothing found with filled discs: a second look with rings" );
+         return MLRPipelineWithRings( this.measured(), W, H, all ) || r;
+      };
       let result = Look( maps );
       maps = null;
-      // D340: nothing found: a second look, without the survey pictures where
-      // they alone were used, else with them. It counts only when it finds a
-      // pattern
-      if ( asked && Located( result ) && !Found( result ) )
+      // D340: nothing found: another look, without the pictures that nobody chose
+      // (D469: the open images too), or with those not used until now. It counts
+      // only when it finds a pattern. What was chosen by hand is what the image is
+      // looked at with
+      const first = this.sky;
+      const Second = how =>
+      {
+         this.second = how;
+         if ( this.surveys !== null )
+            this.surveys.second = how;
+      };
+      const Again = ( how, sky ) =>
+      {
+         this.m_Log( "MLR: nothing found: a second look " + how + " the other pictures of the nebula" );
+         Second( how );
+         this.sky = sky;
+         const other = Look( Maps() );
+         if ( Found( other ) )
+            result = other;
+         else
+            this.sky = first;
+         // which of the two the result rests on
+         const s = this.surveys;
+         if ( s !== null && s.state === "used" && !(this.sky !== null && this.sky.used.some( q => q.survey === true )) )
+            s.state = "without";
+      };
+      const Nothing = () => byHand === null && Located( result ) && !Found( result );
+      if ( Nothing() && first !== null && first.less !== null && (unasked || MLRAutoSurveysAlone( first )) )
+         Again( "without", null );
+      if ( Nothing() && later !== null )
+      {
+         if ( this.surveys !== null && later.used.some( q => q.survey === true ) )
+            this.surveys.state = "used";
+         Again( "with", later );
+      }
+      else if ( Nothing() && asked && (this.surveys.state === "unneeded" || this.surveys.state === "none") )
       {
          const s = this.surveys;
-         const first = this.sky;
-         let again = false;
-         if ( MLRAutoSurveysAlone( first ) )
-         {
-            s.second = "without";
-            this.sky = null;
-            again = true;
-         }
-         else if ( s.state === "unneeded" || s.state === "none" )
-         {
-            s.second = "with";
-            let sky = later;
-            if ( sky === null )
-            {
-               let pictures = early ? null : this.m_TakeSurveys( "lines", Lap, T );
-               if ( pictures === null && (s.state === "unneeded" || s.state === "none") )
-                  pictures = this.m_TakeSurveys( "plates", Lap, T );
-               if ( pictures !== null )
-                  sky = Sky( this.m_Others( pictures ), pictures );
-            }
-            else
-               s.state = "used";
-            if ( sky !== null && s.state === "used" )
-            {
-               this.sky = sky;
-               again = true;
-            }
-         }
-         if ( again )
-         {
-            this.m_Log( "MLR: nothing found: a second look " + s.second + " the survey pictures" );
-            const other = Look( Maps() );
-            if ( Found( other ) )
-               result = other;
-            else
-               this.sky = first;
-            // which of the two the result rests on
-            s.state = (this.sky !== null && this.sky.used.some( q => q.survey === true )) ? "used" : "without";
-         }
+         Second( "with" );
+         let pictures = early ? null : this.m_TakeSurveys( "lines", Lap, T );
+         if ( pictures === null && (s.state === "unneeded" || s.state === "none") )
+            pictures = this.m_TakeSurveys( "plates", Lap, T );
+         const sky = (pictures !== null) ? Sky( this.m_Others( pictures ), pictures ) : null;
+         if ( sky !== null && s.state === "used" )
+            Again( "with", sky );
       }
       // D392: the light again, on the image less a nebula without the pattern
       if ( Found( result ) )
@@ -1049,8 +1101,8 @@ MLRSession.prototype.addReflection = function( adjust, options )
  * the pattern's; planes, the image's channels with its stars taken out
  * (MLRRemoveStars(): the fit is better without them), or null; exposures
  * (D431), fitStack()'s, or null; true: read them (or what is kept of them), and
- * null when they do not tell; start (D466): the donuts that fitStack() found too
- * faint to be sure of (its result's start), judged by their edges
+ * null when they do not tell; starts (D466, D468): the donuts that fitStack()
+ * found too faint to be sure of (its result's starts), judged by their edges
  * (MLRFitFaintStack()'s result).
  */
 MLRSession.prototype.fitEdges = function( adjust, options )
@@ -1081,9 +1133,9 @@ MLRSession.prototype.fitEdges = function( adjust, options )
       if ( exposures === null || !exposures.found )
          return null;
    }
-   const start = MLROption( options, "start", null );
-   const Fitted = (start !== null) ? o => MLRFitFaintStack( maps, this.result, a, start, Object.assign( { stacking: pipeline.stacking }, o ) ) :
-                                     o => MLRFitEdges( maps, this.result, a, o );
+   const starts = MLROption( options, "starts", null );
+   const Fitted = (starts !== null) ? o => MLRFitFaintStack( maps, this.result, a, starts, Object.assign( { stacking: pipeline.stacking }, o ) ) :
+                                      o => MLRFitEdges( maps, this.result, a, o );
    const found = Fitted( { key, ref, starless, exposures,
                          telescope: (other !== null) ? other.telescope : null,
                          // D316, D317: the telescope says no vanes; nothing says whether there is a hole

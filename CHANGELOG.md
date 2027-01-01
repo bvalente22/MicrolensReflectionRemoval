@@ -4,6 +4,20 @@ All notable changes to this project are documented here. The format follows [Kee
 
 Every copy that is handed out has the next number: 1.0.0, 1.0.1, 1.0.2. The number is in the title of the tool's window and beside the buttons at its bottom.
 
+## [1.0.43] - 2027-01-01
+
+### Changed
+
+- **The pictures that help to tell nebula from reflections are chosen by the script, and the window shows them** (D469). Your masters through other filters no longer have to be chosen by hand: open them in PixInsight, and each detection uses those that show the same field in another colour, together with the sky survey pictures. Until now the script used four survey pictures without saying so in the window. The line under **Choose images...** now names what is used ("Automatic: ..."). The window of that button lists your open images and the survey pictures together, with ticks at the chosen ones and, after a detection, how much of your nebula each one shows. Change a tick, and your choice counts until you press **Reset**.
+- **Forget is now Reset** (D469): it gives the choice of the pictures back to the script.
+- **For Hα, NII and SII images the red photographic plate of the sky survey is used too** (D469), where the narrowband survey has pictures. A picture that does not show your nebula is left out, as it would only add errors.
+
+### Fixed
+
+- **Find stacked reflections still refused faint patterns** (D468) from masters whose exposures were taken at two camera orientations, depending on the star removal tool and the telescope profile. The script now also looks for two donuts in the single one it fitted. When WBPP's log says that there are two orientations, and the donuts hold the log's shares of the light, it is enough that two fit no worse than one, and clearly better than the same two turned. On the two images this was made for, the reflections are now drawn as they are, but what is left at their rims is about the same as before; **Amount** in the list of reflections is still the way to remove the rest.
+- **A faint pattern was not found when a refractor was chosen as the telescope** (D470), though it was found without that choice. When nothing is found, the script now looks a second time in another way.
+- **Survey pictures chosen by hand were forgotten** (D469) when the window was closed and opened again on the same image.
+
 ## [1.0.42] - 2026-12-31
 
 ### Fixed

@@ -10,7 +10,7 @@ This is the short version. The steps have the same numbers and names as the sect
 
 3. **The masters of all your filters, open in PixInsight,** from the same WBPP run, so that they are registered to each other. The nebula is the same in all of them, and the reflections are not: that is how the tool tells the two apart. Load all you have. It leaves out by itself those that cannot help.
 
-You give the tool the log and the other masters in step 1. It works without them too, but then it can miss reflections, most of all over nebula, and measures them less exactly.
+You give the tool the log in step 1; the other masters it uses by itself when they are open. It works without them too, but then it can miss reflections, most of all over nebula, and measures them less exactly.
 
 ## Before you start
 
@@ -18,7 +18,7 @@ You give the tool the log and the other masters in step 1. It works without them
   - your image plate solved (the ImageSolver script). The tool gets sky survey pictures of the field, which show the nebula without your reflections. An image that is not solved is solved by the tool itself, on a copy, when its header says where the telescope pointed;
   - a star removal tool (StarXTerminator, StarNet2 or MLStarExtraction).
 - **With several filters, start with the one whose reflections show best.** What the tool measures of the telescope there helps the next filters.
-- **Select the image and start the script:** Script > MLR > MicroLensReflection Removal. It starts searching at once. The first time it does not have the log and the other masters yet: press **Cancel detection** in step 2 (nothing is lost), do step 1, then press **Detect again**. The next time both come back by themselves, as far as they fit the image. To always set up first, untick **Detect when the script opens** in step 2: the script then only shows your image and waits until you press **Detect again**.
+- **Select the image and start the script:** Script > MLR > MicroLensReflection Removal. It starts searching at once. The first time it does not have the log yet: press **Cancel detection** in step 2 (nothing is lost), do step 1, then press **Detect again**. The next time the log and the other masters come back by themselves, as far as they fit the image. To always set up first, untick **Detect when the script opens** in step 2: the script then only shows your image and waits until you press **Detect again**.
 - **Start from the original, not from an image this tool has corrected before.** If you select a corrected one, a small window says so and offers the original where it finds it: press **Use the original**.
 
 ## 1. Set Up
@@ -30,7 +30,7 @@ Tell the tool what you know. The log and the other filters matter most; it works
   - **%** is the diameter of the central obstruction as a share of the aperture. Correct it if it is wrong. It is empty for a refractor.
   - **f/** is the focal ratio, from the image or from the profile. When it is empty and says "needed", type it.
 - **Read WBPP log...:** always, when you have it. It matters most when the master covers several nights or both sides of a meridian flip. A window tells you when the log is not of this image. The file ProcessLogger.txt is accepted too, but does not say which exposures were turned: take the log named by date and time if you have it.
-- **Other filters > Choose images...:** always, when you have masters through other filters. They matter most when there is nebula in the field. Open them all in PixInsight first, accept the ticks that the window suggests, and press **Use**. For the next filter you need not choose them again: the tool opens them by itself and leaves out those that are too near in colour to the image you are working on.
+- **Other filters:** nothing to do but to have the masters of your other filters open in PixInsight. The tool chooses those that help, and the sky survey pictures of the field that help, and says so under the button ("Automatic: ..."). They matter most when there is nebula in the field. **Choose images...** shows all of them, with ticks at the chosen ones and, after a detection, how well each shows your nebula. Change the ticks if you disagree; **Reset** gives the choice back to the tool. The next time the tool opens your masters by itself.
 - **Use survey pictures automatically:** leave it ticked. It needs an internet connection. When your image is not plate solved, the tool first lets PixInsight solve a copy of it, which takes some seconds; if that fails, the line under the preview says so. The tool asks the CDS, the astronomical data centre in Strasbourg, for pictures of your field; the request holds the position and size of the field, nothing about you or your image. The pictures are kept on your computer, so each field is downloaded only once. **Clear** deletes them.
 
 ## 2. Detect
@@ -41,7 +41,7 @@ Tell the tool what you know. The log and the other filters matter most; it works
 
 3. **Only if the reflections were not found:** the section **If the reflections were not found** opens by itself. Its lines have the same numbers as these. Try them in order, and stop as soon as the reflections are found:
    1. Press **Details**. If it says that the image is not plate solved and that solving a copy failed, solve it (Script > Astrometry > ImageSolver) and start the script again.
-   2. Open the masters of the field through your other filters, choose them in step 1, then press **Detect again**.
+   2. Open the masters of the field through your other filters, then press **Detect again**. **Choose images...** in step 1 shows which of them are used.
    3. **Use suggested area** (bright nebula to leave out), then **Detect again**. If it is greyed, press **Leave out area** and draw a rectangle over the bright nebula yourself.
    4. **Search harder.**
    5. Select the sources with a red X one by one. Where it says **too weak** beside the button, the preview shows the outlines of a possible pattern. If they lie on reflections you can see, press **Enable**.

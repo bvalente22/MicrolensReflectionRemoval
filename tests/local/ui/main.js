@@ -263,22 +263,16 @@ function Windows( dlg, w, tag )
                   { id: LONG.replace( "Ha", "SII" ), filter: "SII", usable: true, close: true, known: true, other: false, solved: false, reason: "" },
                   { id: "survey_halpha", filter: "", usable: true, close: false, known: false, other: true, solved: true, reason: "" },
                   { id: "Image07", filter: "Red", usable: false, close: false, known: true, other: false, solved: false, reason: "3000 x 2000 px" } ];
-   Small( "other filters, none", () => new MLRFiltersDialog( [], [], null ) );
-   Small( "other filters, not solved", () => new MLRFiltersDialog( list, [], null ) );
-   const field = { ra: 83.8, dec: 35, size: 0.6 };
-   Small( "other filters, solved", () => new MLRFiltersDialog( list, [], field, () => {} ) );
+   const surveys = MLR_SURVEYS.map( q => ( { id: q.id, title: q.title, first: q.first || q.id === "red" } ) );
+   const judged = [ { id: list[0].id, survey: false, like: 0.62, used: true, why: "" }, { id: "x", survey: true, of: "halpha", like: 0.18, used: true, why: "" }, { id: "y", survey: true, of: "red", like: 0.03, used: false, why: "" } ];
+   Small( "other filters, none", () => new MLRFiltersDialog( { surveys, clear: () => {} } ) );
+   Small( "other filters, not solved", () => new MLRFiltersDialog( { list, surveys, solved: false } ) );
+   Small( "other filters, solved", () => new MLRFiltersDialog( { list, surveys, judged, clear: () => {} } ) );
+   Small( "other filters, south, by hand", () => new MLRFiltersDialog( { list, surveys: surveys.slice( 4 ).map( q => Object.assign( {}, q, { first: false, later: true } ) ), choice: { views: [], pictures: [ "blue" ] } } ) );
    const many = [];
    for ( let k = 0; k < 30; ++k )
       many.push( Object.assign( {}, list[k%4], { id: list[k%4].id + "_" + k } ) );
-   Small( "other filters, 30 images", () => new MLRFiltersDialog( many, [], field, () => {} ) );
-   Small( "survey pictures north", () => new MLRSurveysDialog( field ) );
-   Small( "survey pictures south, fault", () => new MLRSurveysDialog( { ra: 83.8, dec: -45, size: 0.6 } ), d =>
-   {
-      d.m_Got[d.list[0].id] = { file: "", windows: [], own: false };
-      d.m_Say( d.list.map( q => q.title + ": the server says: Could not find a HiPS. Press Source... to give the survey's new name." ).join( "\n" ) );
-      d.m_Update();
-      d.adjustToContents();
-   } );
+   Small( "other filters, 30 images", () => new MLRFiltersDialog( { list: many, surveys, clear: () => {} } ) );
    Small( "survey source", () => new MLRSurveySourceDialog( MLRSurveySource() ), d =>
    {
       d.atEdit.text = "http://example.org/hips2fits";
@@ -388,6 +382,7 @@ function Go()
    MLRProfileStoreClear( MLR_PROFILE_SETTINGS_PREFIX );
    MLRPersistenceClear( MLR_PROFILE_SETTINGS_PREFIX );
    MLR_RUNLOG_FOLDER = s_AuditDir + "/runlogs";
+   MLR_OTHERS_AUTO_DEFAULT = false;
    MLR_SURVEYS_AUTO_DEFAULT = false;
    MLR_EDGES_AUTO_DEFAULT = args.indexOf( "edges" ) >= 0;
    MLR_GHOSTS_DEFAULT = args.indexOf( "ghosts" ) >= 0;

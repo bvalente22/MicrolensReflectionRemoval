@@ -359,6 +359,18 @@ Test( "D389: the bands of the other images kept for the next call: the same nebu
    assert.deepEqual( S.MLRSkyFromOthers( EMPTY, changed, W, H, Object.assign( { kept }, o ) ), S.MLRSkyFromOthers( EMPTY, changed, W, H, o ) );
 } );
 
+Test( "D469: a picture of the same nebula is like the image, whatever its brightness and its noise; another part of the sky is not", () =>
+{
+   const next = Uniform( 11 );
+   const grain = () => 2e-5*(next() - 0.5);
+   const same = OTHERS[0].map( v => 3*v + 0.01 + grain() );
+   const like = S.MLRSkyLikeness( TARGET, same, W, H );
+   const turned = S.MLRSkyLikeness( TARGET, Float32Array.from( same ).reverse(), W, H );
+   assert.ok( like > 0.6 && turned < 0.1, like.toFixed( 2 ) + ", turned " + turned.toFixed( 2 ) );
+   assert.ok( S.MLRSkyLikeness( TARGET, TARGET, W, H ) > 0.999 );
+   assert.equal( S.MLRSkyLikeness( TARGET, new Float32Array( W*H ), W, H ), 0, "an empty picture" );
+} );
+
 Test( "D393: registered images show the same stars, whatever their colours and the nebula; one moved by some cells, or of another field, does not", () =>
 {
    const Stars = ( map, seed, colour, dx ) =>

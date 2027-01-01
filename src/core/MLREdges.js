@@ -139,6 +139,12 @@ var MLR_EDGES_OPTIONS = {
    sectors:        16,      // a reflection's cells in so many sectors
    folds:          4,       // and these in so many parts, one left out at a time
    sure:           3,       // D399: the gain on the parts left out is this many times its error
+   placeEdge:      0.05,    // D468: two donuts looked for in one: how soft their edges
+   placeTurn:      15,      // in directions so many degrees apart
+   placeApart:     [ 0.12, 0.17, 0.23 ], // and so far apart (radii)
+   placeNear:      0.03,    // a start that is this near to another, with the same shares (within placeShare), is not fitted again
+   placeShare:     0.15,    // the stacking log's shares are the donuts' within this
+   placeWorse:     3,       // then one donut may look better by this many times the error (on images of one orientation it does by 9 and more)
    exposureNoise:  1,       // D431: in the differences of stacks the noise counts this many times its variance (against shapeNoise)
    exposurePlace:  0.05,    // how far the places may be from where the exposures have them (sigma)
    exposureShare:  0.03,    // and their shares from those by weight: how strong the pattern is there
@@ -2345,6 +2351,42 @@ function MLREdgesFindHole( refl, R, fit, shared, classes, o )
 }
 
 /*
+ * D468 (design 7.111): where two donuts could lie in the one that was fitted
+ * (fit: what MLREdgesFitGeometry() returned): two with sharp edges
+ * (o.placeEdge), equally bright, are laid about its middle in every direction
+ * and at every distance of o.placeApart, and the light is measured for each. {
+ * list: the best of each direction that is better than the directions beside
+ * it, best first, as the copies of a stack (px), log }.
+ */
+function MLREdgesFindPlaces( refl, R, fit, shared, classes, o )
+{
+   for ( const r of refl )
+      r.weight.fill( 1 );
+   const two = Object.assign( {}, shared, { copies: 2, radial: null } );
+   const Total = ( z, s ) => MLREdgesLight( refl, R, refl.map( ( r, i ) => MLREdgesShape( r, R, z, fit.own[i], s ) ), classes, o.shapeLight, o.shapeNoise, null ).total;
+   const one = Total( fit.z, Object.assign( {}, shared, { radial: null } ) );
+   const n = Math.round( 180/o.placeTurn );
+   const best = [];
+   for ( let k = 0; k < n; ++k )
+   {
+      const t = k*o.placeTurn*Math.PI/180;
+      let at = null;
+      for ( const d of o.placeApart )
+      {
+         const z = Object.assign( {}, fit.z, { outerEdge: Math.min( o.placeEdge, fit.z.outerEdge ), x0: 0.5*d*Math.cos( t ), y0: 0.5*d*Math.sin( t ), share0: 0.5 } );
+         if ( z.hole > 0 )
+            z.holeEdge = Math.min( o.placeEdge, z.holeEdge );
+         const gain = one - Total( z, two );
+         if ( at === null || gain > at.gain )
+            at = { gain, apart: d, angle: k*o.placeTurn, copies: [ [ z.x0*R, z.y0*R, 0.5 ], [ -z.x0*R, -z.y0*R, 0.5 ] ] };
+      }
+      best.push( at );
+   }
+   const list = best.filter( ( q, k ) => q.gain >= best[(k + 1) % n].gain && q.gain > best[(k + n - 1) % n].gain ).sort( ( p, q ) => q.gain - p.gain );
+   return { list: list.map( q => q.copies ), log: list.map( q => q.angle + " deg, " + q.apart + " R: " + q.gain.toFixed( 0 ) ).join( "; " ) };
+}
+
+/*
  * D316 (design 7.48): the angles of the vanes' shadows, from what the donuts
  * G (one record for each of refl) with their light leave: a shadow is a dark
  * line through the hole's middle, at the same angle in every reflection, as
@@ -3129,7 +3171,7 @@ function MLREdgesStarsTook( maps, result, adjust, key, ref, starless )
  * parts (of each place: MLRNewAdjust()'s stacks[].edges.parts, or null),
  * planes: [ { data (the maps' cells), shares (of each place's light in it, their
  * sum 0) } ], usable (the cells that hold in all of them) }. against, lightWide
- * (D466): MLRFitFaintStack()'s.
+ * (D466), findPlaces (D468): MLRFitFaintStack()'s.
  *
  * Returns what MLRFitStack() does ( { key, found, reason, stack, rows, vanes,
  * log: null } ), with edges: true, byHand (how many of the reflections drawn
@@ -3435,6 +3477,13 @@ function MLRFitEdges( maps, result, adjust, options )
    }
    else if ( asked && old !== null )
       found = MLRStackAngles( lattice.vanes, old );
+   // D468: where stacked ones could lie, for MLRFitFaintStack()
+   if ( MLROption( options, "findPlaces", false ) === true )
+   {
+      const seen = MLREdgesFindPlaces( whole, R, fit, shared, classes, o );
+      Log( "two places: " + seen.log );
+      out.places = seen.list;
+   }
    if ( o.onlyVanes )
    {
       out.look = (found !== null) ? { anglesDeg: found, width: fit.z.vane, depth: fit.z.depth, sigma: fit.sigma.depth } : null;
@@ -3710,11 +3759,14 @@ function MLRFitEdges( maps, result, adjust, options )
             q["x" + k] = c[0];
             q["y" + k] = c[1];
          }
-         return Rows( q ).reduce( ( s, g ) => s + g.before - g.after, 0 );
+         const other = Rows( q );
+         return { gain: other.reduce( ( s, g ) => s + g.before - g.after, 0 ), error: Math.sqrt( rows.reduce( ( s, g, i ) => s + g.error*g.error + other[i].error*other[i].error, 0 ) ) };
       } );
-      out.tests.places = { gain, sure: gain/Math.max( 1e-9, Math.sqrt( rows.reduce( ( s, g ) => s + g.error*g.error, 0 ) ) ), turned };
+      // D468: and how clearly better they are than the turned ones
+      out.tests.places = { gain, sure: gain/Math.max( 1e-9, Math.sqrt( rows.reduce( ( s, g ) => s + g.error*g.error, 0 ) ) ), turned: turned.map( t => t.gain ),
+                           apart: Math.min( ...turned.map( t => (gain - t.gain)/Math.max( 1e-9, t.error ) ) ) };
       Log( "against the other donut: " + rows.map( ( g, i ) => "(" + refl[i].order + ") " + (g.before - g.after).toFixed( 0 ) ).join( ", " ) + "; together " + gain.toFixed( 0 ) + ", " +
-           out.tests.places.sure.toFixed( 1 ) + " times the error; turned " + turned.map( v => v.toFixed( 0 ) ).join( ", " ) );
+           out.tests.places.sure.toFixed( 1 ) + " times the error; turned " + turned.map( t => t.gain.toFixed( 0 ) ).join( ", " ) + ": " + out.tests.places.apart.toFixed( 1 ) + " times the error less" );
    }
    // D407: one that shows few cells follows its class, itself included, and one
    // that shows too few to be measured too; where the class cannot be judged,
@@ -3743,7 +3795,11 @@ function MLRFitEdges( maps, result, adjust, options )
    // clearly come off better with, all together, is not theirs, and better on
    // a few by chance
    if ( !(out.tests.sure >= o.sure) )
+   {
+      // (D468) what MLRFitFaintStack() compares the stacked ones with
+      out.tried = entry;
       return No( "Other edges were fitted, but the reflections do not clearly come off better with them." );
+   }
    // what was set by hand on them stays on top (said in the text)
    const own = (a0.reflections || {})[pattern.sourceId] || {};
    out.byHand = entry.orders.filter( q =>
@@ -3790,15 +3846,21 @@ function MLRFitEdges( maps, result, adjust, options )
 
 /*
  * D466 (design 7.109): the edges of stacked reflections that are too faint for
- * MLRFitStack(): start, the entry it refused for too small a gain (its result's
- * start). One donut is fitted, then as many as start has from its places, and
- * these are taken when they
+ * MLRFitStack(): starts, the entries it refused for too small a gain (its
+ * result's starts; D468: with what MLREdgesFindPlaces() sees in the single
+ * donut). One donut is fitted, then as many as each start has from its places,
+ * and the start that comes off best is taken when its donuts
  *
  *    show the parts of the reflections that they were not fitted to, in their
  *    fine structure, better than the fitted single donut does, by so many times
  *    the error as any new edges have to (MLR_EDGES_OPTIONS.sure);
  *    and gain clearly more than the same places turned about their middle;
  *    and are still apart, with light in each.
+ *
+ * D468 (design 7.111): where the stacking log has two camera orientations, and
+ * their shares can be these donuts', the pattern is known to be in the image
+ * twice, and only the places are asked: they must do no clearly worse than one
+ * donut, and better than the same places turned by as many times the error.
  *
  * Where the light of the single donut had to be measured on wider structures
  * (D465), that of the stacked ones is too: it is the same image. options: as
@@ -3807,39 +3869,68 @@ function MLRFitEdges( maps, result, adjust, options )
  * Returns MLRFitEdges()'s result of the stacked donuts, log as MLRFitStack()'s,
  * with found false and a reason when they are not taken.
  */
-function MLRFitFaintStack( maps, result, adjust, start, options )
+function MLRFitFaintStack( maps, result, adjust, starts, options )
 {
    const Log = MLROption( options, "log", null ) || (() => {});
    const a0 = (adjust !== null && adjust !== undefined) ? adjust : MLRNewAdjust( {} );
    const key = MLROption( options, "key", null );
    const bare = MLRAdjustSetStack( a0, key, null );
    const pattern = MLRStackPatterns( result, bare ).find( p => p.key === key );
-   const one = MLRFitEdges( maps, result, bare, options );
-   if ( !one.found )
+   const one = MLRFitEdges( maps, result, bare, Object.assign( {}, options, { findPlaces: true } ) );
+   // D468 (design 7.111): one donut that does not clearly come off better than
+   // the pattern as it is drawn is still what the stacked ones have to beat
+   const rival = one.found ? one.stack : one.tried;
+   if ( rival === undefined )
       return one;
-   const two = MLRFitEdges( maps, result, MLRAdjustSetStack( bare, key, start ),
-                            Object.assign( {}, options, { against: one.stack, lightWide: one.tests.smooth !== undefined } ) );
-   const No = text =>
+   const stacking = MLROption( options, "stacking", null );
+   const o = MLR_EDGES_OPTIONS;
+   const R = pattern.lattice.discRadius;
+   // what the single donut shows, where no start is near it
+   const list = starts.slice();
+   const base = (starts.length > 0) ? starts[0] : Object.assign( {}, rival, { edges: undefined } );
+   const Near = ( p, q ) => p.length === q.length && [ [ 0, 1 ], [ 1, 0 ] ].some( at => at.every( ( k, i ) =>
+      Math.hypot( p[i][0] - q[k][0], p[i][1] - q[k][1] ) < o.placeNear*R && Math.abs( p[i][2] - q[k][2] ) < o.placeShare ) );
+   for ( const copies of (one.places || []).slice( 0, 1 ) )
+      if ( !list.some( s => Near( s.copies, copies ) ) )
+         list.push( Object.assign( {}, base, { copies: copies.map( c => c.slice() ) } ) );
+   let best = null;
+   for ( const start of list )
    {
-      two.found = false;
-      two.stack = null;
-      two.reason = text;
-      Log( text );
-      return two;
-   };
-   if ( !two.found )
-      return No( two.reason );
-   const { gain, sure, turned } = two.tests.places;
-   const least = MLRStackLeast( two.stack.copies );
-   Object.assign( two.tests, { gain, share: least.share, separation: least.separation } );
-   if ( !(sure >= MLR_EDGES_OPTIONS.sure) )
-      return No( "One place fits as well as " + start.copies.length + ": the edges do not clearly come off better with them." );
-   if ( !(least.share >= MLR_STACK_OPTIONS.minShare && least.separation >= MLR_STACK_OPTIONS.minSeparation*pattern.lattice.discRadius) )
-      return No( "One place fits: the donuts found are too close together or one of them holds almost no light." );
-   if ( turned.some( v => !(v < MLR_STACK_OPTIONS.nullShare*gain) ) )
-      return No( "The same places turned about their middle fit nearly as well: this is not the pattern." );
-   two.log = MLRStackAgainstLog( two.stack, MLROption( options, "stacking", null ) );
-   return two;
+      const two = MLRFitEdges( maps, result, MLRAdjustSetStack( bare, key, start ),
+                               Object.assign( {}, options, { against: rival, lightWide: one.tests.smooth !== undefined } ) );
+      const places = two.tests.places;
+      if ( places !== undefined )
+      {
+         const copies = (two.found ? two.stack : two.tried).copies;
+         const least = MLRStackLeast( copies );
+         const log = MLRStackAgainstLog( { copies }, stacking );
+         Object.assign( two.tests, { gain: places.gain, share: least.share, separation: least.separation } );
+         const No = text =>
+         {
+            two.found = false;
+            two.stack = null;
+            two.reason = text;
+         };
+         if ( two.found )
+         {
+            two.log = log;
+            const known = log !== null && log.off <= o.placeShare && places.sure >= -o.placeWorse && places.apart >= o.sure;
+            if ( !(places.sure >= o.sure) && !known )
+               No( "One place fits as well as " + copies.length + ": the edges do not clearly come off better with them." );
+            else if ( !(least.share >= MLR_STACK_OPTIONS.minShare && least.separation >= MLR_STACK_OPTIONS.minSeparation*R) )
+               No( "One place fits: the donuts found are too close together or one of them holds almost no light." );
+            else if ( places.turned.some( v => !(v < MLR_STACK_OPTIONS.nullShare*places.gain) ) )
+               No( "The same places turned about their middle fit nearly as well: this is not the pattern." );
+         }
+         Log( copies.length + " places from " + start.copies.map( c => "(" + c[0].toFixed( 0 ) + ", " + c[1].toFixed( 0 ) + ")" ).join( " " ) + ": " +
+              copies.map( c => "(" + c[0].toFixed( 0 ) + ", " + c[1].toFixed( 0 ) + ") " + c[2].toFixed( 2 ) ).join( "; " ) + ", " +
+              places.sure.toFixed( 1 ) + " times the error" + ((log !== null) ? "; off the log's shares by " + log.off.toFixed( 2 ) : "") + ": " + (two.found ? "taken" : two.reason) );
+      }
+      const Better = ( p, q ) => (p.found !== q.found) ? p.found : ((p.tests.places !== undefined) ? p.tests.places.gain : -Infinity) > ((q.tests.places !== undefined) ? q.tests.places.gain : -Infinity);
+      if ( best === null || Better( two, best ) )
+         best = two;
+   }
+   return best;
 }
 
 #endif   // __MLREdges_js

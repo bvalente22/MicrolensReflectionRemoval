@@ -14,9 +14,9 @@
 
 /*
  * The survey pictures' download (D334; design 7.55, 7.57): the only code of
- * the tool that uses the network. Two things call it: the button of the
- * window in ui/MLRSurveysDialog.js, and a detection with the switch "Use
- * survey pictures automatically" on (D340, pi/MLRAutoSurveys.js). It gets
+ * the tool that uses the network. Only a detection calls it, with the switch
+ * "Use survey pictures automatically" on, or with pictures ticked by hand (D340,
+ * D469, pi/MLRAutoSurveys.js). It gets
  * pictures (data, never code) with PixInsight's own NetworkTransfer, which
  * names itself as PixInsight and checks the server's certificate.
  *

@@ -416,8 +416,11 @@ function MLRRunRecordSettings( p, plan )
    if ( o.stacking !== undefined && o.stacking !== null )
       out.stacking = JSON.parse( MLRStackingToJSON( o.stacking ) );
    // D313: how many other filters, never their names
-   if ( o.others !== undefined && o.others !== null && Array.isArray( o.others.views ) )
-      out.others = { images: o.others.views.length, tool: o.others.tool || "" };
+   // (D469: or that the tool chose them; the survey pictures by their ids)
+   if ( o.others !== undefined && o.others !== null && o.others.auto === true )
+      out.others = { auto: true, tool: o.others.tool || "" };
+   else if ( o.others !== undefined && o.others !== null && Array.isArray( o.others.views ) )
+      out.others = Object.assign( { images: o.others.views.length, tool: o.others.tool || "" }, Array.isArray( o.others.pictures ) ? { pictures: o.others.pictures.slice() } : {} );
    // D340: whether the survey pictures are taken by the tool itself
    if ( o.surveys !== undefined && o.surveys !== null )
       out.surveys = true;
@@ -524,6 +527,10 @@ function MLRRunRecordDetect( o )
    if ( o.surveys !== undefined && o.surveys !== null )
       r.surveys = { state: o.surveys.state, kind: o.surveys.kind, pictures: o.surveys.pictures, left: o.surveys.left, second: o.surveys.second,
                     seconds: o.surveys.seconds };
+   // D469: how much of the nebula each of the other pictures shows; no names
+   if ( Array.isArray( o.judged ) )
+      r.judged = o.judged.map( q => ( { survey: q.survey ? String( q.of || "" ) : "", like: (typeof q.like === "number" && isFinite( q.like )) ? Math.round( 1000*q.like )/1000 : null,
+                                        used: q.used === true } ) );
    // D461: whether the image had to be plate solved here
    if ( o.solved !== undefined && o.solved !== null )
       r.solved = { ok: o.solved.ok === true, reason: String( o.solved.reason || "" ), seconds: o.solved.seconds };

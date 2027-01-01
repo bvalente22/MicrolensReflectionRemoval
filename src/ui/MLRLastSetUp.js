@@ -26,8 +26,10 @@
  *
  * What comes back on another image is step 1 as far as it can hold there: the
  * telescope when it is the same one, the stacking log when it is of this image
- * too, the images of the other filters after a review. The left-out areas and
- * the adjustments belong to one image and come back on that image only.
+ * too, the images of the other filters, opened for the tool to choose from
+ * (D469). The left-out areas, the adjustments and pictures chosen by hand belong
+ * to one image and come back on that image only. Survey pictures are remembered
+ * by the survey, never as files.
  */
 
 #ifndef __MLRLastSetUp_js
@@ -47,7 +49,8 @@ var MLRLastSetUp = class
       this.before = [];        // the entries remembered until now
       this.left = [];          // those the review left out for this image only
       this.out = [];           // lines: which images were left out, and why
-      this.forgotten = false;  // the other filters were forgotten by the user
+      this.forgotten = false;  // Reset to defaults: nothing of the last session
+      this.hand = false;       // D469: the last session's own choice comes back
       this.opened = [];        // the ids of the images opened here, not shown
       this.start = null;       // D452: how step 1 was when the script opened, if it did not search
    }
@@ -80,7 +83,7 @@ var MLRLastSetUp = class
       const now = this.m_Now();
       const Changed = k => this.start !== null && now[k] !== this.start[k];
       return { telescope: Changed( 0 ), log: Changed( 1 ) || this.log !== null, exclude: Changed( 2 ),
-               others: Changed( 3 ) || this.forgotten, adjust: Changed( 4 ) || d.m_PendingSources !== null };
+               others: (Changed( 3 ) && d.othersByHand()) || this.forgotten, adjust: Changed( 4 ) || d.m_PendingSources !== null };
    }
 
    /*
@@ -115,14 +118,14 @@ var MLRLastSetUp = class
          r.log = null;
       else
          this.log = r.log;
-      if ( byHand.others )
-         r.others = [];
+      r.others = byHand.others ? [] : r.others.filter( e => !MLRIsKeptPictureFile( e.file ) );
       this.before = r.others;
+      this.hand = got.same && r.hand && !byHand.others;
       if ( !byHand.telescope )
          this.m_Telescope( r, own, got );
       if ( got.same && r.exclude !== null && !byHand.exclude )
          got.exclude = d.m_LoadPlanOptions( { exclude: r.exclude }, [] ).indexOf( "exclude" ) >= 0;
-      if ( r.log !== null || r.others.length > 0 )
+      if ( r.log !== null || r.others.length > 0 || this.hand )
          this.m_Files( r, own, got );
       if ( got.same && r.adjusted && !got.stopped && !byHand.adjust )
          got.adjusted = this.m_Adjustments( own );
@@ -207,18 +210,20 @@ var MLRLastSetUp = class
    /*
     * The owner (2026-12-27): the remembered images are reviewed against this
     * one, and those too near its colour are left out. On the last session's
-    * image they were ticked for it, and stay.
+    * image those ticked by hand come back ticked; else (D469) the images are
+    * opened for the tool to choose from, and those it does not take are closed.
     */
    m_Others( r, own, got, Step )
    {
       const d = this.dialog;
       const view = d.session.view;
-      const me = { file: own.file, filter: MLRViewFilterName( view ), same: got.same };
+      const hand = this.hand === true;
+      const me = { file: own.file, filter: MLRViewFilterName( view ), same: hand };
       const Out = ( e, reason ) => this.out.push( e.id + ": " + reason );
       const list = [];
       for ( const [ k, e ] of r.others.entries() )
       {
-         const v = MLROthersReview( me, e );
+         const v = (hand && e.off) ? { kind: "off", reason: "" } : MLROthersReview( me, e );
          if ( v.kind !== "" )
          {
             this.left.push( e );
@@ -238,26 +243,30 @@ var MLRLastSetUp = class
             list.push( { entry: e, view: q.view, own: q.own } );
       }
       const known = (list.length > 0) ? MLROtherFilterViews( view ) : [];
+      const likely = MLROtherFiltersAuto( view, known );
       const ids = [];
       for ( const q of list )
       {
          const id = q.view.id;
          const row = known.find( v => v.id === id );
          let why = (row === undefined || !row.usable) ? "it does not lie on this image" + ((row !== undefined && row.reason !== "") ? " (" + row.reason + ")" : "") : "";
-         if ( why === "" && !got.same )
+         // (a picture of another telescope is placed once the detection has
+         // found where this image lies on the sky)
+         if ( why !== "" && q.entry.elsewhere && !MLRSolutionWindow( view ).hasAstrometricSolution && q.view.window.hasAstrometricSolution )
+            why = "";
+         else if ( why === "" && !hand && likely.indexOf( id ) < 0 )
          {
+            why = row.unasked;
             // (its header may say another colour than was remembered)
-            if ( row.close && !q.entry.elsewhere )
-            {
+            if ( row.close )
                why = "its colour is too near this image's own";
+            if ( row.close || why.indexOf( "serves for this filter" ) > 0 )
                this.left.push( q.entry );
-            }
-            else
-               why = MLROtherFilterFieldFault( view, q.view );
          }
          if ( why !== "" )
          {
-            Out( q.entry, why );
+            if ( why.indexOf( "serves for this filter" ) < 0 )
+               Out( q.entry, why );
             if ( q.own )
                q.view.window.forceClose();
             continue;
@@ -266,8 +275,11 @@ var MLRLastSetUp = class
             this.opened.push( id );
          ids.push( id );
       }
-      if ( ids.length > 0 )
-         d.session.options.plan.others = { views: ids, tool: d.starTools[d.starToolCombo.currentItem] || "" };
+      const tool = d.starTools[d.starToolCombo.currentItem] || "";
+      if ( hand )
+         d.session.options.plan.others = Object.assign( { views: ids, tool }, (r.pictures !== null) ? { pictures: r.pictures.slice() } : {} );
+      else if ( ids.length > 0 )
+         d.session.options.plan.others = { auto: true, tool };
       got.others = ids.length;
       got.left = this.out.length;
    }
@@ -328,12 +340,15 @@ var MLRLastSetUp = class
       // settings that no detection has taken up yet are still the last session's
       const waiting = d.m_PendingSources !== null && before !== null && before.adjusted && MLRSetUpSameImage( own, before.image );
       const Entry = v => MLROtherFilterEntry( v, this.m_Elsewhere( v.id ) );
-      const chosen = ((plan.others !== undefined && plan.others !== null) ? plan.others.views : []).map( id => View.viewById( id ) )
-                     .filter( v => v !== null && !v.isNull ).map( Entry );
+      const used = MLROtherFiltersChosen( d.session.view, plan.others );
+      const hand = d.othersByHand();
+      const chosen = ((used !== null) ? used.views : []).map( id => View.viewById( id ) )
+                     .filter( v => v !== null && !v.isNull && !MLRIsKeptPictureFile( v.window.filePath ) ).map( Entry );
       MLRPersistenceSaveSetUp( {
          image: own, name: MLRTelescopeSettingsName( d.targetView ), telescope: MLRTelescopeParameterText( plan ),
          exclude: MLRExcludeParameterText( plan, own.width, own.height ), log: this.log,
          others: MLRSetUpOthers( this.before, chosen, this.left, (own.file !== "") ? Entry( d.session.view ) : null, this.forgotten ),
+         hand, pictures: (hand && Array.isArray( plan.others.pictures )) ? plan.others.pictures : null,
          adjusted: changed || waiting } );
    }
 
@@ -383,6 +398,8 @@ var MLRLastSetUp = class
       d.focalAsked = false;
       MLRPersistenceForgetLast();
       MLRSurveySourceKeep( MLRSurveySourceRead( null ) );
+      if ( MLR_OTHERS_AUTO_DEFAULT )
+         plan.others = d.m_OthersAuto();
       this.log = null;
       this.before = [];
       this.left = [];

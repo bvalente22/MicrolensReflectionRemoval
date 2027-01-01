@@ -3689,6 +3689,31 @@ function MLRRunPipeline( channels, width, height, options )
    return out;
 }
 
+#define MLR_RINGS_BELOW 0.25   // D470: the hole (radii) under which the search lays filled discs
+
+/*
+ * D470 (design 7.113): whether options have a telescope without a hole, or with
+ * a small one: the lattices are then looked for with filled discs, which a
+ * bright nebula looks like too.
+ */
+function MLRPipelineFilled( options )
+{
+   return MLROption( options, "obstructionUnknown", false ) !== true && MLROption( options, "obstruction", 0 ) < MLR_RINGS_BELOW;
+}
+
+/*
+ * D470: a second look for a detection with such options that found nothing:
+ * with rings, as for a telescope that nobody named, whose edges stand out of the
+ * nebula (R93: a refractor's H-alpha pattern at z 8.3, with filled discs not
+ * found). The size of the hole is fitted then, and the pattern counts only when
+ * it is the telescope's. MLRRunPipeline()'s result, or null.
+ */
+function MLRPipelineWithRings( channels, width, height, options )
+{
+   const r = MLRRunPipeline( channels, width, height, Object.assign( {}, options, { obstruction: 0, obstructionUnknown: true } ) );
+   return (r.located !== null && r.located !== undefined && r.lattices.length > 0 && r.lattices.every( l => !(l.epsilon >= MLR_RINGS_BELOW) )) ? r : null;
+}
+
 #endif   // __MLRPipeline_js
 
 // ----------------------------------------------------------------------------

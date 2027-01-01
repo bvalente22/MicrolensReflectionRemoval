@@ -1126,9 +1126,11 @@ function MLRStackScene( maps, result, adjust, key, ref, starless )
  * drawn), tests: { reflections, gain, halves: [ { gain, move } ], turned:
  * [ gain ], share, separation (px) }, vanes (D299: { anglesDeg,
  * measured, z, depth, px (from a donut's middle to where they cross) }; null
- * without vanes at known angles), log: { shares, agrees } or null, start (D466:
- * only when the donuts found gain too little to be sure of: the entry of
- * adjust.stacks they would have, for MLRFitFaintStack()) }.
+ * without vanes at known angles), log: { shares, agrees } or null, starts
+ * (D466, D468: only when MLRFitFaintStack() may still tell: the entries of
+ * adjust.stacks that the donuts would have which gain too little to be sure of,
+ * or none; with a log of two camera orientations also where nothing was found)
+ * }.
  */
 function MLRFitStack( maps, result, adjust, options )
 {
@@ -1261,16 +1263,31 @@ function MLRFitStack( maps, result, adjust, options )
    const gain = Sum( cA ) - Sum( B.chi2 );
    Object.assign( out.tests, { gain, share: B.least.share, separation: B.least.separation, places: B.list.map( c => c.slice() ),
                                halves: [], turned: [] } );
+   // D468 (design 7.111): the log has the pattern in the image twice
+   if ( MLRStackAgainstLog( { copies: B.list }, MLROption( options, "stacking", null ) ) !== null )
+      out.starts = [];
    if ( !B.apart )
       return No( "One place fits: the donuts found are too close together or one of them holds almost no light." );
    const Round = ( v, d ) => Number( v.toFixed( d ) );
    const shape = MLRStackShape( B.q, eps );
-   const entry = { copies: B.list.slice().sort( ( p, q ) => q[2] - p[2] ).map( c => [ Round( c[0], 2 ), Round( c[1], 2 ), Round( c[2], 4 ) ] ),
-                   hole: shape.hole.map( v => Round( v, 4 ) ), outer: shape.outer.map( v => Round( v, 4 ) ), orders: discs.map( r => r.m + "," + r.n ) };
-   // D466 (design 7.109): too faint for this; the edges may still tell
+   const Entry = b =>
+   {
+      const g = MLRStackShape( b.q, eps );
+      return { copies: b.list.slice().sort( ( p, q ) => q[2] - p[2] ).map( c => [ Round( c[0], 2 ), Round( c[1], 2 ), Round( c[2], 4 ) ] ),
+               hole: g.hole.map( v => Round( v, 4 ) ), outer: g.outer.map( v => Round( v, 4 ) ), orders: discs.map( r => r.m + "," + r.n ) };
+   };
+   const entry = Entry( B );
+   // D466 (design 7.109): too faint for this; the edges may still tell. D468
+   // (design 7.111): and whether there are three or two
    if ( !(gain >= o.minGain) )
    {
-      out.start = entry;
+      out.starts = [ entry ];
+      if ( B.copies === 3 )
+      {
+         const two = Stack( 2 );
+         if ( two.apart )
+            out.starts.push( Entry( two ) );
+      }
       return No( "One place fits as well as " + B.copies + " (the edges improve by " + gain.toFixed( 0 ) + ", " + o.minGain + " needed)." );
    }
 
@@ -1341,6 +1358,7 @@ function MLRFitStack( maps, result, adjust, options )
    if ( entry.orders.length === 0 )
       return No( "Stacked donuts were found, but no reflection gets better by them." );
    out.found = true;
+   delete out.starts;
    out.stack = entry;
    out.log = MLRStackAgainstLog( entry, MLROption( options, "stacking", null ) );
    return out;
@@ -1348,9 +1366,9 @@ function MLRFitStack( maps, result, adjust, options )
 
 /*
  * The shares found against the stacking log's two orientations: { shares:
- * [ as the image, turned ], agrees (the places can be split into two groups
- * whose shares are within 0.08 of the log's) }; null without a log or with
- * one orientation.
+ * [ as the image, turned ], off (the places split into the two groups whose
+ * shares are nearest to the log's: how far these are off), agrees (within 0.08)
+ * }; null without a log or with one orientation.
  */
 function MLRStackAgainstLog( entry, stacking )
 {
@@ -1371,7 +1389,7 @@ function MLRStackAgainstLog( entry, stacking )
       } );
       least = Math.min( least, Math.abs( s - shares[0] ) );
    }
-   return { shares, agrees: least <= 0.08 };
+   return { shares, off: least, agrees: least <= 0.08 };
 }
 
 /*

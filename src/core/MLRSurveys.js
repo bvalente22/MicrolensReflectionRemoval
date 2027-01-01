@@ -15,8 +15,8 @@
 /*
  * The public sky surveys whose pictures can tell nebula from reflections
  * (design section 7.55, D328), and the requests that get them for a field
- * (D334): pi/MLRSurveyFetch.js sends them, only when the button of the window
- * in ui/MLRSurveysDialog.js is pressed. They go to the CDS's service
+ * (D334): pi/MLRSurveyFetch.js sends them, only at a detection that is to use
+ * them (pi/MLRAutoSurveys.js). They go to the CDS's service
  * hips2fits (Strasbourg), which cuts a picture with its sky coordinates out of
  * a survey. The service's address and the surveys' names there may change one
  * day, so both can be set (the source).
@@ -35,16 +35,20 @@
 #ifndef __MLRSurveys_js
 #define __MLRSurveys_js
 
+#include "MLRMetadata.js"
+
 /*
  * hips: the survey's name there; pixel: of its pixels (arcsec); from: the
- * southernmost declination it has (deg); first: ticked at first.
+ * southernmost declination it has (deg); first: used without being asked for;
+ * red (D469): for a narrowband image of the red lines too, where the narrowband
+ * pictures are.
  */
 var MLR_SURVEYS = [
    { id: "halpha", title: "H-alpha, narrowband (NSNS)", hips: "simg.de/P/NSNS/DR0_2/halpha", pixel: 5, from: -15, first: true },
    { id: "oiii", title: "OIII, narrowband (NSNS)", hips: "simg.de/P/NSNS/DR0_2/oiii", pixel: 5, from: -15, first: true },
    { id: "sii", title: "SII, narrowband (NSNS)", hips: "simg.de/P/NSNS/DR0_2/sii", pixel: 5, from: -15, first: true },
    { id: "continuum", title: "Starlight without the lines (NSNS)", hips: "simg.de/P/NSNS/DR0_2/vc", pixel: 5, from: -15, first: true },
-   { id: "red", title: "Red photographic plate (DSS2)", hips: "CDS/P/DSS2/red", pixel: 2, from: -90, first: false },
+   { id: "red", title: "Red photographic plate (DSS2)", hips: "CDS/P/DSS2/red", pixel: 2, from: -90, first: false, red: true },
    { id: "blue", title: "Blue photographic plate (DSS2)", hips: "CDS/P/DSS2/blue", pixel: 2, from: -90, first: false },
    { id: "infrared", title: "Near infrared photographic plate (DSS2)", hips: "CDS/P/DSS2/NIR", pixel: 2, from: -90, first: false },
    { id: "dust", title: "Warm dust, 12 microns, from space (WISE)", hips: "CDS/P/allWISE/W3", pixel: 3, from: -90, first: false }
@@ -52,6 +56,7 @@ var MLR_SURVEYS = [
 
 var MLR_SURVEYS_AT = "https://alasky.cds.unistra.fr/hips-image-services/hips2fits";
 
+const MLR_SURVEY_RED = [ 600, 720 ];  // nm: the lines whose nebula the red plate shows
 const MLR_SURVEY_MARGIN = 1.08;      // the picture's side, of the image's diagonal
 const MLR_SURVEY_SIDE = [ 300, 2000 ]; // its pixels, at least and at most
 const MLR_SURVEY_COARSE = 0.25;      // deg: fields from this size on are asked for to 0.01 deg, which the margin
@@ -173,13 +178,34 @@ function MLRSurveyHash( text )
    return (h >>> 0).toString( 16 ).padStart( 8, "0" );
 }
 
+function MLRSurveyTitle( id )
+{
+   const s = MLR_SURVEYS.find( q => q.id === id );
+   return (s !== undefined) ? s.title : "a survey picture";
+}
+
+/*
+ * D469 (design 7.112): whether a survey is used without being asked for, for an
+ * image of a filter ("" or undefined: not known) where the narrowband survey has
+ * pictures: these, and the red plate for H-alpha, NII and SII (R93: with it
+ * H-alpha reflections were found that were not without; the other images it
+ * does not help).
+ */
+function MLRSurveyFirst( survey, filter )
+{
+   if ( survey.first || survey.red !== true )
+      return survey.first;
+   const f = MLRLookupFilter( filter || "", null );
+   return f.kind === "narrowband" && f.lambdaNm > MLR_SURVEY_RED[0] && f.lambdaNm < MLR_SURVEY_RED[1];
+}
+
 /*
  * The surveys that have the field, each with its request: [ { id, title,
- * first (whether it is to be ticked at first: the narrowband ones, or all
- * where there are none), url, file (the name its picture is kept under, the
- * same for the same request) } ]; [] without a field.
+ * first (whether it is used without being asked for: MLRSurveyFirst(), or all
+ * where the narrowband survey has nothing), url, file (the name its picture is
+ * kept under, the same for the same request) } ]; [] without a field.
  */
-function MLRSurveysFor( field, source )
+function MLRSurveysFor( field, source, filter )
 {
    if ( field === null || field === undefined || !(field.size > 0) || !(field.ra >= 0 && field.ra <= 360) || !(field.dec >= -90 && field.dec <= 90) )
       return [];
@@ -194,7 +220,7 @@ function MLRSurveysFor( field, source )
       const q = [ [ "hips", from.names[s.id] ], [ "ra", field.ra.toFixed( digits ) ], [ "dec", field.dec.toFixed( digits ) ], [ "fov", fov.toFixed( digits ) ],
                   [ "width", side ], [ "height", side ], [ "projection", "TAN" ], [ "format", "fits" ] ]
                 .map( v => v[0] + "=" + encodeURIComponent( String( v[1] ) ) ).join( "&" );
-      return { id: s.id, title: s.title, first: s.first || !some, url: from.at + ((from.at.indexOf( "?" ) >= 0) ? "&" : "?") + q,
+      return { id: s.id, title: s.title, first: !some || MLRSurveyFirst( s, filter ), url: from.at + ((from.at.indexOf( "?" ) >= 0) ? "&" : "?") + q,
                file: "survey_" + s.id + "_" + MLRSurveyHash( q ) + ".fits" };
    } );
 }

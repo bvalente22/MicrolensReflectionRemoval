@@ -33,6 +33,14 @@ Test( "D328: in the north the narrowband surveys are ticked, in the far south th
    const south = S.MLRSurveysFor( { ra: 119.2, dec: -59.1, size: 1.5 } );
    assert.equal( south.map( q => q.id ).join(), "red,blue,infrared,dust" );
    assert.ok( south.every( q => q.first ) );
+   // D469: the red plate helps the images of the red lines
+   const First = filter => S.MLRSurveysFor( { ra: 83.8, dec: 22, size: 0.6 }, null, filter ).filter( q => q.first ).map( q => q.id ).join();
+   for ( const filter of [ "Ha", "H", "SII", "NII", "Sii" ] )
+      assert.equal( First( filter ), "halpha,oiii,sii,continuum,red", filter );
+   for ( const filter of [ "OIII", "R", "Red", "B", "L", "", "x" ] )
+      assert.equal( First( filter ), "halpha,oiii,sii,continuum", filter );
+   assert.equal( S.MLRSurveyTitle( "red" ), "Red photographic plate (DSS2)" );
+   assert.equal( S.MLRSurveyTitle( "other" ), "a survey picture" );
    assert.equal( S.MLRSurveysFor( { ra: 10, dec: -14.5, size: 1.5 } ).length, 4 );
    for ( const bad of [ null, undefined, { ra: NaN, dec: 0, size: 1 }, { ra: 0, dec: 95, size: 1 }, { ra: 0, dec: 0, size: 0 } ] )
       assert.equal( S.MLRSurveysFor( bad ).length, 0 );

@@ -21,18 +21,19 @@
  * MLRSolve.js). Nothing of this can stop a detection but its Cancel: without
  * the pictures it runs on the image as it is.
  *
- * Two kinds: "lines", the narrowband survey, is used from the start (it tells
+ * Two kinds: "lines", the narrowband survey and, for an image of the red lines,
+ * the red plate (D469: MLRSurveyFirst()), is used from the start (it tells
  * the nebula well: R65, 19 to 52 % left on the M42 field). "plates", the
- * others, only when nothing was found without them: on the two fields that
- * the narrowband survey does not reach they left 60 and 70 % and made a
- * pattern that the image shows by itself fainter (Sirius: z 6.1 instead of
- * 13.4).
+ * others, only when nothing was found without them, and only where the
+ * narrowband survey has nothing: on the two fields that it does not reach they
+ * left 60 and 70 % and made a pattern that the image shows by itself fainter
+ * (Sirius: z 6.1 instead of 13.4). Or those that were chosen by hand.
  *
  *    on = MLRSurveysAuto();               the switch, on unless turned off
  *    MLRSurveysAutoKeep( on );            <prefix>Surveys/Auto in Settings
- *    a = MLRAutoSurveys( view, kind, progress )
+ *    a = MLRAutoSurveys( view, kind, progress )   // kind: one of the two, or the surveys' ids
  *       a = { state: "got", "none" (this kind holds nothing here), "unsolved"
- *       or "fault", ids, windows (those opened here, never shown), note (why
+ *       or "fault", ids, surveys (theirs, in step), windows (those opened here, never shown), note (why
  *       there are fewer than asked for, or "") }
  *    MLRAutoSurveysClose( a );            closes its windows
  */
@@ -84,23 +85,26 @@ function MLRSurveysAutoKeep( on )
 }
 
 /*
- * The pictures of view's field of one kind ("lines" or "plates").
+ * The pictures of view's field of one kind ("lines" or "plates"), or of the
+ * surveys whose ids are given (D469).
  * progress( done, total ): before each. What a Cancel throws from the
  * heartbeat goes on to the caller, with nothing left open.
  */
 function MLRAutoSurveys( view, kind, progress )
 {
-   const out = { state: "got", ids: [], windows: [], note: "" };
+   const out = { state: "got", ids: [], surveys: [], windows: [], note: "" };
    const field = MLROtherFilterField( view );
    if ( field === null )
    {
       out.state = "unsolved";
       return out;
    }
-   // (MLRSurveysFor() ticks the plates first where the narrowband survey does
-   // not reach: the kind is the survey's own)
-   const lines = MLR_SURVEYS.filter( s => s.first ).map( s => s.id );
-   const list = MLRSurveysFor( field, MLRSurveySource() ).filter( q => (lines.indexOf( q.id ) >= 0) === (kind === "lines") );
+   // (MLRSurveysFor() has the plates first where the narrowband survey does
+   // not reach)
+   const all = MLRSurveysFor( field, MLRSurveySource(), MLRViewFilterName( view ) );
+   const Narrow = q => MLR_SURVEYS.find( s => s.id === q.id ).first;
+   const lines = all.some( Narrow );
+   const list = all.filter( q => Array.isArray( kind ) ? kind.indexOf( q.id ) >= 0 : ((kind === "lines") ? lines && q.first : !Narrow( q )) );
    const files = [];
    let thrown = null;
    try
@@ -108,7 +112,8 @@ function MLRAutoSurveys( view, kind, progress )
       for ( let k = 0; k < list.length && out.note === ""; ++k )
       {
          const q = list[k];
-         if ( s_MLRSurveysEmpty[q.file] === true )
+         // (the red plate goes with the narrowband ones, never in their place)
+         if ( s_MLRSurveysEmpty[q.file] === true || kind === "lines" && !Narrow( q ) && files.length === 0 )
             continue;
          if ( typeof progress === "function" )
             progress( k, list.length );
@@ -145,6 +150,7 @@ function MLRAutoSurveys( view, kind, progress )
          if ( got.own )
             out.windows.push( ...got.windows );
          out.ids.push( ...got.windows.map( w => w.mainView.id ) );
+         out.surveys.push( ...got.windows.map( () => q.id ) );
          files.push( r.file );
       }
    }
@@ -162,19 +168,19 @@ function MLRAutoSurveys( view, kind, progress )
 
 /*
  * Whether sky (MLROtherFilterSky()'s) rests on survey pictures alone, and
- * whether these are a weak help: the stars still in them (R65: their sizes
- * differ, and a pattern that the image shows by itself was lost), or more
- * than half of the structure left. The image is then looked at as it is
- * first.
+ * whether the pictures that nobody chose (D469: unasked, the open images too)
+ * are a weak help: the stars still in them (R65: their sizes differ, and a
+ * pattern that the image shows by itself was lost), or more than half of the
+ * structure left. The image is then looked at as it is first.
  */
 function MLRAutoSurveysAlone( sky )
 {
    return sky !== null && sky.used.length > 0 && sky.used.every( q => q.survey === true );
 }
 
-function MLRAutoSurveysWeak( sky )
+function MLRAutoSurveysWeak( sky, unasked )
 {
-   return MLRAutoSurveysAlone( sky ) && (sky.stars.stars === "" || sky.left > MLR_SURVEYS_AUTO_LEFT);
+   return sky.used.length > 0 && (unasked === true || MLRAutoSurveysAlone( sky )) && (sky.stars.stars === "" || sky.left > MLR_SURVEYS_AUTO_LEFT);
 }
 
 function MLRAutoSurveysClose( a )

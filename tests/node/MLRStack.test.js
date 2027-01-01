@@ -570,6 +570,8 @@ Test( "the log's two orientations (MLRStackAgainstLog()): the places split into 
    const Log = ( a, b ) => ( { mixed: true, groups: [ { turn: 0, share: a }, { turn: 180, share: b } ] } );
    assert.equal( Q.MLRStackAgainstLog( ENTRY, Log( 0.32, 0.68 ) ).agrees, true, "0.30 and 0.70" );
    assert.equal( Q.MLRStackAgainstLog( ENTRY, Log( 0.10, 0.90 ) ).agrees, false );
+   // D468: how far off, for the looser rule of faint patterns
+   assert.ok( Math.abs( Q.MLRStackAgainstLog( ENTRY, Log( 0.32, 0.68 ) ).off - 0.02 ) < 0.005 );
    assert.equal( Q.MLRStackAgainstLog( ENTRY, null ), null );
    assert.equal( Q.MLRStackAgainstLog( ENTRY, { mixed: false, groups: [ { turn: 0, share: 1 } ] } ), null );
 } );

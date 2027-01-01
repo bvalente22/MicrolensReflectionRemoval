@@ -5084,7 +5084,7 @@ function MLRTestReport( view, planOptions, folder )
          log.end( { outcome: "closed" }, {} );
 
          // the small windows (D456): each guards itself when it is made
-         for ( const w of [ new MLRTextPromptDialog( "Name", "Name:", "x", "x" ), new MLRFiltersDialog( [], [], null ), new MLRProfilesDialog( dlg ) ] )
+         for ( const w of [ new MLRTextPromptDialog( "Name", "Name:", "x", "x" ), new MLRFiltersDialog( {} ), new MLRProfilesDialog( dlg ) ] )
          {
             const all = Array.from( w.children ).filter( c => c instanceof PushButton );
             MLRTestAssert( all.length > 1 && all.every( b => b.onClick.mlrGuarded === true ), w.windowTitle + ": " + all.map( b => b.text + " " + (b.onClick.mlrGuarded === true) ).join( ", " ) );
@@ -6990,14 +6990,14 @@ function MLRTestStacked( entry, logFolder )
          const asked = [];
          let answer = null;
          dlg.session.fitStack = () => ( { key, found: false, reason: "One place fits as well as 2 (the edges improve by 18, 300 needed).", stack: null, rows: [], tests: { gain: 18 },
-                                          vanes: null, log: null, start } );
+                                          vanes: null, log: null, starts: [ start ] } );
          dlg.session.fitEdges = ( adjust, options ) => { asked.push( options ); return answer( options ); };
          try
          {
             answer = () => ( { key, found: false, edges: true, reason: "One place fits as well as 2: the edges do not clearly come off better with them.", stack: null, rows: [],
                                tests: {}, vanes: null, log: null } );
             let found = R.findStacked();
-            MLRTestAssert( found !== null && !found.found && asked.length === 1 && asked[0].start === start && asked[0].key === key, "asked: " + JSON.stringify( asked ) );
+            MLRTestAssert( found !== null && !found.found && asked.length === 1 && asked[0].starts[0] === start && asked[0].key === key, "asked: " + JSON.stringify( asked ) );
             MLRTestAssert( MLRAdjustToJSON( dlg.adjust ) === before && !dlg.busy, "changed" );
             MLRTestAssert( R.told.indexOf( "No stacked reflections: one place fits as well as 2: the edges do not clearly come off better with them." ) === 0, R.told );
             answer = () => { throw new MLRCancelError( "cancelled" ); };
@@ -7906,78 +7906,40 @@ function MLRTestSurveys()
    const shots = [];
    try
    {
-      MLRTestCheck( "surveys (D334): opening the window asks nothing; Get pictures gets the ticked ones; one the server refuses is told with its reason, and those that came can be used", () =>
+      MLRTestCheck( "surveys (D469): chosen by hand, the detection gets those and no others; one the server refuses is told with its reason, and the next one waits for the next time; kept ones are not asked for again", () =>
       {
-         const w = new MLRSurveysDialog( field );
-         MLRTestAssert( asked.length === 0 && w.getButton.enabled && !w.useButton.enabled && w.sourceButton.enabled, "at first: " + asked.length );
-         MLRTestAssert( w.note.text.indexOf( "alasky.cds.unistra.fr" ) > 0, w.note.text );
-         shots.push( MLRTestScreenshot( w, "dialog-surveys" ) );
-         answers["simg.de/P/NSNS/DR0_2/oiii"] = [ 400, refusal ];
-         answers["simg.de/P/NSNS/DR0_2/vc"] = [ 200, empty ];
-         w.getPictures();
-         MLRTestAssert( asked.length === 4 && w.ids.length === 0 && !w.busy, asked.length + " asked, " + w.ids.join() );
-         MLRTestAssert( w.status.text.indexOf( "OIII, narrowband (NSNS): the server says: Could not find a HiPS." ) >= 0 &&
-                        w.status.text.indexOf( "this survey has nothing at this place" ) > 0, w.status.text );
-         MLRTestAssert( Files().length === 2 && Images() === "survey_halpha,survey_sii", Files().join() + "; " + Images() );
-         MLRTestAssert( w.useButton.enabled && w.getButton.enabled && w.getButton.text === "Get the others", "the buttons" );
-         shots.push( MLRTestScreenshot( w, "dialog-surveys-faults" ) );
-         // the survey has got another name: only what is missing is asked for
-         answers["simg.de/P/NSNS/DR0_2/vc"] = undefined;
-         const s = MLRSurveySource();
-         s.names.oiii = "simg.de/P/NSNS/DR1/oiii";
-         w.setSource( s );
-         MLRTestAssert( Key() === '{"names":{"oiii":"simg.de/P/NSNS/DR1/oiii"}}', "kept: " + Key() );
-         w.getPictures();
-         MLRTestAssert( asked.length === 6 && asked[4].indexOf( "DR1%2Foiii" ) > 0, asked.slice( 4 ).join() );
-         MLRTestAssert( w.ids.slice().sort().join() === "survey_continuum,survey_halpha,survey_oiii,survey_sii", w.ids.join() );
-         MLRTestAssert( w.ids.every( id => View.viewById( id ).window.hasAstrometricSolution ), "not solved" );
-         const ask = new MLRFiltersDialog( [], [], field );
-         ask.m_SurveyPictures( { execute: () => true, ids: w.ids } );
-         MLRTestAssert( ask.opened.join() === w.ids.join(), "ticked: " + ask.opened );
-         return shots.join();
-      } );
-      MLRTestCheck( "surveys (D334): the pictures are kept: the next time nothing is asked, and images open already are taken as they are", () =>
-      {
-         const n = asked.length;
-         const before = Images();
-         const w = new MLRSurveysDialog( field );
-         w.getPictures();
-         MLRTestAssert( asked.length === n && Images() === before && w.ids.slice().sort().join() === before, asked.length - n + " asked; " + Images() );
-         for ( const id of w.ids )
-            View.viewById( id ).window.forceClose();
-         const again = new MLRSurveysDialog( field );
-         again.getPictures();
-         MLRTestAssert( asked.length === n && Images() === before, "from the folder: " + Images() );
-         for ( const id of again.ids )
-            View.viewById( id ).window.forceClose();
-      } );
-      MLRTestCheck( "surveys (D334): Stop ends the download and keeps what has come; closing the window during one leaves no image open; Cancel neither", () =>
-      {
-         const other = { ra: 81, dec: 35, size: 0.3 };
-         const w = new MLRSurveysDialog( other );
-         const n = asked.length;
-         let texts = [];
-         during = k =>
+         const own = MLRTestSkyWindow( new Float32Array( 300*240 ).map( ( v, i ) => 0.02 + 1e-5*(i%300) ), 300, 240, "MLRDlg_sOwn", null, 150, 120, 4e-4, 80 );
+         const Get = kind =>
          {
-            texts.push( w.status.text + "/" + w.cancelButton.text + "/" + w.getButton.enabled );
-            if ( asked.length === n + 2 && k === 2 )
-               w.cancelButton.onClick();
+            const r = MLRAutoSurveys( own.mainView, kind );
+            const ids = r.ids.slice();
+            MLRTestAssert( ids.every( id => View.viewById( id ).window.hasAstrometricSolution ), "not solved" );
+            MLRAutoSurveysClose( r );
+            return Object.assign( r, { ids } );
          };
-         w.getPictures();
-         MLRTestAssert( asked.length === n + 2 && w.status.text === "Stopped." && !w.busy && Images() === "survey_halpha", w.status.text + " " + Images() );
-         MLRTestAssert( texts[1].indexOf( "Picture 1 of 4, H-alpha" ) === 0 && texts[1].indexOf( "/Stop/false" ) > 0, texts[1] );
-         w.cancelButton.onClick();
-         MLRTestAssert( Images() === "", "after Cancel: " + Images() );
-         const v = new MLRSurveysDialog( other );
-         const m = asked.length;
-         during = k =>
+         try
          {
-            if ( asked.length === m + 2 )
-               v.onClose();
-         };
-         v.getPictures();
-         MLRTestAssert( asked.length === m + 2 && Images() === "" && v.ids.length === 0, asked.length - m + " asked; " + Images() );
-         during = null;
+            let r = Get( [ "sii", "halpha", "infrared" ] );
+            MLRTestAssert( r.state === "got" && r.surveys.join() === "halpha,sii,infrared" && asked.length === 3 && r.note === "" && Images() === "", r.surveys.join() + "; " + asked.length + " asked; " + Images() );
+            r = Get( [ "halpha", "sii" ] );
+            MLRTestAssert( asked.length === 3 && r.surveys.join() === "halpha,sii", "asked again" );
+            answers["simg.de/P/NSNS/DR0_2/oiii"] = [ 400, refusal ];
+            r = Get( [ "halpha", "oiii", "continuum" ] );
+            MLRTestAssert( r.surveys.join() === "halpha" && asked.length === 4 && r.note.indexOf( "OIII, narrowband (NSNS): the server says: Could not find a HiPS." ) === 0, r.note + "; " + asked.length );
+            // the survey has got another name; one that holds nothing here
+            answers["simg.de/P/NSNS/DR0_2/vc"] = [ 200, empty ];
+            const t = MLRSurveySource();
+            t.names.oiii = "simg.de/P/NSNS/DR1/oiii";
+            MLRSurveySourceKeep( t );
+            MLRTestAssert( Key() === '{"names":{"oiii":"simg.de/P/NSNS/DR1/oiii"}}', "kept: " + Key() );
+            r = Get( "lines" );
+            MLRTestAssert( asked.length === 6 && asked[4].indexOf( "DR1%2Foiii" ) > 0 && r.surveys.join() === "halpha,oiii,sii" && r.note === "", r.surveys.join() + "; " + asked.slice( 4 ).join() );
+            MLRTestAssert( Files().length === 4, Files().join() );
+         }
+         finally
+         {
+            own.forceClose();
+         }
       } );
       MLRTestCheck( "surveys (D334): the source: a faulty address cannot be kept; As shipped puts everything back and leaves nothing in the settings", () =>
       {
@@ -7990,13 +7952,15 @@ function MLRTestSurveys()
          w.atEdit.text = "https://example.org/hips2fits";
          w.m_Update();
          MLRTestAssert( w.okButton.enabled && w.status.text === "", w.status.text );
-         const s = new MLRSurveysDialog( field );
-         s.setSource( w.source() );
-         MLRTestAssert( s.note.text.indexOf( "example.org" ) > 0 && s.list[0].url.indexOf( "https://example.org/hips2fits?hips=" ) === 0, s.list[0].url );
+         const s = new MLRFiltersDialog( {} );
+         MLRTestAssert( s.note.text.indexOf( "alasky.cds.unistra.fr" ) > 0, s.note.text );
+         s.m_Source( w.source() );
+         const url = () => MLRSurveysFor( field, MLRSurveySource() )[0].url;
+         MLRTestAssert( s.note.text.indexOf( "example.org" ) > 0 && url().indexOf( "https://example.org/hips2fits?hips=" ) === 0, url() );
          w.shippedButton.onClick();
          MLRTestAssert( w.okButton.enabled && !w.shippedButton.enabled, "as shipped" );
-         s.setSource( w.source() );
-         MLRTestAssert( Key() === null && s.source.at === MLR_SURVEYS_AT, "kept: " + Key() );
+         s.m_Source( w.source() );
+         MLRTestAssert( Key() === null && MLRSurveySource().at === MLR_SURVEYS_AT, "kept: " + Key() );
          return shots.join();
       } );
    }
@@ -8054,6 +8018,8 @@ function MLRTestAutoSurveys( unsolved, planOptions, Best )
       answers["simg.de/P/NSNS/DR0_2/oiii"] = Bytes( "MLRDlg_oSurvey1" );
       answers["simg.de/P/NSNS/DR0_2/sii"] = Bytes( "MLRDlg_oSurvey2" );
       answers["simg.de/P/NSNS/DR0_2/vc"] = empty;
+      // (D469: asked for with them for an image of a red line)
+      answers["CDS/P/DSS2/red"] = empty;
    };
    Good();
    let asked = 0;
@@ -8118,7 +8084,7 @@ function MLRTestAutoSurveys( unsolved, planOptions, Best )
          const a = MLRTestDetectedDialog( own.mainView, planOptions );
          dlg = a.dlg;
          const s = dlg.session;
-         MLRTestAssert( a.ok && dlg.surveysCheck.checked && asked === 4, asked + " asked, " + dlg.surveysCheck.checked );
+         MLRTestAssert( a.ok && dlg.surveysCheck.checked && asked === 5, asked + " asked, " + dlg.surveysCheck.checked );
          MLRTestAssert( Best( s ) !== undefined, "not found: " + dlg.statusLabel.text );
          MLRTestAssert( s.surveys.state === "used" && s.surveys.pictures === 3 && s.surveys.kind === "lines" && s.surveys.left < 0.55 && s.surveys.second === "", JSON.stringify( s.surveys ) );
          MLRTestAssert( Windows() === before, "open: " + Windows() );
@@ -8244,16 +8210,9 @@ function MLRTestAutoSurveys( unsolved, planOptions, Best )
             const d = Start( unsolved, { tool: "TestStars" } );
             MLRTestAssert( runs === 2 && d.s.solved === null && d.s.surveys.pictures === 3, "a second detection has it" );
             MLRTestAssert( wrong.length === 0, "the solver's settings or its image: " + wrong.join() );
-            // the filters window: asked for when survey pictures are
-            let looked = 0;
-            const ask = new MLRFiltersDialog( [], [], null, null, () =>
-            {
-               ++looked;
-               return { field: null, reason: "its stars could not be matched with the catalog" };
-            } );
-            MLRTestAssert( ask.surveysButton.enabled && ask.surveysNote.text === MLR_FILTERS_NOT_SOLVED_TEXT, "the note" );
-            ask.surveysButton.onClick();
-            MLRTestAssert( looked === 1 && !ask.surveysButton.enabled && ask.surveysNote.text.indexOf( "failed: its stars could not be matched" ) > 0, ask.surveysNote.text );
+            // the window of the pictures: every survey, and a word on the solution
+            MLRSolutionsForget();
+            MLRTestAssert( MLRFilterSurveys( unsolved ).length === MLR_SURVEYS.length, "the surveys while the place is not known" );
             for ( const v of [ a, b, c, d ] )
                v.s.release();
          }
@@ -9422,7 +9381,7 @@ function MLRTestOthers( entry, logFolder )
    const H = scene.height;
    const neb = MLRTestNebulaScene( entry, scene, 2e-6, 4 );
    const truth = scene.truth.components[0];
-   const keywords = MLRTestKeywords( entry );
+   const keywords = MLRTestKeywords( entry ).concat( [ { name: "OBJECT", value: "'Test nebula'" } ] );
    const With = filter => keywords.map( k => (k.name === "FILTER") ? { name: "FILTER", value: "'" + filter + "'" } : k );
    const w = MLRTestWindow( neb.image, W, H, "MLRDlg_others", keywords );
    const ids = [ "OIII", "Red", "Green" ].map( ( f, k ) =>
@@ -9453,23 +9412,50 @@ function MLRTestOthers( entry, logFolder )
       MLRTestCheck( "others (D314): the window lists the open images with their filters: those that help are ticked, one too near in colour is not, one of another size cannot be", () =>
       {
          const list = MLROtherFilterViews( w.mainView ).filter( q => q.id.indexOf( "MLRDlg_o" ) === 0 );
-         const ask = new MLRFiltersDialog( list, [], null );
-         MLRTestAssert( !ask.surveysButton.enabled, "survey pictures without a plate solution" );
-         MLRTestAssert( ask.surveysNote !== null && ask.surveysNote.text === MLR_FILTERS_NOT_SOLVED_TEXT && ask.surveysButton.toolTip === MLRTip( ask.surveysNote.text ),
-                        "the reason in view (D395): " + ask.surveysButton.toolTip );
-         MLRTestAssert( ask.chosen().slice().sort().join() === ids.slice().sort().join(), "ticked: " + ask.chosen().join() );
+         const likely = MLROtherFiltersAuto( w.mainView, list );
+         MLRTestAssert( likely.slice().sort().join() === ids.slice().sort().join(), "chosen by itself: " + likely.join() + "; " + list.map( q => q.id + ": " + q.unasked ).join( "; " ) );
+         const surveys = MLRFilterSurveys( w.mainView );
+         const ask = new MLRFiltersDialog( { list, surveys, solved: false } );
+         const Ids = d => d.chosen().views.slice().sort().join();
+         MLRTestAssert( Ids( ask ) === ids.slice().sort().join() && ask.automatic() && JSON.stringify( ask.answer() ) === '{"auto":true}' && !ask.resetButton.enabled, "ticked: " + Ids( ask ) );
+         MLRTestAssert( ask.chosen().pictures.join().indexOf( "halpha,oiii,sii,continuum" ) === 0 && ask.surveyBoxes.length === MLR_SURVEYS.length, "surveys: " + ask.chosen().pictures.join() );
          const At = id => ask.boxes[list.findIndex( q => q.id === id )];
          MLRTestAssert( !At( small ).enabled && !At( small ).checked && At( small ).text.indexOf( "another size: 100 x 80 px" ) > 0, At( small ).text );
          MLRTestAssert( At( close ).enabled && !At( close ).checked && At( close ).text.indexOf( "too near" ) > 0, At( close ).text );
-         for ( const b of ask.boxes )
-            b.checked = false;
+         // a tick changed: the user's choice from then on; Reset: the tool's again
+         At( ids[0] ).checked = false;
+         ask.surveyBoxes[1].checked = false;
+         ask.surveyBoxes[6].checked = true;
          ask.m_Update();
-         MLRTestAssert( !ask.useButton.enabled, "Use with nothing ticked" );
-         const again = new MLRFiltersDialog( list, [ ids[1] ] );
-         MLRTestAssert( again.chosen().join() === ids[1] && again.useButton.enabled, "chosen before" );
-         const none = new MLRFiltersDialog( [], [] );
-         MLRTestAssert( !none.useButton.enabled, "no image" );
-         return MLRTestScreenshot( new MLRFiltersDialog( list, [] ), "dialog-filters" );
+         const c = ask.answer();
+         MLRTestAssert( ask.resetButton.enabled && c.auto === undefined && c.views.length === ids.length - 1 && c.pictures.indexOf( "oiii" ) < 0 && c.pictures.indexOf( "infrared" ) >= 0, JSON.stringify( c ) );
+         const shot = MLRTestScreenshot( ask, "dialog-filters" );
+         ask.reset();
+         MLRTestAssert( JSON.stringify( ask.answer() ) === '{"auto":true}' && !ask.resetButton.enabled, "Reset" );
+         for ( const b of ask.boxes.concat( ask.surveyBoxes ) )
+            b.checked = false;
+         MLRTestAssert( JSON.stringify( ask.answer() ) === '{"views":[],"pictures":[]}' && ask.useButton.enabled, "none is a choice too" );
+         // what was chosen before; the survey pictures' box off; what the detection made of them
+         const again = new MLRFiltersDialog( { list, surveys, choice: { views: [ ids[1] ], pictures: [ "red" ] } } );
+         MLRTestAssert( Ids( again ) === ids[1] && again.chosen().pictures.join() === "red" && again.resetButton.enabled, "chosen before" );
+         MLRTestAssert( new MLRFiltersDialog( { list, surveys, auto: false } ).chosen().pictures.length === 0, "the box is off" );
+         const judged = [ { id: ids[0], survey: false, like: 0.61, used: true, why: "" }, { id: ids[1], survey: false, like: 0.04, used: false, why: "" }, { id: ids[2], survey: false, like: NaN, used: false, why: "it was made from this image" },
+                          { id: "x", survey: true, of: "halpha", like: 0.3, used: true, why: "" }, { id: "y", survey: true, of: "oiii", like: 0.15, used: true, why: "" }, { id: "z", survey: true, of: "sii", like: 0.02, used: false, why: "" } ];
+         const seen = new MLRFiltersDialog( { list, surveys, judged } );
+         const Text = id => seen.boxes[list.findIndex( q => q.id === id )].text;
+         MLRTestAssert( /shows this nebula well$/.test( Text( ids[0] ) ) && /does not show this nebula$/.test( Text( ids[1] ) ) && /made from this image$/.test( Text( ids[2] ) ), ids.map( Text ).join( "; " ) );
+         MLRTestAssert( /shows some of this nebula$/.test( seen.surveyBoxes[0].text ) && /shows a little of this nebula$/.test( seen.surveyBoxes[1].text ) && /does not show this nebula$/.test( seen.surveyBoxes[2].text ),
+                        seen.surveyBoxes.map( b => b.text ).join( "; " ) );
+         MLRTestAssert( seen.automatic() && Ids( seen ) === ids[0] && seen.chosen().pictures.join().indexOf( "halpha,oiii,continuum" ) === 0, JSON.stringify( seen.chosen() ) );
+         const none = new MLRFiltersDialog( {} );
+         MLRTestAssert( none.automatic() && none.boxes.length === 0, "no image" );
+         // two of one filter: the linear one serves
+         const both = [ 0, 1 ].map( k => MLRTestWindow( neb.others[0].image.map( X => X.map( v => (k === 0) ? 0.3 + 0.5*v : v ) ), W, H, "MLRDlg_oTwo" + k, With( "OIII" ) ).mainView.id );
+         const two = MLROtherFilterViews( w.mainView ).filter( q => both.indexOf( q.id ) >= 0 );
+         const one = MLROtherFiltersAuto( w.mainView, two );
+         both.forEach( () => s_MLRTestWindows.pop().forceClose() );
+         MLRTestAssert( one.join() === both[1] && two.some( q => q.unasked === both[1] + " serves for this filter" ), "of one filter: " + one.join() );
+         return shot + ", " + MLRTestScreenshot( seen, "dialog-filters-seen" );
       } );
 
       MLRTestCheck( "others (D328): plate solved pictures of another size are placed by their sky coordinates, to a tenth of a pixel; they are ticked, and the pattern behind the nebula is found with them alone; one of another part of the sky cannot be used", () =>
@@ -9525,15 +9511,14 @@ function MLRTestOthers( entry, logFolder )
             MLRTestAssert( Math.abs( field.ra - 80 ) < 1e-3 && Math.abs( field.dec - 35 ) < 1e-3 && Math.abs( field.size/(4e-4*Math.hypot( W, H )) - 1 ) < 0.01, JSON.stringify( field ) );
             MLRTestAssert( MLROtherFilterField( w.mainView ) === null, "a field without a solution" );
             const list = MLROtherFilterViews( own.mainView ).filter( q => q.id.indexOf( "MLRDlg_oSurvey" ) === 0 || q.id === "MLRDlg_oFar" );
-            const ask = new MLRFiltersDialog( list, [], field );
+            MLROtherFiltersAuto( own.mainView, list );
+            const ask = new MLRFiltersDialog( { list, surveys: MLRFilterSurveys( own.mainView ) } );
             const names = pictures.map( p => p.mainView.id );
-            MLRTestAssert( ask.chosen().slice().sort().join() === names.join(), "ticked: " + ask.chosen().join() );
+            MLRTestAssert( ask.chosen().views.slice().sort().join() === names.join(), "ticked: " + ask.chosen().views.join() );
             const t = ask.boxes[list.findIndex( q => q.id === "MLRDlg_oFar" )];
             MLRTestAssert( !t.enabled && t.text.indexOf( "another part of the sky" ) > 0, t.text );
-            MLRTestAssert( ask.surveysButton.enabled && ask.surveysNote === null, "survey pictures" );
-            const get = new MLRSurveysDialog( field );
-            MLRTestAssert( get.chosen().length === 4 && get.chosen().every( q => q.url.indexOf( "https://alasky.cds.unistra.fr/" ) === 0 ), JSON.stringify( get.chosen() ) );
-            const files = [ MLRTestScreenshot( ask, "dialog-filters-solved" ), MLRTestScreenshot( get, "dialog-surveys" ) ];
+            MLRTestAssert( ask.surveyBoxes.length === MLRSurveysFor( field ).length && ask.chosen().pictures.length >= 4, "survey pictures: " + ask.chosen().pictures.join() );
+            const files = [ MLRTestScreenshot( ask, "dialog-filters-solved" ) ];
             // a file as the browser saves it, opened twice: named by its survey, and still solved
             const file = s_MLRTestOutDir + "/cutout-simg.de_P_NSNS_DR0_2_halpha.fits";
             File.writeFile( file, File.readFile( s_MLRTestOutDir + "/MLRDlg_oFar.fits" ) );
@@ -9594,7 +9579,7 @@ function MLRTestOthers( entry, logFolder )
       MLRTestCheck( "others (D314): without them the pattern behind the nebula is not found; the row says how many images could be used and the status line what they are for; No nebula is greyed", () =>
       {
          MLRTestAssert( a.ok && Best( dlg.session ) === undefined, "found: " + dlg.statusLabel.text );
-         MLRTestAssert( /^\d+ can be used$/.test( dlg.othersLine.text ) && dlg.othersButton.enabled && !dlg.othersForgetButton.enabled,
+         MLRTestAssert( /^\d+ can be used$/.test( dlg.othersLine.text ) && dlg.othersButton.enabled && !dlg.othersResetButton.enabled,
                         "the row: " + dlg.othersLine.text );
          MLRTestAssert( dlg.statusLabel.text.indexOf( "Other filters" ) > 0, "the hint: " + dlg.statusLabel.text );
          MLRTestAssert( !dlg.nebulaCheck.enabled && dlg.setNebulaHidden( true ) === false && !dlg.nebulaCheck.checked, "No nebula" );
@@ -9605,8 +9590,8 @@ function MLRTestOthers( entry, logFolder )
       {
          const before = [ w.mainView.id ].concat( ids ).map( id => MLRReadChannels( View.viewById( id ).image ) );
          const windows = ImageWindow.windows.length;
-         MLRTestAssert( dlg.chooseOthers( ids ).join() === ids.join() && dlg.statusLabel.text.indexOf( "press Detect again" ) > 0, "chosen" );
-         MLRTestAssert( dlg.othersForgetButton.enabled && dlg.othersLine.text.length > 0, "the row: " + dlg.othersLine.text );
+         MLRTestAssert( dlg.chooseOthers( ids ).views.join() === ids.join() && dlg.statusLabel.text.indexOf( "press Detect again" ) > 0, "chosen" );
+         MLRTestAssert( dlg.othersResetButton.enabled && dlg.othersLine.text.length > 0, "the row: " + dlg.othersLine.text );
          const T = new ElapsedTime;
          MLRTestAssert( dlg.runDetection(), "the detection failed: " + dlg.statusLabel.text );
          const seconds = T.value;
@@ -10009,23 +9994,34 @@ function MLRTestOthers( entry, logFolder )
          }
       } );
 
-      MLRTestCheck( "others (D313): loaded settings bring them back where they are open; Forget: the next detection runs on the image as it is; the run log holds how many, never their names", () =>
+      MLRTestCheck( "others (D313): loaded settings bring them back where they are open; none chosen: the next detection runs on the image as it is; Reset (D469): the tool chooses them, finds the pattern with them, and the row and the window say so; the run log holds how many, never their names", () =>
       {
          const texts = dlg.parameterTexts();
-         dlg.forgetOthers();
-         MLRTestAssert( dlg.session.options.plan.others === undefined && !dlg.othersForgetButton.enabled, "forgotten" );
+         dlg.chooseOthers( { views: [], pictures: [] } );
+         MLRTestAssert( dlg.othersLine.text === "none" && dlg.othersResetButton.enabled && !dlg.surveysCheck.enabled, "none: " + dlg.othersLine.text );
+         dlg.runDetection();
+         MLRTestAssert( dlg.session.sky === null && Best( dlg.session ) === undefined && dlg.model.nebula === null && !dlg.nebulaCheck.enabled, "after none" );
          const notes = [];
          MLRTestAssert( dlg.m_LoadPlanOptions( { others: texts.others }, notes ).join() === "others" && notes.length === 0 &&
-                        dlg.session.options.plan.others.views.join() === ids.join() && dlg.othersForgetButton.enabled, "loaded: " + notes.join() );
-         dlg.forgetOthers();
+                        dlg.session.options.plan.others.views.join() === ids.join() && dlg.othersResetButton.enabled, "loaded: " + notes.join() );
+         dlg.othersResetButton.onClick();
+         MLRTestAssert( dlg.session.options.plan.others.auto === true && !dlg.othersResetButton.enabled && dlg.surveysCheck.enabled &&
+                        /^Automatic: /.test( dlg.othersLine.text ) && dlg.statusLabel.text.indexOf( "press Detect again" ) > 0, "Reset: " + dlg.othersLine.text );
          dlg.runDetection();
-         MLRTestAssert( dlg.session.sky === null && Best( dlg.session ) === undefined && dlg.model.nebula === null && !dlg.nebulaCheck.enabled, "after Forget" );
+         const judged = dlg.session.judged;
+         MLRTestAssert( Best( dlg.session ) !== undefined && judged.map( q => q.id ).sort().join() === ids.slice().sort().join() && judged.every( q => q.used && q.like > 0.3 ), JSON.stringify( judged ) );
+         MLRTestAssert( /^Automatic: /.test( dlg.othersLine.text ) && ids.every( id => MLRTestTip( dlg.othersLine ).indexOf( id ) > 0 ), dlg.othersLine.text + "; " + MLRTestTip( dlg.othersLine ) );
+         const auto = MLROthersFromText( dlg.parameterTexts().others );
+         MLRTestAssert( JSON.stringify( auto ) === '{"auto":true,"tool":"TestStars"}', JSON.stringify( auto ) );
+         const shot = MLRTestScreenshot( dlg, "dialog-others-auto" );
          dlg.endRunLog();
          const text = File.readTextFile( dlg.runLog.path );
          const records = MLRTestReadLog( dlg.runLog.path );
          MLRTestAssert( ids.every( id => text.indexOf( id ) < 0 ), "a name in the run log" );
          MLRTestAssert( records.some( r => r.e === "action" && r.name === "otherFilters" && r.info.op === "chosen" && r.info.images === 3 ) &&
-                        records.some( r => r.e === "detect" && r.settings.others !== undefined && r.settings.others.images === 3 ), "the records" );
+                        records.some( r => r.e === "detect" && r.settings.others !== undefined && r.settings.others.images === 3 ) &&
+                        records.some( r => r.e === "detect" && r.settings.others !== undefined && r.settings.others.auto === true && r.judged.length === 3 ), "the records" );
+         return judged.map( q => q.like.toFixed( 2 ) ).join( ", " ) + " alike; " + shot;
       } );
    }
    finally
@@ -10144,15 +10140,15 @@ function MLRTestSetUp( entry, logFolder )
          d.chooseOthers( [ open, S.mainView.id ] );
          const box = d.surveysCheck.checked;
          // in the Choose images window: the ticks of the user's own stay
-         const f = new MLRFiltersDialog( MLROtherFilterViews( H.mainView ), [ open, S.mainView.id ], null, () => d.clearSurveys() );
-         MLRTestAssert( f.clearButton.enabled && f.chosen().length === 2, "the window: " + f.chosen().join() );
+         const f = new MLRFiltersDialog( { list: MLROtherFilterViews( H.mainView ).filter( q => q.id !== open ), choice: { views: [ S.mainView.id ], pictures: [] }, clear: () => d.clearSurveys() } );
+         MLRTestAssert( f.clearButton.enabled && f.chosen().views.join() === S.mainView.id, "the window: " + f.chosen().views.join() );
          f.clearButton.onClick();
-         MLRTestAssert( JSON.stringify( f.left ) === JSON.stringify( [ S.mainView.id ] ) && f.opened.length === 0, "what is asked again: " + JSON.stringify( f.left ) );
+         MLRTestAssert( f.chosen().views.join() === S.mainView.id && !f.clearButton.enabled, "the ticks after it" );
          MLRTestAssert( JSON.stringify( d.session.options.plan.others.views ) === JSON.stringify( [ S.mainView.id ] ) && ImageWindow.windowById( open ).isNull, "still used" );
          MLRTestAssert( MLRKeptPictures().length === 0 && !d.surveysClearButton.enabled && d.surveysCheck.checked === box, "the files: " + MLRKeptPictures().length );
          MLRTestAssert( /^Survey pictures cleared: 2 files, /.test( d.statusLabel.text ), d.statusLabel.text );
          const text = d.statusLabel.text;
-         d.forgetOthers();
+         d.resetOthers();
          d.onClose();
          S.forceClose();
          return text;
@@ -10292,7 +10288,7 @@ function MLRTestSetUp( entry, logFolder )
             v.forceClose();
          H.forceClose();
          const r = MLRPersistenceLoadSetUp();
-         MLRTestAssert( r.others.map( e => e.filter ).sort().join() === "H,N,O,S" && MLRSetUpSameFile( r.log, fixture ) && r.image.width === scene.width, JSON.stringify( r ) );
+         MLRTestAssert( r.others.map( e => e.filter ).sort().join() === "H,N,O,S" && r.hand && r.others.filter( e => e.off ).map( e => e.filter ).join() === "H" && MLRSetUpSameFile( r.log, fixture ) && r.image.width === scene.width, JSON.stringify( r ) );
          MLRTestAssert( r.exclude !== null || a.excludeAreas().length === 0, "the areas" );
          // the second: O
          const O = Take( at.O );
@@ -10301,8 +10297,9 @@ function MLRTestSetUp( entry, logFolder )
          const plan = b.session.options.plan;
          MLRTestAssert( !got.same && got.telescope && plan.obstruction === 0.37 && !got.exclude && plan.exclusion === undefined && !got.adjusted && !got.stopped, JSON.stringify( got ) );
          MLRTestAssert( got.log === "refused" && b.logLine.text === "not this image" && b.warned === undefined, "the log: " + got.log + ", " + b.logLine.text );
-         const filters = plan.others.views.map( id => MLRViewFilterName( View.viewById( id ) ) ).sort().join();
-         MLRTestAssert( got.others === 3 && filters === "H,N,S" && b.othersForgetButton.enabled, "the others: " + filters );
+         const Likely = d => MLROtherFiltersAuto( d.session.view ).map( id => MLRViewFilterName( View.viewById( id ) ) ).sort().join();
+         const filters = Likely( b );
+         MLRTestAssert( got.others === 3 && plan.others.auto === true && filters === "H,N,S" && !b.othersResetButton.enabled, "the others: " + filters );
          MLRTestAssert( /^From your last session: 3 images of other filters\. Reset to defaults starts afresh\.\nThe WBPP log of your last session is not used here/.test( b.backNote ), b.backNote );
          const shot = MLRTestScreenshot( b, "dialog-brought-back" );
          const line = MLRTestReadLog( b.runLog.path ).find( q => q.e === "action" && q.name === "lastSetUp" );
@@ -10314,7 +10311,7 @@ function MLRTestSetUp( entry, logFolder )
          const N = Take( at.N );
          const c = Open( N );
          const third = c.bringBack();
-         const left = c.session.options.plan.others.views.map( id => MLRViewFilterName( View.viewById( id ) ) ).sort().join();
+         const left = Likely( c );
          MLRTestAssert( third.others === 1 && left === "O" && third.left === 2 && /colour is too near this image's own/.test( c.backNote ) && /Left out, .*too near/.test( MLRTestTip( c.othersLine ) ),
                         left + "; " + c.backNote );
          Close( c );
@@ -10325,9 +10322,17 @@ function MLRTestSetUp( entry, logFolder )
          const again = e.bringBack();
          MLRTestAssert( again.log === "used" && again.others === 1 && again.left === 2 && e.logLine.text.indexOf( "6 exposures" ) === 0, JSON.stringify( again ) );
          MLRTestAssert( MLRPersistenceLoadSetUp().others.length === 4, "remembered: " + MLRPersistenceLoadSetUp().others.map( q => q.filter ).join() );
-         e.forgetOthers();
+         // chosen by hand, they come back ticked on this image, and the surveys with them
+         const O2 = e.lastSetUp.opened[0];
+         e.chooseOthers( { views: [ O2 ], pictures: [ "red" ] } );
          Close( e );
-         MLRTestAssert( MLRPersistenceLoadSetUp().others.length === 0, "forgotten" );
+         const f = Open( H );
+         const hand = f.bringBack();
+         const q = f.session.options.plan.others;
+         MLRTestAssert( hand.same && hand.others === 1 && hand.left === 0 && f.othersByHand() && q.views.map( id => MLRViewFilterName( View.viewById( id ) ) ).join() === "O" && q.pictures.join() === "red" &&
+                        f.othersLine.text.indexOf( "1 survey picture" ) > 0, JSON.stringify( hand ) + JSON.stringify( q ) + f.othersLine.text );
+         Close( f );
+         MLRTestAssert( MLRPersistenceLoadSetUp().others.length === 4, "after the choice by hand: " + MLRPersistenceLoadSetUp().others.length );
          return filters + ", then " + left + "; " + shot;
       } );
 
@@ -10349,7 +10354,9 @@ function MLRTestSetUp( entry, logFolder )
                         JSON.stringify( got ) + " " + b.backNote );
          Close( b );
          F.forceClose();
-         MLRTestAssert( JSON.stringify( MLRPersistenceLoadSetUp().others ) === kept, "no longer remembered: " + JSON.stringify( MLRPersistenceLoadSetUp().others ) );
+         // (none of them in use there)
+         MLRTestAssert( JSON.stringify( MLRPersistenceLoadSetUp().others ).replace( /"off":true/g, '"off":false' ) === kept.replace( /"off":true/g, '"off":false' ),
+                        "no longer remembered: " + JSON.stringify( MLRPersistenceLoadSetUp().others ) );
          // Cancel, pressed when the first image is about to open
          const c = Open( H );
          const Show = c.m_ShowBusy;
@@ -10362,7 +10369,7 @@ function MLRTestSetUp( entry, logFolder )
          const stopped = c.bringBack();
          MLRTestAssert( stopped.stopped && stopped.others === 0 && !c.busy && c.detectButton.enabled && c.othersButton.enabled && c.detectButton.text === "Detect again", JSON.stringify( stopped ) );
          Close( c );
-         MLRTestAssert( JSON.stringify( MLRPersistenceLoadSetUp().others ) === kept, "lost by Cancel: " + JSON.stringify( MLRPersistenceLoadSetUp().others ) );
+         MLRTestAssert( JSON.stringify( MLRPersistenceLoadSetUp().others ).replace( /"off":true/g, '"off":false' ) === kept.replace( /"off":true/g, '"off":false' ), "lost by Cancel: " + JSON.stringify( MLRPersistenceLoadSetUp().others ) );
          // a file that is gone
          const r = MLRPersistenceLoadSetUp();
          r.others.push( { file: folder + "/not-there.xisf", id: "gone", filter: "OIII", elsewhere: false } );
@@ -10500,7 +10507,7 @@ function MLRTestSetUp( entry, logFolder )
          MLRTestAssert( b.makeReport() !== null, "a report" );
          // a second click right after the first is not a Cancel
          b.detectButton.onClick();
-         MLRTestAssert( b.found === 1 && plan.obstruction === 0.37 && b.logLine.text.indexOf( "6 exposures" ) === 0 && plan.others.views.length === 1, "at the first press: " + JSON.stringify( plan ) );
+         MLRTestAssert( b.found === 1 && plan.obstruction === 0.37 && b.logLine.text.indexOf( "6 exposures" ) === 0 && b.lastSetUp.opened.length === 1, "at the first press: " + JSON.stringify( plan ) );
          b.lastSetUp.release();
          b.onClose();
          // what was set by hand stays
@@ -10508,7 +10515,7 @@ function MLRTestSetUp( entry, logFolder )
          c.session.options.plan.obstruction = 0.5;
          c.m_ShowScopeKind();
          c.detect();
-         MLRTestAssert( c.found === 1 && c.session.options.plan.obstruction === 0.5 && c.session.options.plan.others.views.length === 1, "set by hand: " + JSON.stringify( c.session.options.plan ) );
+         MLRTestAssert( c.found === 1 && c.session.options.plan.obstruction === 0.5 && c.lastSetUp.opened.length === 1, "set by hand: " + JSON.stringify( c.session.options.plan ) );
          c.lastSetUp.release();
          c.onClose();
          // closed without a search: nothing of the last session is lost
@@ -11214,6 +11221,7 @@ function MLRTestMain()
    Settings.remove( MLRRunLogEnabledKey() );
    // D340: no detection here asks the network for pictures; D348: nor fits the
    // edges by itself, but for that fit's own checks
+   MLR_OTHERS_AUTO_DEFAULT = false;
    MLR_SURVEYS_AUTO_DEFAULT = false;
    MLR_EDGES_AUTO_DEFAULT = false;
    // D369: the ghosts are removed, but in the checks of the box itself
