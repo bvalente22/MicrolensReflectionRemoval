@@ -4,7 +4,7 @@
 // MLRRunLogDialog.js - Released 2027-01-01
 // ----------------------------------------------------------------------------
 //
-// This file is part of MicrolensReflectionRemoval script version 1.0.43
+// This file is part of MicrolensReflectionRemoval script version 1.0.44
 //
 // Copyright (c) 2026 Brian Valente
 //
