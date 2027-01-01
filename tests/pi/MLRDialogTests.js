@@ -10011,6 +10011,12 @@ function MLRTestOthers( entry, logFolder )
          const judged = dlg.session.judged;
          MLRTestAssert( Best( dlg.session ) !== undefined && judged.map( q => q.id ).sort().join() === ids.slice().sort().join() && judged.every( q => q.used && q.like > 0.3 ), JSON.stringify( judged ) );
          MLRTestAssert( /^Automatic: /.test( dlg.othersLine.text ) && ids.every( id => MLRTestTip( dlg.othersLine ).indexOf( id ) > 0 ), dlg.othersLine.text + "; " + MLRTestTip( dlg.othersLine ) );
+         // after a detection that had none to look at, the row says so
+         dlg.session.judged = null;
+         dlg.m_ShowOthers();
+         MLRTestAssert( dlg.othersLine.text === "Automatic: none used" && /on the image as it is/.test( MLRTestTip( dlg.othersLine ) ), dlg.othersLine.text );
+         dlg.session.judged = judged;
+         dlg.m_ShowOthers();
          const auto = MLROthersFromText( dlg.parameterTexts().others );
          MLRTestAssert( JSON.stringify( auto ) === '{"auto":true,"tool":"TestStars"}', JSON.stringify( auto ) );
          const shot = MLRTestScreenshot( dlg, "dialog-others-auto" );

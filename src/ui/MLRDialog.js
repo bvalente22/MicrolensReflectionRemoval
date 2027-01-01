@@ -3785,6 +3785,14 @@ var MLRDialog = class extends Dialog
          tip = (used.length > 0) ? "The tool chose: " + views.concat( pictures ).join( ", " ) + "." :
                "The pictures at hand show too little of what this image shows: the pattern was measured on the image as it is.";
       }
+      else if ( this.detected && o !== undefined && o !== null && this.m_OthersText() === this.m_OthersAsked )
+      {
+         // there was none to hold against the image
+         const s = this.session.surveys;
+         text = "Automatic: none used";
+         tip = ((s !== null && s !== undefined && s.state === "unsolved") ? "The sky survey pictures need a plate-solved image. " : "No picture of this field that helps was at hand. ") +
+               "The pattern was measured on the image as it is.";
+      }
       else
       {
          views = (o !== undefined && o !== null) ? this.m_OthersLikely() : [];
