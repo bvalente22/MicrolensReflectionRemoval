@@ -4,7 +4,7 @@
 // MLRInterior.js - Released 2026-12-31
 // ----------------------------------------------------------------------------
 //
-// This file is part of MicrolensReflectionRemoval script version 1.0.41
+// This file is part of MicrolensReflectionRemoval script version 1.0.42
 //
 // Copyright (c) 2026 Brian Valente
 //
