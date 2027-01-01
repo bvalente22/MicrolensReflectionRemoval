@@ -823,7 +823,7 @@ function MLRTestDialogScene( entry, screenshots )
          dlg.trainCombo.currentItem = k;
          dlg.trainCombo.onItemSelected( k );
          MLRTestAssert( dlg.obstructionEdit.enabled && dlg.obstructionEdit.edit.text === "39", "back: " + dlg.obstructionEdit.edit.text );
-         MLRTestAssert( dlg.trainNote.text === "changed" && /Detect again/.test( dlg.statusLabel.text ), "pending: " + dlg.trainNote.text );
+         MLRTestAssert( dlg.trainNote.text === "Detect again" && /Detect again/.test( dlg.statusLabel.text ), "pending: " + dlg.trainNote.text );
          if ( settingsName !== null )
             MLRTestAssert( MLRPersistenceTrain( settingsName ) === "cdk20", "remembered" );
          // a typed obstruction over it, then Profile again
@@ -3937,7 +3937,7 @@ function MLRTestDialogScene( entry, screenshots )
          const editShot = unsavedShot + "; " + MLRTestScreenshot( pd, "profiles-edit" );
          pd.hide();
          dlg.profilesChanged();
-         MLRTestAssert( dlg.trainNote.text === "changed" && Math.abs( dlg.obstructionEdit.value - 47 ) < 0.5, "the edited telescope in use: " + dlg.trainNote.text );
+         MLRTestAssert( dlg.trainNote.text === "Detect again" && Math.abs( dlg.obstructionEdit.value - 47 ) < 0.5, "the edited telescope in use: " + dlg.trainNote.text );
          // D287: the Save window: the vanes offered, changed by hand, and none
          const offered = { "": { vanes: true, anglesDeg: [ 40, 129.5 ], from: "hand" }, [t.id]: { vanes: true, anglesDeg: [], from: "none" } };
          const sd = new MLRSaveProfileDialog( { trains: [ e ], matchedId: null, matchedHow: "", key, filterText: "Filter HA", lines: [ "x" ], notes: [],
@@ -8930,7 +8930,7 @@ function MLRTestAutoEdges( entry, half )
             const k = d.trainIds.indexOf( "cdk20" );
             d.trainCombo.currentItem = k;
             d.trainCombo.onItemSelected( k );
-            MLRTestAssert( d.session.options.plan.trainId === "cdk20" && Kind( d ) === "profile" && d.trainCombo.currentItem === k && d.trainNote.text === "changed",
+            MLRTestAssert( d.session.options.plan.trainId === "cdk20" && Kind( d ) === "profile" && d.trainCombo.currentItem === k && d.trainNote.text === "Detect again",
                            "chosen: " + d.session.options.plan.trainId + ", " + Kind( d ) + ", " + d.trainNote.text );
          }
          finally
@@ -10322,7 +10322,8 @@ function MLRTestSetUp( entry, logFolder )
             v.apertureEdit.edit.text = "400";
             MLRTestAssert( v.save() === true && Kept().length === 1 && Kept()[0].obstruction === 0.38 && Kept()[0].apertureMm === 400, "saved: " + JSON.stringify( Kept().map( q => [ q.name, q.obstruction, q.apertureMm ] ) ) );
             c.m_ProfilesClosed( v );
-            MLRTestAssert( c.trainCombo.itemText( c.trainCombo.currentItem ) === "My big scope (reflector)", c.trainCombo.itemText( c.trainCombo.currentItem ) );
+            MLRTestAssert( c.trainCombo.itemText( c.trainCombo.currentItem ) === "My big scope" && c.scopeCombo.itemText( 3 ) === "Profile (reflector)",
+                           c.trainCombo.itemText( c.trainCombo.currentItem ) + ", " + c.scopeCombo.itemText( 3 ) );
             // the type of a saved telescope changed: a refractor has neither obstruction nor vanes; back, it has again what is kept
             const u = new MLRProfilesDialog( c );
             u.selectTrain( id );

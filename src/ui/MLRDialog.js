@@ -3940,7 +3940,8 @@ var MLRDialog = class extends Dialog
     * D384: the obstruction in the Telescope line: the typed one, else that of
     * the profile shown, else, on Auto, the one the detection settled on. It
     * can be typed in for a Reflector and over a profile that has one, and is
-    * empty where there is none or none is known.
+    * empty where there is none or none is known. D471: Profile, in that line,
+    * names the type that the profile shown has.
     */
    m_ShowObstruction()
    {
@@ -3959,6 +3960,9 @@ var MLRDialog = class extends Dialog
       this.m_ScopeUpdating = true;
       try
       {
+         const shown = this.shownTrain();
+         const at = MLR_DIALOG_SCOPES.findIndex( q => q.kind === "profile" );
+         this.scopeCombo.setItemText( at, MLR_DIALOG_SCOPES[at].text + ((shown !== null) ? " (" + MLRTrainType( shown ) + ")" : "") );
          this.obstructionEdit.enabled = kind === "reflector" || ring;
          if ( value > 0 )
             this.obstructionEdit.setValue( Math.round( 100*value ) );
@@ -4057,8 +4061,7 @@ var MLRDialog = class extends Dialog
          this.trainCombo.clear();
          this.trainIds = merged.trains.map( t => t.id );
          for ( const t of merged.trains )
-            // D471: with its type, which the profile keeps
-            this.trainCombo.addItem( t.name + " (" + MLRTrainType( t ) + ")" );
+            this.trainCombo.addItem( t.name );
          this.trainCombo.addItem( "None" );
          const id = (typeof chosen === "string") ? chosen : ((this.trainBefore !== null) ? this.trainBefore : planTrain);
          const k = (id === null || id === "none") ? this.trainIds.length : this.trainIds.indexOf( id );
@@ -4071,9 +4074,7 @@ var MLRDialog = class extends Dialog
       const how = (made !== null) ? made.trainMethod : "none";
       const pending = this.trainEdited === true ||
                       (typeof chosen === "string" && chosen !== planTrain && !(chosen === "none" && planTrain === null));
-      // (short: the names in the list have the telescope's type; the status line
-      // says to press Detect again)
-      this.trainNote.text = pending ? "changed" :
+      this.trainNote.text = pending ? "Detect again" :
                             ((made === null) ? ((this.trainBefore !== null) ? "remembered" : "") : ((how === "focalLength") ? "matched" : ((how === "only") ? "the only one" :
                              ((how === "user") ? "chosen" : "no match"))));
       this.trainNote.toolTip = MLRTip( pending ? "Press Detect again to search with this telescope." :

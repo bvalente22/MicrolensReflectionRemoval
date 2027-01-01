@@ -13,7 +13,7 @@ Every copy that is handed out has the next number: 1.0.0, 1.0.1, 1.0.2. The numb
 
 ### Fixed
 
-- **A long name in the Profile list was cut** at its end by the telescope's type that 1.0.44 added. The note beside the list is shorter now: "changed" in place of "Detect again", until you press **Detect again**.
+- **A long name in the Profile list was cut** at its end by the telescope's type that 1.0.44 added to it. The type now stands in the line above, where there is room: **Profile (refractor)** or **Profile (reflector)**.
 
 ## [1.0.44] - 2027-01-01
 
