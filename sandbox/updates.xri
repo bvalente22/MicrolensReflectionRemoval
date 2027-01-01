@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<xri version="1.0">
+   <description>
+      <p>MicroLensReflection Removal, MLR FixStarGlow and MLR Compare: three PixInsight scripts, with their documentation, for the microlens reflection pattern around bright stars.</p>
+   </description>
+   <platform os="all" arch="noarch" version="1.9.6:1.9.6">
+      <package fileName="MicrolensReflectionRemoval-1.0.45.zip" sha1="c976a4e6682e18fe6fa08b082a888736c6177ccf" type="script" releaseDate="20270101">
+         <title>MicroLensReflection Removal script version 1.0.45</title>
+         <remove>
+            src/scripts/MicrolensReflectionRemoval
+            rsc/icons/script/MicrolensReflectionRemoval
+            doc/scripts/MicrolensReflectionRemoval
+            doc/scripts/MLRFixStarGlow
+            doc/scripts/MLRCompare
+         </remove>
+         <description>
+            <p>Removes the reflection pattern that a camera window or a filter adds around bright stars on linear images: the lattice of faint discs and the centre ghost disc, with a preview to check and adjust the correction before it is applied. A second script, MLR FixStarGlow, evens out the colour of a corrected star&apos;s glow in the combined colour image and gives it the star&apos;s own colour by photometry; a third one, MLR Compare, makes an animated picture of images before and after a correction. Copyright (c) 2026 Brian Valente. MIT License.</p>
+         </description>
+      </package>
+   </platform>
+</xri>
+<Signature developerId="BValente" timestamp="2027-01-01T20:49:05.858Z" encoding="Base64">T8w0OhM77p8NLbUUWvA3k3JIyN2SEALj7pfv4X/1Q3h+vVKavSm0V4nevYzvMGnxfqUqT43Rgl+3TyvQDNScDg==</Signature>
