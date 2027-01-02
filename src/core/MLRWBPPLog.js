@@ -45,6 +45,7 @@
 #define MLR_WBPP_WEIGHT_TOLERANCE     1.5e-5      // wbppWeightTolerance: the history prints five decimals
 #define MLR_WBPP_WEIGHTS_ALONE        5           // so many weights at least tie a log to an image without file names
 #define MLR_WBPP_MAX_TURN             5           // wbppMaxTurn, degrees: more is "turned"
+#define MLR_WBPP_KNOWN_SHARE          0.9         // wbppKnownShare (D477): the registrations in the log hold so much of the weight at least
 #define MLR_WBPP_HASH_MOD             2147483648
 
 // (matches and ransac are kept where they are printed: WBPP 3.1.2 of
@@ -52,6 +53,10 @@
 var MLR_WBPP_BLOCK_FIELDS = [ "stars", "inliers", "overlapping", "regularity", "quality", "rms", "rmsSigma",
                               "peakX", "peakY", "tx", "ty", "rotation", "scale", "scaleX", "scaleY", "H", "interpolation",
                               "outName" ];
+
+// D476: what StarAlignment says after "Writing output file:" when it does not
+// overwrite a file, and WBPP never lets it
+var MLR_WBPP_WRITING_TO = /^\* \w+ already exists, writing to:\s*(.+?)\s*$/;
 
 /*
  * A path's base name without extension, lower case, without characters
@@ -79,7 +84,8 @@ function MLRWBPPNumber( s )
 /*
  * The groups of a WBPP log. Returns { versions: { wbpp, core }, groups: [
  * registration { kind: "registration", filter, exposure, frames, settings,
- * referenceName, blocks: [ { name, outName, stars, matches, ransac,
+ * referenceName, reused (the names of the registered files that WBPP took from
+ * an earlier run), blocks: [ { name, outName, renamed, stars, matches, ransac,
  * inliers, overlapping, regularity, quality, rms, rmsSigma, peakX, peakY,
  * tx, ty, rotation, scale, scaleX, scaleY, H[9], projection, interpolation,
  * ok, whole } ] } | normalization { kind, settings, subs: [ { name, scale }
@@ -134,7 +140,7 @@ function MLRWBPPLogParse( text )
          }
          group = { kind, filter: "", exposure: "", frames: Number( m[1] ), active: Number( m[2] ), settings: {}, line: i + 1 };
          if ( kind === "registration" )
-            Object.assign( group, { referenceName: "", blocks: [] } );
+            Object.assign( group, { referenceName: "", blocks: [], reused: [] } );
          else if ( kind === "normalization" )
             group.subs = [];
          else
@@ -165,6 +171,12 @@ function MLRWBPPLogParse( text )
          if ( (m = /^\*?\s*Reference image:\s*(.+)$/.exec( l )) !== null && group.referenceName === "" )
          {
             group.referenceName = MLRWBPPName( m[1] );
+            continue;
+         }
+         // D477: "StarAlignment: cache <file> --> <registered file>"
+         if ( (m = /^StarAlignment: cache .+ --> (.+)$/.exec( l )) !== null )
+         {
+            group.reused.push( MLRWBPPName( m[1] ) );
             continue;
          }
          if ( (m = /^\* Loading target file:\s*(.+)$/.exec( l )) !== null )
@@ -217,6 +229,13 @@ function MLRWBPPLogParse( text )
                block = null;
             else
                block.outName = MLRWBPPName( m[1] );
+         }
+         // D476: a file of that name was there already, from an earlier run or
+         // from another night: the integration takes the file named here
+         else if ( (m = MLR_WBPP_WRITING_TO.exec( l )) !== null )
+         {
+            block.outName = MLRWBPPName( m[1] );
+            block.renamed = true;
          }
          continue;
       }
@@ -316,11 +335,12 @@ function MLRWBPPLogParse( text )
  * registration of each of its weighted subs. master: { files: [ path ],
  * weights: [ number ], filter } (MLRHistoryIntegrationInputs() and the
  * image's filter). Returns { ok, integration, registration: [ block per
- * weighted sub ], reason, counts: { files, weights } }.
+ * weighted sub that the log has one for ], weights: [ their weights ], unknown
+ * (how many it has none for; D477), reason, counts: { files, weights } }.
  */
 function MLRWBPPLogMatch( log, master )
 {
-   const out = { ok: false, integration: null, registration: [], reason: "", counts: { files: 0, weights: 0 } };
+   const out = { ok: false, integration: null, registration: [], weights: [], unknown: 0, reason: "", counts: { files: 0, weights: 0 } };
    const files = (master.files || []).map( MLRWBPPName );
    const weights = master.weights || [];
    out.counts = { files: files.length, weights: weights.length };
@@ -390,21 +410,38 @@ function MLRWBPPLogExposures( text, match )
 {
    const files = new Map();
    let from = "";
-   for ( const l of String( text ).split( /\r?\n/ ) )
+   // the file being written: kept when the next line of its kind comes, as
+   // that line can name another one (D476)
+   let last = null;
+   const Keep = () =>
    {
-      const m = /^(?:\[[^\]]*\] ?)?(?:\* )?(Loading target|Writing output) file:\s*(.+?)\s*$/.exec( l );
+      if ( last !== null && !files.has( MLRWBPPName( last.registered ) ) )
+         files.set( MLRWBPPName( last.registered ), last );
+      last = null;
+   };
+   for ( const line of String( text ).split( /\r?\n/ ) )
+   {
+      const l = line.replace( /^\[[^\]]*\] ?/, "" );
+      const to = MLR_WBPP_WRITING_TO.exec( l );
+      if ( to !== null )
+      {
+         if ( last !== null )
+            last.registered = to[1];
+         continue;
+      }
+      const m = /^(?:\* )?(Loading target|Writing output) file:\s*(.+?)\s*$/.exec( l );
       if ( m === null )
          continue;
+      Keep();
       if ( m[1] === "Loading target" )
          from = m[2];
       else if ( from !== "" && !/\.xdrz$/i.test( m[2] ) )
       {
-         const name = MLRWBPPName( m[2] );
-         if ( !files.has( name ) )
-            files.set( name, { calibrated: from, registered: m[2] } );
+         last = { calibrated: from, registered: m[2] };
          from = "";
       }
    }
+   Keep();
    const out = [];
    match.registration.forEach( ( b, k ) =>
    {
@@ -412,15 +449,18 @@ function MLRWBPPLogExposures( text, match )
       if ( f === undefined )
          return;
       const t = MLRWBPPTurn( b.H );
-      out.push( { calibrated: f.calibrated, registered: f.registered, matrix: b.H.slice(), weight: match.integration.weights[k].weight, turn: t.turn, rotation: t.residual } );
+      out.push( { calibrated: f.calibrated, registered: f.registered, matrix: b.H.slice(), weight: match.weights[k], turn: t.turn, rotation: t.residual } );
    } );
    return out;
 }
 
 /*
  * The match's third step: a whole registration block for every weighted sub
- * of the integration g, by the name of the registered file it wrote. out:
- * the match, filled and returned.
+ * of the integration g, by the name of the registered file it wrote. D477: a
+ * few may be missing (WBPP takes unchanged frames from its cache, and its log
+ * then says nothing of them), as long as the others hold
+ * MLR_WBPP_KNOWN_SHARE of the weight: the shares of the orientations are then
+ * those of the subs that are known. out: the match, filled and returned.
  */
 function MLRWBPPLogRegistrations( log, g, out )
 {
@@ -431,17 +471,54 @@ function MLRWBPPLogRegistrations( log, g, out )
             if ( b.whole && b.outName !== undefined && !blocks.has( b.outName ) )
                blocks.set( b.outName, b );
    const names = g.weights.map( ( w, k ) => (w.name.length > 0) ? w.name : (g.images.filter( q => q.enabled )[k] || {}).name );
-   const missing = names.filter( n => !blocks.has( n ) ).length;
-   if ( missing > 0 )
+   out.integration = g;
+   let known = 0;
+   let total = 0;
+   names.forEach( ( n, k ) =>
    {
-      out.reason = "the log holds no registration for " + missing + " of the " + names.length +
-                   " subs (WBPP may have reused earlier results)";
+      total += g.weights[k].weight;
+      if ( !blocks.has( n ) )
+         return;
+      known += g.weights[k].weight;
+      out.registration.push( blocks.get( n ) );
+      out.weights.push( g.weights[k].weight );
+   } );
+   out.unknown = names.length - out.registration.length;
+   if ( out.unknown > 0 && !(known >= MLR_WBPP_KNOWN_SHARE*total) )
+   {
+      const reused = new Set();
+      for ( const r of log.groups )
+         if ( r.kind === "registration" )
+            for ( const n of r.reused )
+               reused.add( n );
+      const again = names.filter( n => !blocks.has( n ) && reused.has( n ) ).length;
+      out.reason = "the log is of this image, but it holds no registration for " + out.unknown + " of the " + names.length + " subs (" +
+                   ((again > 0) ? "WBPP took " + ((again === out.unknown) ? "them" : again + " of them") + " from an earlier run" :
+                                  "WBPP may have reused earlier results") + ")";
       return out;
    }
    out.ok = true;
-   out.integration = g;
-   out.registration = names.map( n => blocks.get( n ) );
    return out;
+}
+
+/*
+ * D477: why a log was used or not, for the run log and the problem report, in
+ * numbers and the reader's own field names: never a file's name or anything else
+ * of the log. { wbpp, core, blocks, whole, renamed, reused, lacks (the fields
+ * that blocks which are not whole are without), subs, unknown }.
+ */
+function MLRWBPPLogFacts( log, match )
+{
+   const reg = log.groups.filter( g => g.kind === "registration" );
+   const blocks = [].concat( ...reg.map( g => g.blocks ) );
+   const lacks = {};
+   for ( const b of blocks )
+      if ( !b.whole )
+         for ( const f of (b.ok ? [] : [ "ok" ]).concat( MLR_WBPP_BLOCK_FIELDS.filter( q => b[q] === undefined ) ) )
+            lacks[f] = (lacks[f] || 0) + 1;
+   return { wbpp: log.versions.wbpp, core: log.versions.core, blocks: blocks.length, whole: blocks.filter( b => b.whole ).length,
+            renamed: blocks.filter( b => b.renamed === true ).length, reused: reg.reduce( ( s, g ) => s + g.reused.length, 0 ), lacks,
+            subs: (match.integration !== null) ? match.integration.weights.length : 0, unknown: match.unknown };
 }
 
 // ----------------------------------------------------------------------------
@@ -679,7 +756,10 @@ function MLRWBPPWeighted( values, weights )
 function MLRWBPPLogSummary( log, match, master )
 {
    const g = match.integration;
-   const weights = g.weights.map( w => w.weight );
+   // (D477: of the subs whose registration is known; every other number of the
+   // weights is of all)
+   const weights = match.weights;
+   const every = g.weights.map( w => w.weight );
    const perSub = match.registration.map( ( b, k ) =>
    {
       const t = MLRWBPPTurn( b.H );
@@ -718,13 +798,14 @@ function MLRWBPPLogSummary( log, match, master )
                        "otherFilter" : "unknown"));
    const ln = log.groups.filter( q => q.kind === "normalization" );
    const lnScale = ln.map( q => MLRWBPPNumber( q.settings["LN.scale"] ) ).find( v => v > 0 );
-   const sumSq = weights.reduce( ( a, w ) => a + w*w, 0 );
+   const sumSq = every.reduce( ( a, w ) => a + w*w, 0 );
+   const sum = every.reduce( ( a, w ) => a + w, 0 );
    const par = String( g.summary["Rejection parameters"] || "" );
    const lo = /low\s*=\s*([-+0-9.]+)/i.exec( par );
    const hi = /high\s*=\s*([-+0-9.]+)/i.exec( par );
    return {
       source: "wbppLog", wbpp: log.versions.wbpp, core: log.versions.core,
-      subs: perSub.length, excluded: g.excluded,
+      subs: every.length, unknown: match.unknown, excluded: g.excluded,
       groups, mixed: groups.length === 2,
       rotationSd: all.sd, rotationMax, scaleSd: sc.sd, turned: rotationMax > MLR_WBPP_MAX_TURN,
       registration, interpolation: Object.keys( interp ).sort( ( a, b ) => interp[b] - interp[a] )[0] || "",
@@ -733,19 +814,20 @@ function MLRWBPPLogSummary( log, match, master )
       reference,
       localNormalization: { used: ln.length > 0 || g.images.some( q => q.normalization ), scale: (lnScale > 0) ? lnScale : NaN },
       drizzleData: g.images.some( q => q.drizzle ),
-      weighting: String( g.summary["Weighting mode"] || "" ), weightMin: Math.min( ...weights ), weightMax: Math.max( ...weights ),
-      effectiveSubs: (sumSq > 0) ? total*total/sumSq : 0,
+      weighting: String( g.summary["Weighting mode"] || "" ), weightMin: Math.min( ...every ), weightMax: Math.max( ...every ),
+      effectiveSubs: (sumSq > 0) ? sum*sum/sumSq : 0,
       rejection: { method: String( g.summary["Pixel rejection"] || "" ), low: (lo !== null) ? MLRWBPPNumber( lo[1] ) : NaN,
                    high: (hi !== null) ? MLRWBPPNumber( hi[1] ) : NaN, share: g.totalRejected },
       perSub,
-      key: MLRStackingKey( (master !== undefined && master !== null && (master.weights || []).length > 0) ? master.weights : weights )
+      key: MLRStackingKey( (master !== undefined && master !== null && (master.weights || []).length > 0) ? master.weights : every )
    };
 }
 
 /*
  * A log's text and the image it is for, in one call (design 7.25):
  * { ok, stacking (null when refused), reason, problems, exposures (D431:
- * MLRWBPPLogExposures(), with paths: for the session alone) }. D361: for WBPP's
+ * MLRWBPPLogExposures(), with paths: for the session alone), facts (D477:
+ * MLRWBPPLogFacts()), ofImage (the log is of this image, used or not) }. D361: for WBPP's
  * process log ok with stacking null and processLog
  * (MLRProcessLogSummary()); master then also { name, exposureS, width,
  * height, frames } (MLRProcessLogMatch()).
@@ -765,10 +847,12 @@ function MLRStackingFromLog( text, master )
       return { ok: q.ok, stacking: null, processLog: q.ok ? MLRProcessLogSummary( p, q ) : null, reason: q.reason, problems: [] };
    }
    const match = MLRWBPPLogMatch( log, master );
+   const facts = MLRWBPPLogFacts( log, match );
+   const ofImage = match.integration !== null;
    if ( !match.ok )
-      return { ok: false, stacking: null, reason: match.reason, problems: log.problems };
+      return { ok: false, stacking: null, reason: match.reason, problems: log.problems, facts, ofImage };
    return { ok: true, stacking: MLRWBPPLogSummary( log, match, master ), reason: "", problems: log.problems,
-            exposures: MLRWBPPLogExposures( text, match ) };
+            exposures: MLRWBPPLogExposures( text, match ), facts, ofImage };
 }
 
 // ----------------------------------------------------------------------------
@@ -802,6 +886,7 @@ function MLRStackingReport( stacking, lattice )
    const Has = v => typeof v === "number" && isFinite( v );
    const Fx = ( v, d ) => Has( v ) ? v.toFixed( d ) : "-";
    lines.push( "Stacking (WBPP log): " + s.subs + " subs, " + ((s.excluded > 0) ? s.excluded + " left out by weight" : "none left out") +
+               ((s.unknown > 0) ? "; the log does not say how " + s.unknown + " of them " + ((s.unknown === 1) ? "was" : "were") + " registered" : "") +
                "; weights " + Fx( s.weightMin, 2 ) + " to " + Fx( s.weightMax, 2 ) +
                ((s.weighting.length > 0) ? " (" + s.weighting + ")" : "") + ", " + Fx( s.effectiveSubs, 0 ) + " effective." );
    lines.push( "Registration: " + ((s.registration === "distortion") ? "with distortion correction" :

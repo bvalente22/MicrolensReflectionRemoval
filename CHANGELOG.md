@@ -6,8 +6,14 @@ Every copy that is handed out has the next number: 1.0.0, 1.0.1, 1.0.2. The numb
 
 ## [Unreleased]
 
+### Changed
+
+- **A WBPP log that lacks a few exposures is used** (D477). WBPP does not register an exposure again that it registered in an earlier run, and says nothing of it in the new log. The log was refused when a single one was missing. Now it is used as long as the others hold nine tenths of the weight, and the **Stacking log** row says how many are not known. When more are missing, the row reads "not complete" in place of "not this image", and the window says that the log is the right one.
+- **The run log and the problem report say why a WBPP log was not used** (D477): how many registrations it holds, how many are complete, and how many WBPP wrote under another name or took from an earlier run. Numbers only, no names.
+
 ### Fixed
 
+- **"The log holds no registration for 2 of the 93 subs"** (D476), although the log was the right one and complete: reported by a user. When a registered file of the same name was there already, from a run that was stopped or from another night, PixInsight writes the new one under another name, and says so in the log. The script did not read that line, and refused the log. It now takes all exposures, also in **Find stacked reflections**.
 - **The address of the update repository in the guide** ends in a slash now: PixInsight does not find the repository without it.
 
 ## [1.0.45] - 2027-01-01

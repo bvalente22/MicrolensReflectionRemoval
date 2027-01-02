@@ -153,6 +153,122 @@ Test( "wbppTraps: CR LF, no time stamps, a block cut short, a log with no regist
    assert.ok( !Q.MLRStackingFromLog( "", Master() ).ok, "an empty text" );
 } );
 
+/*
+ * The log with the registered file k of the HA run written beside one of its
+ * name that was there before, as StarAlignment says it (PixInsight 1.9.6, the
+ * lines as it printed them; the integration then names the new file).
+ */
+function Renamed( numbers )
+{
+   let text = LOG;
+   for ( const k of numbers )
+   {
+      const was = HA_FILES[k - 1];
+      const now = was.replace( ".xisf", "_1.xisf" );
+      assert.ok( text.includes( "Writing output file: " + was ) );
+      text = text.split( was ).join( now )
+                 .replace( "Writing output file: " + now, "Writing output file: " + was + "\n[2026-01-10 20:00:00] * File already exists, writing to: " + now )
+                 .replace( "Writing output file: " + was.replace( ".xisf", ".xdrz" ), "Writing output file: " + now.replace( ".xisf", ".xdrz" ) );
+   }
+   return { text, files: HA_FILES.map( ( f, k ) => numbers.includes( k + 1 ) ? f.replace( ".xisf", "_1.xisf" ) : f ) };
+}
+
+Test( "registered before (D476): a file that StarAlignment wrote under another name, as one of its name was there, is the one the integration names", () =>
+{
+   const whole = Q.MLRStackingFromLog( LOG, Master() );
+   const { text, files } = Renamed( [ 2, 5 ] );
+   const log = Q.MLRWBPPLogParse( text );
+   assert.deepEqual( Array.from( log.groups[0].blocks, b => b.renamed === true ).slice( 0, 6 ), [ false, true, false, false, true, false ] );
+   assert.equal( log.groups[0].blocks[1].outName, "qxtargetqx_ha_600.00s_0002_c_r_1" );
+   const r = Q.MLRStackingFromLog( text, Object.assign( Master(), { files } ) );
+   assert.ok( r.ok, r.reason );
+   assert.equal( r.stacking.unknown, 0 );
+   assert.equal( JSON.stringify( r.stacking ), JSON.stringify( whole.stacking ), "the same numbers as with no file there before" );
+   assert.deepEqual( Array.from( r.exposures, e => e.registered ), files, "the exposures are the new files" );
+   assert.deepEqual( Array.from( r.exposures, e => e.calibrated ), Array.from( whole.exposures, e => e.calibrated ) );
+   assert.equal( r.facts.renamed, 2 );
+   // two nights with files of the same name: the second is written beside the first
+   const same = LOG.split( "0002_c.xisf" ).join( "0001_c.xisf" ).split( HA_FILES[1] ).join( HA_FILES[0].replace( ".xisf", "_1.xisf" ) )
+                   .replace( "Writing output file: " + HA_FILES[0].replace( ".xisf", "_1.xisf" ), "Writing output file: " + HA_FILES[0] +
+                             "\n* File already exists, writing to: " + HA_FILES[0].replace( ".xisf", "_1.xisf" ) );
+   const two = Q.MLRStackingFromLog( same, Object.assign( Master(), { files: HA_FILES.map( ( f, k ) => (k === 1) ? HA_FILES[0].replace( ".xisf", "_1.xisf" ) : f ) } ) );
+   assert.ok( two.ok, two.reason );
+   assert.deepEqual( Array.from( two.stacking.perSub, p => p.tx ), Array.from( whole.stacking.perSub, p => p.tx ), "each with its own registration" );
+} );
+
+/*
+ * The log without the HA registrations of the numbers, as after WBPP took them
+ * from its cache; said: with the line WBPP writes for each.
+ */
+function FromCache( numbers, said )
+{
+   const lines = LOG.split( /\r?\n/ );
+   const out = [];
+   let skip = false;
+   for ( const line of lines )
+   {
+      const m = /\* Loading target file: (.*_HA_600\.00s_(\d+)_c\.xisf)/.exec( line );
+      if ( m !== null )
+      {
+         skip = numbers.includes( Number( m[2] ) );
+         if ( skip && said )
+            out.push( "StarAlignment: cache " + m[1] + " --> " + HA_FILES[Number( m[2] ) - 1] );
+      }
+      else if ( /\* (Loading target file|End )/.test( line ) )
+         skip = false;
+      if ( !skip )
+         out.push( line );
+   }
+   return out.join( "\n" );
+}
+
+Test( "a few from an earlier run (D477): the log is used when the subs it knows hold nine tenths of the weight, with their shares, and says how many it does not know", () =>
+{
+   const whole = Q.MLRStackingFromLog( LOG, Master() );
+   // the weights of the log and of the image, the fifth a light one
+   const light = [ 1.0, 0.8, 0.9, 0.7, 0.1, 0.6 ];
+   const Light = t =>
+   {
+      const at = t.indexOf( "Normalized image weights:" );
+      const head = t.slice( 0, at );
+      return head + t.slice( at ).replace( /^((?:\[[^\]]*\] )?\s*)0\.5(0*)\s*$/m, "$10.1$2" );
+   };
+   const master = Object.assign( Master(), { weights: light } );
+   const all = Q.MLRStackingFromLog( Light( LOG ), master );
+   assert.ok( all.ok, all.reason );
+   const r = Q.MLRStackingFromLog( Light( FromCache( [ 5 ], true ) ), master );
+   assert.ok( r.ok && r.ofImage, r.reason );
+   assert.equal( r.stacking.subs, 6 );
+   assert.equal( r.stacking.unknown, 1 );
+   assert.equal( r.stacking.perSub.length, 5 );
+   assert.equal( r.exposures.length, 5 );
+   assert.deepEqual( Array.from( r.exposures, e => e.weight ), light.filter( ( w, k ) => k !== 4 ), "each with its own weight" );
+   assert.equal( r.stacking.groups.reduce( ( s, g ) => s + g.count, 0 ), 5 );
+   Near( r.stacking.groups.reduce( ( s, g ) => s + g.share, 0 ), 1, 1e-9, "the shares are of the known" );
+   assert.deepEqual( JSON.parse( JSON.stringify( r.stacking.key ) ), JSON.parse( JSON.stringify( all.stacking.key ) ), "the image's key is of all its weights" );
+   Near( r.stacking.effectiveSubs, all.stacking.effectiveSubs, 1e-9 );
+   assert.ok( /6 subs, .*the log does not say how 1 of them was registered/.test( Q.MLRStackingReport( r.stacking, null )[0] ), Q.MLRStackingReport( r.stacking, null )[0] );
+   assert.ok( !/does not say/.test( Q.MLRStackingReport( whole.stacking, null )[0] ) );
+   assert.equal( Q.MLRStackingFromJSON( Q.MLRStackingToJSON( r.stacking ) ).unknown, 1, "an icon keeps it" );
+   // more than a tenth of the weight: refused, and the reason names the log as the right one
+   for ( const said of [ true, false ] )
+   {
+      const q = Q.MLRStackingFromLog( FromCache( [ 1, 2 ], said ), Master() );
+      assert.ok( !q.ok && q.ofImage );
+      assert.ok( /the log is of this image, but it holds no registration for 2 of the 6 subs/.test( q.reason ), q.reason );
+      assert.equal( /WBPP took them from an earlier run/.test( q.reason ), said, q.reason );
+      assert.deepEqual( JSON.parse( JSON.stringify( q.facts ) ),
+                        { wbpp: "2.9.1", core: "1.9.3", blocks: whole.facts.blocks - 2, whole: whole.facts.blocks - 2, renamed: 0, reused: said ? 2 : 0, lacks: {}, subs: 6, unknown: 2 } );
+      NoPlanted( JSON.stringify( q.facts ) + q.reason, "the facts" );
+   }
+   // what a block lacks is counted by its field
+   const cut = Q.MLRStackingFromLog( LOG.replace( "delta_RMS     :  0.388 px", "" ), Master() );
+   assert.deepEqual( JSON.parse( JSON.stringify( cut.facts.lacks ) ), { rms: 1 } );
+   // another image's log is said to be one
+   const other = Q.MLRStackingFromLog( LOG, Object.assign( Master(), { files: HA_FILES.slice( 0, 5 ) } ) );
+   assert.ok( !other.ok && !other.ofImage );
+} );
+
 Test( "wbppWords (D460): WBPP 3.1.2 of PixInsight 1.9.5 names no \"Script\" and no RANSAC iterations: its log is read all the same", () =>
 {
    const older = LOG.replace( "Weighted Batch Preprocessing Script 2.9.1", "Weighted Batch Preprocessing 3.1.2" )

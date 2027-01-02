@@ -301,6 +301,8 @@ Read WBPP's log whenever you have it. WBPP writes one for every run, in the `log
 2. The tool checks that the log belongs to this image: the same frames, in the same order, with the same weights as in the image's history. (The history of a master from an earlier WBPP may hold the weights alone; they are then compared.) **A log of another run, target or filter is refused: a window says so and why,** and the row reads "not this image". The search then goes on without a log.
 3. When it is accepted, the row shows the number of frames, how many were turned by a half turn, their shares by weight, and the kind of registration. Press **Detect again** to use it. **Forget** stops using it.
 
+**Frames from an earlier run.** WBPP does not register a frame again that it registered in an earlier run, and then this run's log does not say how the frame was turned. When only a few frames are missing (those in the log hold nine tenths of the weight or more), the log is used, and the row says how many are "not known". When more are missing the row reads "not complete", and the search goes on without a log.
+
 **The next time you start the tool, it reads the same log again,** so you choose it once for all the filters of a run. When it is not the log of the image you are working on, the status line says so and it is not used.
 
 **WBPP's process log.** Older versions of WBPP left a second text in the `logs` folder, named `ProcessLogger.txt` (sometimes with a date before the name). It is a summary: how many frames of each filter were used, over how many nights, and how outliers were rejected. The tool reads it and checks that it is of this image. But it does not say which frames were turned by a meridian flip nor how much each one counted, so the search runs as without a log. The row then reads, for example, "84 exposures, 3 nights; not which were turned". The full log of the same run has all of it: a file in the same folder, named by date and time with the ending `.log`. Take that one if you still have it. **Find stacked reflections** works without any log.
@@ -1039,6 +1041,7 @@ The status line under the preview says what was found and what to do next; warni
 | "the saved results of ... are for another pixel size: they are not used" (also "for the other side of the meridian") | A telescope profile's saved pattern does not fit this image, so the search starts without it. |
 | "the stacking log's numbers are of another image: not used" | Read the log of this image's own WBPP run. |
 | "This log is not used for this image." (a window) | The log is of another run, target or filter; the window says what does not agree. Choose the log named by the date and time of the run that made this image, or go on without one. |
+| "the log is of this image, but it holds no registration for 40 of the 93 subs ..." | WBPP took those frames from an earlier run, so this log does not say how they were turned. Go on without a log: the reflections are found without it too. See "The stacking log". |
 | "The log is of this image. It is WBPP's process log ..." | The log is a summary without the frames' orientations. See "The stacking log". |
 | "source S1: the pattern centre is ambiguous by one lattice step" | The pattern could sit one step to either side. Check the overlay; Geometry can move it. |
 

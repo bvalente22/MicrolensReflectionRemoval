@@ -299,6 +299,8 @@ var MLR_DIALOG_DEFAULTS_ASK = "Put every option back to its default?\n\nThe tele
 // D361: where the right log is
 var MLR_DIALOG_LOG_WHERE = "WBPP writes a log each time it runs, in the folder \"logs\" beside the folder \"master\". Its name is the date and " +
    "time of the run. Choose the one of the run that made this image, or go on without a log.";
+var MLR_DIALOG_LOG_THIN = "You chose the right log. WBPP's log tells how an exposure was turned only in the run that registered it, and too many were " +
+   "registered in an earlier one. Go on without a log: the reflections are found without it too.";
 var MLR_DIALOG_PROCESS_LOG = "It is WBPP's process log: it says how many exposures were used, but not which of them were turned, so the detection " +
    "runs as without a log. The full log of the same run says it: a file named by date and time in the same folder.";
 // M13 (design 11 (a) 3, D275): the documentation icon; D385, D388 (the owner,
@@ -606,8 +608,10 @@ var MLRDialog = class extends Dialog
       this.m_DetectedPlan = null;
       // D361 (design 7.73): what WBPP's process log said, or why the last log
       // was refused; D365: the last session's set-up, and what came back of it
+      // (logOfImage, D477: a log that was refused is of this image all the same)
       this.processLog = null;
       this.logRefused = "";
+      this.logOfImage = false;
       this.lastSetUp = new MLRLastSetUp( this );
       this.backNote = "";
       this.m_LastSaved = false;
@@ -3522,7 +3526,7 @@ var MLRDialog = class extends Dialog
          const has = this.session.options.plan.stacking !== undefined || this.processLog !== null;
          const reason = r.reason.charAt( 0 ).toUpperCase() + r.reason.slice( 1 );
          this.statusLabel.text = "The stacking log is not used: " + r.reason + "." + (has ? " The one read before stays in use." : "");
-         this.m_Warn( "WBPP log", "This log is not used for this image.\n\n" + reason + ".\n\n" + MLR_DIALOG_LOG_WHERE );
+         this.m_Warn( "WBPP log", "This log is not used for this image.\n\n" + reason + ".\n\n" + (this.logOfImage ? MLR_DIALOG_LOG_THIN : MLR_DIALOG_LOG_WHERE) );
          return r;
       }
       this.statusLabel.text = (r.stacking !== null) ? "Stacking log read: press Detect again to use it." :
@@ -3549,6 +3553,7 @@ var MLRDialog = class extends Dialog
          this.lastSetUp.log = path;
       }
       this.logRefused = r.ok ? "" : r.reason;
+      this.logOfImage = r.ofImage === true;
       this.m_ShowStacking();
       this.m_UpdateVaneLine();
    }
@@ -3605,7 +3610,7 @@ var MLRDialog = class extends Dialog
       const has = s !== undefined && s !== null;
       const refused = !has && this.processLog === null && this.logRefused !== "";
       this.logLine.text = has ? MLRDialogStackingLine( s ) : ((this.processLog !== null) ? MLRDialogProcessLogLine( this.processLog ) :
-                                                              (refused ? "not this image" : ""));
+                                                              (refused ? (this.logOfImage ? "not complete" : "not this image") : ""));
       this.logLine.toolTip = MLRTip( has ? "What the log says about this image. Shares are by integration weight." +
                                    (this.exposuresThere() ? " Its exposures are on this computer: Find stacked reflections reads them to see where the reflections were in each." : "") :
                              ((this.processLog !== null) ? MLRProcessLogText( this.processLog ) + " " + MLR_DIALOG_PROCESS_LOG :
@@ -7996,7 +8001,8 @@ MLRRunLogWrap( MLRDialog.prototype, {
                                info: ( d, a, r ) => (r !== null && r !== undefined && r.ok) ?
                                                     { op: "read", line: (r.stacking !== null) ? MLRDialogStackingLine( r.stacking ) :
                                                                                                 "process log: " + MLRDialogProcessLogLine( r.processLog ) } :
-                                                    { op: "read", refused: (r !== null && r !== undefined) ? r.reason : "" } },
+                                                    { op: "read", refused: (r !== null && r !== undefined) ? r.reason : "",
+                                                      facts: (r !== null && r !== undefined) ? r.facts : undefined } },
    forgetWBPPLog:            { name: "stackingLog", always: true, info: { op: "forgotten" } },
    // (D313: how many images, never their names)
    chooseOthers:             { name: "otherFilters", always: true,
@@ -8059,7 +8065,8 @@ function MLRDialogOthersLine( ids, pictures )
 
 /*
  * M11c (D101): the Stacking log row's line, e.g. "179 subs: 59 as the image,
- * 120 turned 180 deg (0.32 : 0.68); plain registration".
+ * 120 turned 180 deg (0.32 : 0.68); plain registration". D477: and how many
+ * the log does not say it of.
  */
 function MLRDialogStackingLine( s )
 {
@@ -8067,7 +8074,7 @@ function MLRDialogStackingLine( s )
    const b = s.groups.find( g => g.turn === 180 );
    const n0 = (a !== undefined) ? a.count : 0;
    const n1 = (b !== undefined) ? b.count : 0;
-   let t = s.subs + " subs: " + n0 + " as the image, " + n1 + " turned 180°";
+   let t = s.subs + " subs" + ((s.unknown > 0) ? " (" + s.unknown + " not known)" : "") + ": " + n0 + " as the image, " + n1 + " turned 180°";
    if ( s.mixed && a !== undefined && b !== undefined && typeof a.share === "number" && typeof b.share === "number" )
       t += " (" + a.share.toFixed( 2 ) + " : " + b.share.toFixed( 2 ) + ")";
    t += "; " + ((s.registration === "distortion") ? "distortion corrected" :

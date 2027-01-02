@@ -888,6 +888,28 @@ function MLRTestDialogScene( entry, screenshots )
       MLRTestAssert( /^6 subs: 4 as the image, 2 turned 180\u00B0 \(0\.76 : 0\.24\); plain registration$/.test( dlg.logLine.text ),
                      dlg.logLine.text );
       MLRTestAssert( dlg.logForgetButton.enabled, "Forget enabled" );
+      // D477: a few subs from an earlier run; and a log that is this image's
+      // and is refused, as it says too little
+      plan.stacking = Object.assign( {}, made.stacking, { subs: 8, unknown: 2 } );
+      dlg.m_ShowStacking();
+      MLRTestAssert( /^8 subs \(2 not known\): 4 as the image, 2 turned 180\u00B0 \(0\.76 : 0\.24\); plain registration$/.test( dlg.logLine.text ), dlg.logLine.text );
+      delete plan.stacking;
+      const read = MLRReadWBPPLog;
+      MLRReadWBPPLog = () => ( { ok: false, stacking: null, reason: "the log is of this image, but it holds no registration for 3 of the 6 subs (WBPP took them from an earlier run)",
+                                 problems: [], ofImage: true } );
+      try
+      {
+         dlg.readWBPPLog( fixture );
+         MLRTestAssert( dlg.logLine.text === "not complete" && /earlier run\)\.\n\nYou chose the right log\. /.test( dlg.warned ), dlg.logLine.text + "; " + dlg.warned );
+      }
+      finally
+      {
+         MLRReadWBPPLog = read;
+      }
+      dlg.readWBPPLog( fixture );
+      MLRTestAssert( dlg.logLine.text === "not this image", "and another image's: " + dlg.logLine.text );
+      plan.stacking = made.stacking;
+      dlg.m_ShowStacking();
       // D292: a master of both ways up: the vane line gives the reason where
       // no shadows were seen (D293: a profile's may be drawn all the same)
       const S = dlg.session.result.lattices;
