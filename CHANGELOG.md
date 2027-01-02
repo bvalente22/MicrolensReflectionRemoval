@@ -6,6 +6,8 @@ Every copy that is handed out has the next number: 1.0.0, 1.0.1, 1.0.2. The numb
 
 ## [Unreleased]
 
+## [1.0.46] - 2027-01-01
+
 ### Changed
 
 - **A WBPP log that lacks a few exposures is used** (D477). WBPP does not register an exposure again that it registered in an earlier run, and says nothing of it in the new log. The log was refused when a single one was missing. Now it is used as long as the others hold nine tenths of the weight, and the **Stacking log** row says how many are not known. When more are missing, the row reads "not complete" in place of "not this image", and the window says that the log is the right one.

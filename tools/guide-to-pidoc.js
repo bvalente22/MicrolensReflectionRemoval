@@ -4,7 +4,7 @@
 // guide-to-pidoc.js - Released 2027-01-01
 // ----------------------------------------------------------------------------
 //
-// This file is part of MicrolensReflectionRemoval script version 1.0.45
+// This file is part of MicrolensReflectionRemoval script version 1.0.46
 //
 // Copyright (c) 2026 Brian Valente
 //
