@@ -71,7 +71,7 @@ The order is fixed, because each step seals the one before:
   CodeSign cannot sign the scripts of `src/` ("Exceeded maximum allowed nesting level in include directive"): it follows every `#include`, 16 deep at most, and knows no include guards. `tools/flat-scripts.js` writes the package's scripts so that each one includes every file itself, once; the code is the same, line by line (D459).
 - [x] `node tools/package.js pack`: makes the archive again with the three signatures in it, and a new `updates.xri`. It refuses to go on when a signature is missing or belongs to another script, and when a script in the staged package is not what the commit gives. Do not run `node tools/package.js` alone after signing: it would stage anew, and refuses as long as there are signatures.
 - [x] Sign `dist/package/<version>/updates.xri` in place, with CodeSign too (it signs `.xri` files). Its signature is an element of the file, so any later edit breaks it. The command line `PixInsight.exe --sign-xml-file=<file> --xssk-file=<file> --xssk-password=<password>` does the same, but leaves the password in the shell's history. `node tools/package.js pack` once more says "signed by ... updates.xri signed" when all is there, and leaves the signed file as it is.
-- [ ] An agent may then check without the keys: `run --require-signature -c+` on the three unpacked entry scripts, in a new automation instance.
+- [ ] An agent may then check without the keys, in a new automation instance: `Security.getScriptSignature( path ).valid` of the three unpacked entry scripts and `Security.getXMLSignature( path ).valid` of `updates.xri` must be true, and false for a copy in which a line of code was changed (a change in a comment does not count). `run --require-signature -c+` proves nothing: it only compiles, and accepts an altered script (found at 1.0.46).
 
 ### 4. The public repository (D280; question 138)
 
@@ -139,7 +139,7 @@ The boxes below were ticked for 1.0.45, the first release (2027-01-01).
 
 ### 6. After the release
 
-- [x] Tag `v<version>` on the commit the package was made from (1.0.45: `9468041`).
+- [x] Tag `v<version>` on the commit the package was made from (1.0.45: `9468041`, 1.0.46: `ca0f7e6`).
 - [ ] `node tools/publish.js` for the everyday copy.
 - [ ] For each new PixInsight version:
   - [ ] run the suites on it;
