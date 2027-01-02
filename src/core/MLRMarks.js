@@ -942,7 +942,7 @@ function MLRMarksGuard( moved, sumSigma, ratio )
 {
    const weak = !(sumSigma >= MLR_MARK_WEAK_SIGMA) || !(ratio >= MLR_MARK_WEAK_RATIO);
    const far = moved.maxRadii > MLR_MARK_WEAK_MOVE || Math.abs( moved.dK ) > MLR_MARK_WEAK_K;
-   return { weak, kept: (weak && far) ? "marks" : "fit", check: moved.maxRadii > MLR_MARK_CHECK_MOVE };
+   return { weak, far, kept: (weak && far) ? "marks" : "fit", check: moved.maxRadii > MLR_MARK_CHECK_MOVE };
 }
 
 // ----------------------------------------------------------------------------

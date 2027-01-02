@@ -633,7 +633,7 @@ const M11M_OFF = { centreForced: false, forcedGhostFit: false, centreFallback: f
 // D253: and costModel "frame"; M11t, D257: and fitOptions' nullOwnWeights
 // and needChannel false, last)
 const M11R_OFF = { manualSizes: false, manualGhost: false, profileVanes: false, costModel: "frame",
-                   fitOptions: { fitTurn: false, reflectionEvidence: false, vanesFromProfile: false, vanesBeside: false, nullOwnWeights: false, needChannel: false }, sizeTries: false, brightScan: false, edgeSearch: false, jointFollows: false, sameSurfaces: false, ghostLevel: false, ghostPair: false };
+                   fitOptions: { fitTurn: false, reflectionEvidence: false, vanesFromProfile: false, vanesBeside: false, nullOwnWeights: false, needChannel: false }, sizeTries: false, brightScan: false, edgeSearch: false, jointFollows: false, sameSurfaces: false, ghostLevel: false, ghostPair: false, markedEvidence: false };
 const M11L = o => Object.assign( o, { analysis: Object.assign( { fineEdges: false, edgeSuggestions: false, vaneAmount: false }, o.analysis || {} ) }, M11M_OFF, M11R_OFF );
 
 Test( "regressionM11d: MLRRegressionOptions( \"m11d\" ) switches nothing of M11e (commit 49d23b9), only M11g's three; the pipeline's removal reports no floor without one", () =>

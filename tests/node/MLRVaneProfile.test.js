@@ -196,7 +196,7 @@ Test( "Vane angle reaches 90 degrees either way (D295), and no further", () =>
 Test( "regressionD292: MLRRegressionOptions( \"d292\" ) (commit b3b4e5c) sets fitOptions' vanesFromProfile false and nothing else, as every older level does, below the caller's own", () =>
 {
    assert.equal( JSON.stringify( P.MLRRegressionOptions( "d292" ) ),
-                 JSON.stringify( { fitOptions: { fitTurn: false, reflectionEvidence: false, vanesFromProfile: false }, sizeTries: false, brightScan: false, edgeSearch: false, jointFollows: false, sameSurfaces: false, ghostLevel: false, ghostPair: false } ) );
+                 JSON.stringify( { fitOptions: { fitTurn: false, reflectionEvidence: false, vanesFromProfile: false }, sizeTries: false, brightScan: false, edgeSearch: false, jointFollows: false, sameSurfaces: false, ghostLevel: false, ghostPair: false, markedEvidence: false } ) );
    for ( const level of Object.keys( LEVELS ) )
       assert.equal( P.MLRRegressionOptions( level ).fitOptions.vanesFromProfile, false, level );
    assert.equal( P.MLRRegressionOptions( "d292", { fitOptions: { vanesFromProfile: true } } ).fitOptions.vanesFromProfile, true );

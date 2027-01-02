@@ -206,7 +206,7 @@ Test( "regressionM11n: MLRRegressionOptions( \"m11n\" ) (commit 3399728) sets th
    // "frame", last)
    // (M11t, D257: and fitOptions' two switches, last)
    const R_OFF = { manualSizes: false, manualGhost: false, profileVanes: false, costModel: "frame",
-                   fitOptions: { fitTurn: false, reflectionEvidence: false, vanesFromProfile: false, vanesBeside: false, nullOwnWeights: false, needChannel: false }, sizeTries: false, brightScan: false, edgeSearch: false, jointFollows: false, sameSurfaces: false, ghostLevel: false, ghostPair: false };
+                   fitOptions: { fitTurn: false, reflectionEvidence: false, vanesFromProfile: false, vanesBeside: false, nullOwnWeights: false, needChannel: false }, sizeTries: false, brightScan: false, edgeSearch: false, jointFollows: false, sameSurfaces: false, ghostLevel: false, ghostPair: false, markedEvidence: false };
    assert.equal( JSON.stringify( P.MLRRegressionOptions( "m11n" ) ), JSON.stringify( Object.assign( { analysis: { fineEdges: false, edgeSuggestions: false } }, R_OFF ) ) );
    assert.equal( P.MLRRegressionOptions( "m11n", { analysis: { edgeSuggestions: true } } ).analysis.edgeSuggestions, true );
    const o = { factor: 2, analysis: { pairRule: true } };

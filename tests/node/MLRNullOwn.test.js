@@ -538,12 +538,12 @@ Test( "needLines: the candidate line of a lattice refused by the own-weights nul
 
 Test( "regressionM11s: MLRRegressionOptions( \"m11s\" ) (commit 23741e0) sets fitOptions' nullOwnWeights and needChannel false and nothing else, as every older level does, below the caller's own fitOptions; check-regression's m11s level has m11r's scenes", () =>
 {
-   assert.equal( JSON.stringify( P.MLRRegressionOptions( "m11s" ) ), JSON.stringify( { fitOptions: OFF_LEVEL, sizeTries: false, brightScan: false, edgeSearch: false, jointFollows: false, sameSurfaces: false, ghostLevel: false, ghostPair: false } ) );
+   assert.equal( JSON.stringify( P.MLRRegressionOptions( "m11s" ) ), JSON.stringify( { fitOptions: OFF_LEVEL, sizeTries: false, brightScan: false, edgeSearch: false, jointFollows: false, sameSurfaces: false, ghostLevel: false, ghostPair: false, markedEvidence: false } ) );
    const fit = { exclusion: null, nullOwnWeights: true };
    const o = { factor: 2, fitOptions: fit };
    const r = P.MLRRegressionOptions( "m11s", o );
    assert.ok( r !== o && r.fitOptions !== fit && fit.needChannel === undefined, "a copy" );
-   assert.equal( JSON.stringify( r ), JSON.stringify( { factor: 2, fitOptions: { fitTurn: false, reflectionEvidence: false, vanesFromProfile: false, vanesBeside: false, nullOwnWeights: true, needChannel: false, exclusion: null }, sizeTries: false, brightScan: false, edgeSearch: false, jointFollows: false, sameSurfaces: false, ghostLevel: false, ghostPair: false } ) );
+   assert.equal( JSON.stringify( r ), JSON.stringify( { factor: 2, fitOptions: { fitTurn: false, reflectionEvidence: false, vanesFromProfile: false, vanesBeside: false, nullOwnWeights: true, needChannel: false, exclusion: null }, sizeTries: false, brightScan: false, edgeSearch: false, jointFollows: false, sameSurfaces: false, ghostLevel: false, ghostPair: false, markedEvidence: false } ) );
    assert.equal( P.MLRRegressionOptions( "m11s" ).costModel, undefined, "the time estimates of M11s" );
    for ( const level of [ "m8", "m9", "m10c", "m10e1", "m11b", "m11c", "m11d", "m11g", "m11i", "m11k", "m11l", "m11n", "m11o", "m11p", "m11r" ] )
    {

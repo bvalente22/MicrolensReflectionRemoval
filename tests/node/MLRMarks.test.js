@@ -254,6 +254,9 @@ Test( "MLRMarksMoved and MLRMarksGuard: distances from the marks to a fitted lat
    assert.equal( P.MLRMarksGuard( d, 4.8, 6 ).kept, "fit" );
    assert.ok( P.MLRMarksGuard( d, 4.8, 6 ).weak );
    assert.ok( P.MLRMarksGuard( moved, 165, 27 ).kept === "fit" );
+   // D478: far is said of a fit that is not weak too; K alone is enough
+   assert.ok( P.MLRMarksGuard( moved, 165, 27 ).far === true && P.MLRMarksGuard( d, 165, 27 ).far === false );
+   assert.ok( P.MLRMarksGuard( Object.assign( {}, d, { dK: -0.06 } ), 165, 27 ).far === true );
 } );
 
 // ----------------------------------------------------------------------------

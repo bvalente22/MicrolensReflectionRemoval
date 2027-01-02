@@ -5140,6 +5140,10 @@ function MLRLatticeFinish( problem, state, scan, refinement, images, id )
          evidenceOk = evidence.value >= MLR_FIT_ACCEPT_EVIDENCE;
       }
    }
+   // D478 (design 7.118): a hand mark's fit has no test to pass; its evidence
+   // is measured all the same where the caller asks for it
+   else if ( problem.measureEvidence === true && problem.mode === "mono" && basis.images.discSky === undefined )
+      evidence = MLRLatticeEvidence( level, finalState, basis, robust, rotatedBases );
    let accepted = zOk && nullOk && sumOk && nullOwnOk && evidenceOk;
 
    // per-channel amplitudes, geometry fixed
@@ -5359,7 +5363,8 @@ function MLRLatticeFinish( problem, state, scan, refinement, images, id )
    if ( evidence !== null )
    {
       out.evidence = evidence;
-      out.acceptance.evidence = evidenceOk;
+      if ( evidenceRule )
+         out.acceptance.evidence = evidenceOk;
    }
    return out;
 }
@@ -6785,6 +6790,9 @@ function MLRLatticeM9Options()
  *                    one over their own sky, add up to
  *                    MLR_FIT_ACCEPT_EVIDENCE (MLRLatticeEvidence());
  *                    acceptance.evidence
+ *    measureEvidence  D478 (design 7.118; false): the same number for a mono
+ *                    lattice that is not judged by it (a forced one):
+ *                    evidence, without acceptance.evidence
  *    vanesBeside     D292 (design 7.39; true): where the vane rule ends with
  *                    no shadows, it looks for a cross that passes beside
  *                    the middle of every disc (vanes.shift); and a first
@@ -6963,6 +6971,8 @@ function MLRFitLattice( maps, options )
       // D360 (design 7.72): the reflections one by one (false: the three
       // tests alone)
       reflectionEvidence: MLROption( options, "reflectionEvidence", true ) !== false,
+      // D478 (design 7.118): and of a forced lattice, as a number only
+      measureEvidence: MLROption( options, "measureEvidence", false ) === true,
       discBoundScale: 1,
       scanMaxOrder: MLROption( options, "scanMaxOrder", MLR_FIT_SCAN_MAX_ORDER ),
       progress: MLROption( options, "progress", null ),

@@ -260,7 +260,7 @@ Test( "regressionM11o: MLRRegressionOptions( \"m11o\" ) (commit 44ad84d) sets th
    // "frame"; M11t, D257: and fitOptions' two switches, last)
    assert.equal( JSON.stringify( P.MLRRegressionOptions( "m11o" ) ),
                  JSON.stringify( { analysis: { fineEdges: false }, manualSizes: false, manualGhost: false, profileVanes: false,
-                                   costModel: "frame", fitOptions: { fitTurn: false, reflectionEvidence: false, vanesFromProfile: false, vanesBeside: false, nullOwnWeights: false, needChannel: false }, sizeTries: false, brightScan: false, edgeSearch: false, jointFollows: false, sameSurfaces: false, ghostLevel: false, ghostPair: false } ) );
+                                   costModel: "frame", fitOptions: { fitTurn: false, reflectionEvidence: false, vanesFromProfile: false, vanesBeside: false, nullOwnWeights: false, needChannel: false }, sizeTries: false, brightScan: false, edgeSearch: false, jointFollows: false, sameSurfaces: false, ghostLevel: false, ghostPair: false, markedEvidence: false } ) );
    assert.equal( P.MLRRegressionOptions( "m11o", { analysis: { fineEdges: true } } ).analysis.fineEdges, true );
    for ( const level of [ "m9", "m10c", "m10e1", "m11b", "m11d", "m11g", "m11i", "m11k", "m11l", "m11n" ] )
       assert.equal( P.MLRRegressionOptions( level ).analysis.fineEdges, false, level );

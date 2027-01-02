@@ -119,6 +119,10 @@ Test( "evidenceLevels: every earlier level leaves the rule out, below the caller
    for ( const level of Object.keys( LEVELS ) )
       assert.equal( P.MLRRegressionOptions( level ).fitOptions.reflectionEvidence, false, level );
    assert.equal( P.MLRRegressionOptions( "d292", { fitOptions: { reflectionEvidence: true } } ).fitOptions.reflectionEvidence, true );
+   // D478 (design 7.118): a hand mark's fit judged by its reflections
+   for ( const level of Object.keys( LEVELS ) )
+      assert.equal( P.MLRRegressionOptions( level ).markedEvidence, false, level );
+   assert.equal( P.MLRRegressionOptions( "d292", { markedEvidence: true } ).markedEvidence, true );
    const held = RF.MLRRefitLatticeOptions( { K: 800, s: HALPHA_S, sFixed: true, star: { x: 1, y: 2 } }, {} );
    assert.equal( held.reflectionEvidence, false );
 } );

@@ -292,7 +292,7 @@ Test( "vaneMoveX, vaneMoveY: in the JSON only when set; px on the reflection, on
 
 Test( "regressionM11t: MLRRegressionOptions( \"m11t\" ) (commit ba79b86) sets fitOptions' vanesBeside false and nothing else of D292, as every older level does, below the caller's own", () =>
 {
-   assert.equal( JSON.stringify( P.MLRRegressionOptions( "m11t" ) ), JSON.stringify( { fitOptions: { fitTurn: false, reflectionEvidence: false, vanesFromProfile: false, vanesBeside: false }, sizeTries: false, brightScan: false, edgeSearch: false, jointFollows: false, sameSurfaces: false, ghostLevel: false, ghostPair: false } ) );
+   assert.equal( JSON.stringify( P.MLRRegressionOptions( "m11t" ) ), JSON.stringify( { fitOptions: { fitTurn: false, reflectionEvidence: false, vanesFromProfile: false, vanesBeside: false }, sizeTries: false, brightScan: false, edgeSearch: false, jointFollows: false, sameSurfaces: false, ghostLevel: false, ghostPair: false, markedEvidence: false } ) );
    assert.equal( P.MLRRegressionOptions( "m11t", { fitOptions: { vanesBeside: true } } ).fitOptions.vanesBeside, true );
    for ( const level of Object.keys( LEVELS ) )
       assert.equal( P.MLRRegressionOptions( level ).fitOptions.vanesBeside, (level === "d292") ? undefined : false, level );

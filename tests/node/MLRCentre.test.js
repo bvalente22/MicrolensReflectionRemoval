@@ -409,7 +409,7 @@ Test( "centreCached: the marked pattern's centre reflection is fitted once; twen
 // (D253): and costModel "frame"; M11t (D257): and fitOptions'
 // nullOwnWeights and needChannel false, last
 const M11R_OFF = { manualSizes: false, manualGhost: false, profileVanes: false, costModel: "frame",
-                   fitOptions: { fitTurn: false, reflectionEvidence: false, vanesFromProfile: false, vanesBeside: false, nullOwnWeights: false, needChannel: false }, sizeTries: false, brightScan: false, edgeSearch: false, jointFollows: false, sameSurfaces: false, ghostLevel: false, ghostPair: false };
+                   fitOptions: { fitTurn: false, reflectionEvidence: false, vanesFromProfile: false, vanesBeside: false, nullOwnWeights: false, needChannel: false }, sizeTries: false, brightScan: false, edgeSearch: false, jointFollows: false, sameSurfaces: false, ghostLevel: false, ghostPair: false, markedEvidence: false };
 
 Test( "regressionM11l: MLRRegressionOptions( \"m11l\" ) (commit f2754ec) sets centreForced, forcedGhostFit and centreFallback false below the caller's own, as every older level does; check-regression's m11l level has a marked and a forced scene", () =>
 {

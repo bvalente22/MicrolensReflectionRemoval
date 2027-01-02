@@ -6,6 +6,10 @@ Every copy that is handed out has the next number: 1.0.0, 1.0.1, 1.0.2. The numb
 
 ## [Unreleased]
 
+### Fixed
+
+- **A faint pattern marked by hand over bright nebula could land on the nebula** (D478), up to two reflections' widths from the mark, and was then called found. The fit is now checked where it ends away from your circles: when the reflections do not show there one by one, it is made once more with a sky of its own under each reflection, and if that wanders off too, your circles are used as placed. A fit that ends on your circles is the same as before. On mono images only; a colour image is fitted as before.
+
 ## [1.0.46] - 2027-01-01
 
 ### Changed

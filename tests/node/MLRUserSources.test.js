@@ -22,7 +22,7 @@
  * M11h (design 7.29, D143 to D147; design 9.1's revision 8.16 table): the
  * marked fit under rules 2: markSecondFit, markSecondNever, markGhostCentre,
  * markCarried (on the obstructed scene's options nebulaUnder and
- * ghostSecond).
+ * ghostSecond); markEvidence (D478, design 7.118): a fit that jumped.
  */
 
 "use strict";
@@ -414,6 +414,35 @@ Test( "markSecondFit (hard): nebulaUnder's two discs on one side; the first fit 
    s_second.r = undefined;
 }, { slow: true } );
 
+Test( "markEvidence (hard; D478): a faint pattern over bright nebula, one mark: the first fit lands a disc radius away and is not weak; its reflections do not show one by one, so the second fit decides and ends on the pattern; without the rule it stays away", () =>
+{
+   const d = DetectObstructed( { nebulaUnder: true, nebulaUnderAmplitude: 2e-4, seed: 102 },
+                               { edgeSearch: false, nebulaRetry: false, brightScan: false, sizeTries: false, discSkyRetry: false,
+                                 secondPass: false, maxSources: 1 } );
+   const t = Truth( d.scene );
+   const at = 2.4*102 + 700*2e-4;
+   const e = { marks: [ TruthAt( d.scene, 1, 0, 0.03*t.discRadius*Math.cos( at ), 0.03*t.discRadius*Math.sin( at ) ) ],
+               star: [ t.star.x, t.star.y ], starBy: "auto", fit: null, rules: 2 };
+   const Off = L => Math.hypot( L.patternCentre.x - t.patternCentre.x, L.patternCentre.y - t.patternCentre.y )/t.discRadius;
+   ApplyAdjust( d, { marked: [ e ] }, { markedEvidence: false } );
+   const L1 = MarkedLattice( d );
+   const R1 = L1.markedReport;
+   assert.ok( R1.kept === "fit" && R1.weak === false && R1.second === null && L1.evidence === undefined, JSON.stringify( R1 ) );
+   assert.ok( R1.moved.maxRadii > 0.5 && Off( L1 ) > 0.5, "the fit that jumped: " + R1.moved.maxRadii + " R, " + Off( L1 ) );
+   ApplyAdjust( d, { marked: [ e ] } );
+   const L2 = MarkedLattice( d );
+   const R2 = L2.markedReport;
+   assert.ok( R2.second !== null && R2.second.first.weak === false && R2.second.first.evidence < 5, JSON.stringify( R2.second ) );
+   assert.equal( R2.second.first.maxRadii, R1.moved.maxRadii );
+   assert.ok( R2.moved.maxRadii <= 0.15 && Off( L2 ) < 0.1, "the second: " + R2.moved.maxRadii + " R, " + Off( L2 ) );
+   assert.ok( L2.discSky === true && L2.forced === true );
+   console.log( "      markEvidence: the first fit " + R1.moved.maxRadii.toFixed( 2 ) + " R from the mark, evidence " +
+                R2.second.first.evidence.toFixed( 1 ) + "; from the truth " + Off( L1 ).toFixed( 3 ) + " R without the rule, " +
+                Off( L2 ).toFixed( 3 ) + " R with it" );
+   ApplyAdjust( d, {} );
+   assert.equal( JSON.stringify( d.result.report ), d.report );
+}, { slow: true } );
+
 Test( "markSecondNever: M10e's marked scenes as rules 2 entries: the first fit stands, no second attempt; a centre from a pair gives rules 1's result", () =>
 {
    const d = Detect( "obstructedVanes" );
@@ -428,6 +457,8 @@ Test( "markSecondNever: M10e's marked scenes as rules 2 entries: the first fit s
       return [ L0.star.x + p.x + dx, L0.star.y + p.y + dy, 0 ];
    };
    const cases = [ [ At( 1, 0, e, -0.5*e ), At( -1, 0, -0.7*e, e ) ], [ At( 1, 0, 0.1*L0.discRadius, 0.05*L0.discRadius ) ] ];
+   // D478: the number that would tell a jump is measured, and changes nothing
+   const Plain = L => JSON.stringify( L, ( key, value ) => (key === "evidence") ? undefined : value );
    const before = P.MLRMarkedCounters().second;
    cases.forEach( ( marks, k ) =>
    {
@@ -437,6 +468,11 @@ Test( "markSecondNever: M10e's marked scenes as rules 2 entries: the first fit s
       ApplyAdjust( d, { marked: [ Object.assign( {}, one, { rules: 2 } ) ] } );
       const L2 = MarkedLattice( d );
       assert.ok( L2.markedReport.kept === "fit" && L2.markedReport.second === null && L2.discSky !== true, "case " + k );
+      assert.ok( L2.evidence.value >= 5 && L2.acceptance.evidence === undefined, "case " + k + ", evidence " + L2.evidence.value );
+      const plain = Plain( L2 );
+      ApplyAdjust( d, { marked: [ Object.assign( {}, one, { rules: 2 } ) ] }, { markedEvidence: false } );
+      assert.equal( MarkedLattice( d ).evidence, undefined );
+      assert.ok( Plain( MarkedLattice( d ) ) === plain, "case " + k + ": the same fit, bit for bit" );
       if ( k === 0 )
       {
          assert.equal( L2.markedReport.centreFrom, "pair" );

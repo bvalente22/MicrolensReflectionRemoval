@@ -469,7 +469,7 @@ Test( "regressionM11r: MLRRegressionOptions( \"m11r\" ) (commit 428ef7b) sets co
 {
    // (M11t, D257: and fitOptions' two switches, last)
    assert.equal( JSON.stringify( P.MLRRegressionOptions( "m11r" ) ),
-                 JSON.stringify( { costModel: "frame", fitOptions: { fitTurn: false, reflectionEvidence: false, vanesFromProfile: false, vanesBeside: false, nullOwnWeights: false, needChannel: false }, sizeTries: false, brightScan: false, edgeSearch: false, jointFollows: false, sameSurfaces: false, ghostLevel: false, ghostPair: false } ) );
+                 JSON.stringify( { costModel: "frame", fitOptions: { fitTurn: false, reflectionEvidence: false, vanesFromProfile: false, vanesBeside: false, nullOwnWeights: false, needChannel: false }, sizeTries: false, brightScan: false, edgeSearch: false, jointFollows: false, sameSurfaces: false, ghostLevel: false, ghostPair: false, markedEvidence: false } ) );
    assert.equal( P.MLRRegressionOptions( "m11r", { costModel: "work" } ).costModel, "work" );
    const o = { factor: 2 };
    const r = P.MLRRegressionOptions( "m11r", o );

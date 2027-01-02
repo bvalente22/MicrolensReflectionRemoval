@@ -2246,7 +2246,11 @@ function MLRPipelineMarkedGhostEdges( channels, width, height, result, src, star
  * reflection (D147); markGhostBand (MLR_MARK_GHOST_BAND): the band about 1
  * in which the centre ghost's factor is 1 (D143); M11j (design 7.30, D154):
  * markedVaneFew (true): the fits of an entry of rules 2 take the vane rule
- * for few reflections (fit option vaneFew). Returns { adjust (the
+ * for few reflections (fit option vaneFew); D478 (design 7.118): markedEvidence
+ * (true): a fit of an entry of rules 2 that is far from its marks (as the guard
+ * has it: over 0.15 disc radii, or K by over 5 %) stands only when its
+ * reflections, measured one by one, add up to MLR_FIT_ACCEPT_EVIDENCE. Returns
+ * { adjust (the
  * fingerprints written), dropped: [ text ], entries: [ { index, sourceId,
  * status, kept, weak, check } ] }.
  */
@@ -2518,7 +2522,8 @@ function MLRPipelineApplyMarked( channels, width, height, result, adjust, option
                                                  (rules === 2) ? { rules: 2, middle: (entry.middle !== undefined) ? entry.middle : null,
                                                                    sky: MLROption( options, "markedDiscSky", true ) === true,
                                                                    band: ctx.ghostBand,
-                                                                   few: MLROption( options, "markedVaneFew", true ) === true } : {},
+                                                                   few: MLROption( options, "markedVaneFew", true ) === true,
+                                                                   evidence: MLROption( options, "markedEvidence", true ) === true } : {},
                                                  // M11r (design 7.35): the drawn sizes, rings, optic, vanes, ghost
                                                  (manual !== null) ? { manual: { sizes: entry.sizes, ringBy: entry.ringBy, optic: entry.optic,
                                                                                  vanes: entry.vanes,
@@ -2545,6 +2550,10 @@ function MLRPipelineApplyMarked( channels, width, height, result, adjust, option
          // take extra too)
          if ( rules === 2 && MLROption( options, "markedVaneFew", true ) === true )
             extra.vaneFew = true;
+         // D478 (design 7.118): the number that tells a fit that jumped
+         const proof = rules === 2 && MLROption( options, "markedEvidence", true ) === true;
+         if ( proof )
+            extra.measureEvidence = true;
          // M11h (D147): a lattice of the replaced source fitted with the sky
          // under each reflection keeps it (Fit from here)
          const carried = src !== null && src.lattices.some( q => q.discSky === true );
@@ -2592,6 +2601,14 @@ function MLRPipelineApplyMarked( channels, width, height, result, adjust, option
          let moved = MLRMarksMoved( geometry, marks, L );
          let guard = MLRMarksGuard( moved, L.sumZ, ratio );
          let kept = guard.kept;
+         // D478 (design 7.118): on a faint pattern over bright nebula a fit can
+         // land on the nebula, far from its marks, and not be weak (over 1000 px
+         // in 4 of 14 runs of one Ha master). Its reflections then do not show
+         // one by one: it is discarded as a weak one is
+         const unproven = proof && kept === "fit" && guard.far && L.evidence !== undefined && L.evidence !== null &&
+                          L.evidence.value < MLR_FIT_ACCEPT_EVIDENCE;
+         if ( unproven )
+            kept = "marks";
          // M11h (design 7.29, D147): under rules 2 a fit the guard discards
          // is made again with the sky under each reflection; it stands by
          // the same guard, else the marks are kept, solved with that sky
@@ -2601,6 +2618,8 @@ function MLRPipelineApplyMarked( channels, width, height, result, adjust, option
          {
             ++s_MLRMarkedCounters.second;
             const first = { maxPx: moved.maxPx, maxRadii: moved.maxRadii, dK: moved.dK, weak: guard.weak, ratio };
+            if ( unproven )
+               first.evidence = L.evidence.value;
             const fit2 = MLRFitLattice( work, MLRLocateFitOptions( context, Object.assign( {}, extra, { discSky: true } ) ) );
             const L2 = fit2.lattices[0];
             second = { first, stood: false };
@@ -3292,7 +3311,8 @@ function MLRPipelineInteriorOptions( options, context, sources )
  * than D339: edgeSearch false, than D345 and D346: jointFollows and
  * sameSurfaces false, than D353: ghostPair false, than D360: fitOptions'
  * reflectionEvidence false, and than D371, D372 and D374: sizeTries,
- * fitOptions' fitTurn and brightScan false.
+ * fitOptions' fitTurn and brightScan false, and than D478: markedEvidence
+ * false.
  */
 function MLRRegressionOptions( level, options )
 {
@@ -3370,6 +3390,9 @@ function MLRRegressionOptions( level, options )
       o.ghostLevel = false;
    if ( (options || {}).ghostPair === undefined )
       o.ghostPair = false;
+   // D478 (design 7.118): nor a hand mark's fit judged by its reflections
+   if ( (options || {}).markedEvidence === undefined )
+      o.markedEvidence = false;
    return o;
 }
 
