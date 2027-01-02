@@ -4,8 +4,8 @@
       <p>MicroLensReflection Removal, MLR FixStarGlow and MLR Compare: three PixInsight scripts, with their documentation, for the microlens reflection pattern around bright stars.</p>
    </description>
    <platform os="all" arch="noarch" version="1.9.6:1.9.6">
-      <package fileName="MicrolensReflectionRemoval-1.0.45.zip" sha1="c976a4e6682e18fe6fa08b082a888736c6177ccf" type="script" releaseDate="20270101">
-         <title>MicroLensReflection Removal script version 1.0.45</title>
+      <package fileName="MicrolensReflectionRemoval-1.0.46.zip" sha1="091ae7e2fb3ef3b27f13118e786860c6ddc0f145" type="script" releaseDate="20270101">
+         <title>MicroLensReflection Removal script version 1.0.46</title>
          <remove>
             src/scripts/MicrolensReflectionRemoval
             rsc/icons/script/MicrolensReflectionRemoval
@@ -19,4 +19,4 @@
       </package>
    </platform>
 </xri>
-<Signature developerId="BValente" timestamp="2027-01-01T20:49:05.858Z" encoding="Base64">T8w0OhM77p8NLbUUWvA3k3JIyN2SEALj7pfv4X/1Q3h+vVKavSm0V4nevYzvMGnxfqUqT43Rgl+3TyvQDNScDg==</Signature>
+<Signature developerId="BValente" timestamp="2027-01-02T04:24:13.706Z" encoding="Base64">fb3J6bnW2F/7/NWW+RBg8iVqtjl710M9x0TJXmRHb4QWGOxDgqJ+6Gkrtx5OBWqmUy4R3Fn4DzLkjwK/VGCSAQ==</Signature>
