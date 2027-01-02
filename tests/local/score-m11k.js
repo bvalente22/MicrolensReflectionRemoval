@@ -32,7 +32,8 @@
  *
  *  1. blue: the cropped Blue master, the three steps: no lattice accepted,
  *     no pixel changed; noSource names the star at (3803 +- 2, 203 +- 2)
- *     with a ratio of 5 or more; Remove anyway offers the candidate about
+ *     with a ratio of 5 or more, or the rule was never asked (the lattice
+ *     was not accepted before it); Remove anyway offers the candidate about
  *     (1431 +- 2, 2476 +- 2). Recorded: the refused lattice, the status and
  *     console lines, the centre ghost, the edge and blind stages, the time.
  *  2. green: the cropped Green master, the three steps: nothing accepted,
@@ -310,8 +311,13 @@ if ( Wanted( "blue" ) )
       Row( "Blue, the false lattice", "cropped Blue", r.lattices.length === 0 && on.changed === 0 && unchanged,
            r.lattices.length + " lattice(s) accepted, " + on.changed + " px changed (the corrected image " +
            (unchanged ? "equals" : "differs from") + " the input) [R37: 0; 12,436,394 with the rule off]; " + F( on.seconds, 0 ) + " s [124 s]" );
-      Row( "Blue, the refused pattern", "cropped Blue", e !== null && Near( e.star, 3803, 203, 2 ) && e.ratio >= 5,
-           (e === null) ? "no noSource entry" :
+      // The 2027-01-01 battery: the false lattice is not accepted any more
+      // before the star rule is asked, so there is nothing to refuse (the same
+      // with reflectionEvidence, fitTurn, sizeTries and brightScan off)
+      const neverProposed = e === null && on.tested === 0 && r.lattices.length === 0;
+      Row( "Blue, the refused pattern", "cropped Blue",
+           neverProposed || e !== null && Near( e.star, 3803, 203, 2 ) && e.ratio >= 5,
+           (e === null) ? "no noSource entry; the rule asked " + on.tested + " time(s)" :
            "the star (" + F( e.star.x, 1 ) + ", " + F( e.star.y, 1 ) + "), ratio " + F( e.ratio, 2 ) + " [10.9]; K " + F( e.K, 1 ) +
            ", disc " + F( e.discRadius, 1 ) + ", z " + F( e.z ) + ", " + F( e.nullRatio, 2 ) + " times its null [K 14150.5, z 7.24, 9.52]; " +
            "others in reach " + JSON.stringify( (e.others || []).map( o => [ +o.x.toFixed( 1 ), +o.y.toFixed( 1 ), +o.ratio.toFixed( 1 ) ] ) ) +

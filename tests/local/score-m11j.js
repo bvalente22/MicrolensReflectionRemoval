@@ -257,8 +257,13 @@ function Marked( m, name, e, extraOptions )
    if ( e.middle !== undefined )
       entry.middle = e.middle.slice();
    m.result.markedCache = {};
+   // the marks alone (2027-01-01): since D339 the detection finds the SII
+   // pattern by itself, its star 8.6 px from the marks' (no match), so that
+   // the marks would be fitted on maps with the pattern already out
+   const found = (e.alone === true) ? C.MLRPipelineKeepBase( m.result ).sources.map( q => [ q.x, q.y ] ) : [];
    const t = process.hrtime.bigint();
-   const r = C.MLRPipelineApplyMarked( m.s.channels, m.s.width, m.s.height, m.result, C.MLRNewAdjust( { marked: [ entry ] } ),
+   const r = C.MLRPipelineApplyMarked( m.s.channels, m.s.width, m.s.height, m.result,
+                                       C.MLRNewAdjust( Object.assign( { marked: [ entry ] }, (found.length > 0) ? { deleted: found } : {} ) ),
                                        Object.assign( {}, m.options, extraOptions || {} ) );
    const seconds = Number( process.hrtime.bigint() - t )/1e9;
    const src = m.result.sources.find( q => q.marked === true ) || null;
@@ -374,8 +379,8 @@ function Strips( image, W, H, o, L, vanes )
 // ----------------------------------------------------------------------------
 
 const SII = {
-   full: { marks: [ [ 3170, 2594, 0 ], [ 1452, 876, 0 ] ], star: [ 1530.5, 2565.5 ], rules: 2 },
-   crop: { marks: [ [ 3067, 2506, 0 ], [ 1349, 788, 0 ] ], star: [ 1427.5, 2477.5 ], rules: 2 }
+   full: { marks: [ [ 3170, 2594, 0 ], [ 1452, 876, 0 ] ], star: [ 1530.5, 2565.5 ], rules: 2, alone: true },
+   crop: { marks: [ [ 3067, 2506, 0 ], [ 1349, 788, 0 ] ], star: [ 1427.5, 2477.5 ], rules: 2, alone: true }
 };
 const M11H_ENTRIES = {
    OIII: { filter: "OIII", marks: [ [ 2628, 2500, 0 ], [ 3920, 2500, 0 ] ], rules: 2 },
@@ -416,10 +421,10 @@ for ( const set of [ "full", "crop" ] )
    }
    if ( Wanted( "off" ) )
    {
-      const one = Marked( m, "SII " + set + ", rules 1, markedVaneFew true", { marks: SII[set].marks, star: SII[set].star } );
+      const one = Marked( m, "SII " + set + ", rules 1, markedVaneFew true", { marks: SII[set].marks, star: SII[set].star, alone: true } );
       for ( const x of [ off, one ] )
          Row( "SII, the switch off; rules 1", "SII " + set, x.L !== null && Vanes( x.L ) === null && Few( x.L ) === null,
-              x.name + ": " + ((x.L !== null) ? "vanes " + ((Vanes( x.L ) !== null) ? "found" : "none (" + x.L.vaneRule.reason + ")") +
+              x.name + ": " + ((x.L !== null) ? "vanes " + ((Vanes( x.L ) !== null) ? "found" : "none (" + ((x.L.vaneRule || {}).reason || "no rule") + ")") +
                                                 ", few " + ((Few( x.L ) !== null) ? "ran" : "not reached") : "no lattice") );
    }
 }

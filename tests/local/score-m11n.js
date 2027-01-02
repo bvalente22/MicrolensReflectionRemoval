@@ -390,12 +390,20 @@ function WritePNG( file, data, w, h, lo, hi )
 // The master, detected and marked
 // ----------------------------------------------------------------------------
 
+/*
+ * The 2027-01-01 battery: since D339 the detection finds the SII pattern by
+ * itself, and the marks, whose star is given 8.6 px beside the one found,
+ * would be fitted where it is taken out already. These rows are about the
+ * marks: the later searches are off.
+ */
+const AS_MARKED = { edgeSearch: false, sizeTries: false };
+
 const s = ReadSII();
 const W = s.width;
 const H = s.height;
 const plan = PlanOf( s, 7.95 );
 const maps = C.MLRBuildMaps( s.channels, W, H, plan.pipeline.factor );
-const options = Object.assign( {}, plan.pipeline, { maps, outputs: NONE } );
+const options = Object.assign( {}, plan.pipeline, AS_MARKED, { maps, outputs: NONE } );
 let t = Date.now();
 const result = C.MLRRunPipeline( s.channels, W, H, options );
 C.MLRPipelineKeepBase( result );

@@ -219,7 +219,10 @@ function Search( s, extra )
    const t = process.hrtime.bigint();
    const maps = C.MLRBuildMaps( s.channels, s.width, s.height, plan.pipeline.factor );
    const mapsSeconds = Number( process.hrtime.bigint() - t )/1e9;
-   const result = C.MLRRunPipeline( s.channels, s.width, s.height, Object.assign( {}, plan.pipeline, extra || {}, { maps, outputs: NONE } ) );
+   const given = Object.assign( {}, plan.pipeline, extra || {} );
+   if ( plan.pipeline.fitOptions !== undefined && (extra || {}).fitOptions !== undefined )
+      given.fitOptions = Object.assign( {}, plan.pipeline.fitOptions, extra.fitOptions );
+   const result = C.MLRRunPipeline( s.channels, s.width, s.height, Object.assign( given, { maps, outputs: NONE } ) );
    const seconds = Number( process.hrtime.bigint() - t )/1e9;
    const located = result.located;
    const e = C.MLRSearchHarderEstimate( located, seconds );
@@ -249,7 +252,14 @@ function RecordOf( name )
    const s = ReadImage( name );
    // D292 and D293 (design 7.39, 7.40) draw vanes on IC2220 that M11s did
    // not (z 9.82 since then): off here, for w3's comparison with m11r
-   const r = Search( s, (name === "ic2220") ? { ghostLevel: false, fitOptions: { vanesBeside: false, vanesFromProfile: false } } : undefined );
+   // the steps of the detection since R43 (the 2027-01-01 battery: D339, D345,
+   // D346, D353, D360, D371, D372, D374) do work of their own, which its counts
+   // do not hold: off
+   const later = { edgeSearch: false, jointFollows: false, sameSurfaces: false, ghostPair: false, sizeTries: false, brightScan: false };
+   const r = Search( s, (name === "ic2220") ?
+                        Object.assign( later, { ghostLevel: false, fitOptions: { vanesBeside: false, vanesFromProfile: false,
+                                                                                 reflectionEvidence: false, fitTurn: false } } ) :
+                        Object.assign( later, { fitOptions: { reflectionEvidence: false, fitTurn: false } } ) );
    fs.writeFileSync( file, JSON.stringify( r, null, 1 ) );
    Log( name + ": " + s.width + " x " + s.height + " x " + s.channels.length + ", search " + F( r.seconds ) + " s, " + r.accepted.length +
         " accepted; passes " + r.candidates.filter( c => c.secondPass !== null && c.secondPass.firstZ >= 4.5 && c.secondPass.firstZ < 6 )

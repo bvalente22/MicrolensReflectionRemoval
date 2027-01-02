@@ -217,11 +217,16 @@ function Marked( m, name, e, forceSky, extraOptions )
    };
    if ( forceSky )
       C.MLRLocateFitOptions = ( context, extra ) => opts0( context, Object.assign( {}, extra || {}, { discSky: true } ) );
+   // the marks alone (2027-01-01): since D339 the detection finds the SII
+   // pattern by itself, its star 8.6 px from the marks' (no match), so that
+   // the marks would be fitted on maps with the pattern already out
+   const found = C.MLRPipelineKeepBase( m.result ).sources.map( q => [ q.x, q.y ] );
    let r;
    const t = process.hrtime.bigint();
    try
    {
-      r = C.MLRPipelineApplyMarked( m.s.channels, m.s.width, m.s.height, m.result, C.MLRNewAdjust( { marked: [ entry ] } ),
+      r = C.MLRPipelineApplyMarked( m.s.channels, m.s.width, m.s.height, m.result,
+                                    C.MLRNewAdjust( Object.assign( { marked: [ entry ] }, (found.length > 0) ? { deleted: found } : {} ) ),
                                     Object.assign( {}, m.options, extraOptions || {} ) );
    }
    finally

@@ -185,13 +185,21 @@ function PlanOf( s, focalRatio )
 }
 
 /*
+ * The 2027-01-01 battery: since D339 the detection finds the SII pattern by
+ * itself, and the marks, whose star is given 8.6 px beside the one found,
+ * would be fitted where it is taken out already. These rows are about the
+ * marks: the later searches are off.
+ */
+const AS_MARKED = { edgeSearch: false, sizeTries: false };
+
+/*
  * The detection as the dialog runs it: { s, plan, options, result }.
  */
 function Detect( s, focalRatio, label, extra )
 {
    const plan = PlanOf( s, focalRatio );
    const maps = C.MLRBuildMaps( s.channels, s.width, s.height, plan.pipeline.factor );
-   const options = Object.assign( {}, plan.pipeline, extra || {}, { maps, outputs: NONE } );
+   const options = Object.assign( {}, plan.pipeline, AS_MARKED, extra || {}, { maps, outputs: NONE } );
    const t = process.hrtime.bigint();
    const result = C.MLRRunPipeline( s.channels, s.width, s.height, options );
    C.MLRPipelineKeepBase( result );

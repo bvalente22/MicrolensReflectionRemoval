@@ -330,6 +330,17 @@ if ( ROWS.indexOf( "sii" ) >= 0 || ROWS.indexOf( "pictures" ) >= 0 )
            RetryText( again ) );
       return { d, areas, again, L, first };
    };
+   // Since D339 and D371 (the 2027-01-01 battery) the first detection finds
+   // the pattern by itself and suggests no area: that is the better outcome,
+   // held to the same truth. The edge fit after a detection (not run here)
+   // settles K and the disc; with no focal ratio the disc is a tried size
+   const AtOnce = ( d, kTol, discTol ) =>
+   {
+      const own = Accepted( d.result ).sort( ( a, b ) => b.z - a.z )[0] || null;
+      return own !== null && Accepted( d.result ).length === 1 && Math.abs( own.K/SII.K - 1 ) < kTol &&
+             Math.abs( own.discRadius/SII.disc - 1 ) < discTol &&
+             Math.hypot( own.patternCentre.x - SII.centre.x, own.patternCentre.y - SII.centre.y ) < 6 && own.z >= 6;
+   };
    const s1 = Suggested( "dialogF", { corrected: true, mask: null, grid: false } );
    siiRatio = s1.again;
    report.times["SII f/7.95"] = s1.d.seconds;
@@ -338,7 +349,8 @@ if ( ROWS.indexOf( "sii" ) >= 0 || ROWS.indexOf( "pictures" ) >= 0 )
    const ok = s1.d.result.retry !== undefined && s1.d.result.retry.suggested === true && Accepted( s1.d.result ).length === 0 &&
               s1.areas.length > 0 && L !== null && Math.abs( L.K/SII.K - 1 ) < 0.005 && Math.abs( L.discRadius/SII.disc - 1 ) < 0.03 &&
               Math.hypot( L.patternCentre.x - SII.centre.x, L.patternCentre.y - SII.centre.y ) < 6 && L.z >= 6;
-   Row( "SII, the focal ratio given", "SII", ok, "suggested " + s1.areas.length + " rectangles; " + LatText( L ) + "; cells " +
+   const ok1 = AtOnce( s1.d, 0.01, 0.03 );
+   Row( "SII, the focal ratio given", "SII", ok || ok1, (ok1 ? "found at the first detection; " : "") + "suggested " + s1.areas.length + " rectangles; " + LatText( L ) + "; cells " +
         ((s1.d.result.retry !== undefined && s1.d.result.retry.cells !== null) ? (100*s1.d.result.retry.cells).toFixed( 1 ) + " %" : "-") );
    // the retry fitting with the cells itself (nebulaRetryAuto), for the record
    const auto = Detect( C, sii, Plan( sii, "dialogF" ), { nebulaRetryAuto: true } );
@@ -349,8 +361,9 @@ if ( ROWS.indexOf( "sii" ) >= 0 || ROWS.indexOf( "pictures" ) >= 0 )
    const s2 = Suggested( "dialog" );
    report.times["SII, no ratio"] = s2.d.seconds;
    report.times["SII, no ratio, suggested area"] = s2.again.seconds;
-   Row( "SII, no focal ratio", "SII", s2.d.result.retry !== undefined && s2.d.result.retry.suggested === true && s2.areas.length > 0 &&
-        s2.L === null, "with the suggested area: " + LatText( s2.L ) + "; the first attempt's z " +
+   const ok2 = AtOnce( s2.d, 0.015, 0.08 );
+   Row( "SII, no focal ratio", "SII", ok2 || s2.d.result.retry !== undefined && s2.d.result.retry.suggested === true &&
+        s2.areas.length > 0 && s2.L === null, (ok2 ? "found at the first detection; " : "") + "with the suggested area: " + LatText( s2.L ) + "; the first attempt's z " +
         ((s2.first.length > 0) ? F( s2.first[0].z ) : "-") );
    const s2b = Suggested( "dialog", undefined, { discSizeRetry: true } );
    const Ln = s2b.L;
@@ -433,10 +446,13 @@ if ( ROWS.indexOf( "unchanged" ) >= 0 )
       // needSource false the current core is M11f's on all eight. D292 and
       // D293 (design 7.39, 7.40) draw vanes that M11f did not on the IC2220
       // samples, which have a telescope with vanes: off as well (the
-      // 2026-12-25 battery)
+      // 2026-12-25 battery); so are the steps of the detection since then
+      // (the 2027-01-01 battery: D339, D345, D346, D353, D360, D371, D372,
+      // D374, as MLRRegressionOptions() switches them off for every level)
       const plan = S1.PlanOf( C, s, "harness" );
-      const a = Detect( C, s, plan, { needSource: false, ghostLevel: false, fitOptions: Object.assign( {}, plan.pipeline.fitOptions || {},
-                                      { vanesBeside: false, vanesFromProfile: false } ) }, OUTS );
+      const a = Detect( C, s, plan, { needSource: false, ghostLevel: false, edgeSearch: false, jointFollows: false,
+                                      sameSurfaces: false, ghostPair: false, sizeTries: false, brightScan: false, fitOptions: Object.assign( {}, plan.pipeline.fitOptions || {},
+                                      { vanesBeside: false, vanesFromProfile: false, reflectionEvidence: false, fitTurn: false } ) }, OUTS );
       const b = Detect( B, s, S1.PlanOf( B, s, "harness" ), {}, OUTS );
       report.times[name] = { m11g: a.seconds, m11f: b.seconds };
       const same = {

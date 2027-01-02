@@ -277,16 +277,22 @@ function Times( name, d )
 // 1. The retry's step 3 on the six masters
 // ----------------------------------------------------------------------------
 
+// The 2027-01-01 battery: on SII the search by edges (D339) finds the pattern
+// at the first detection, before any step of the retry: here it is off, or
+// the steps would not be reached
+const NO_EDGES = { edgeSearch: false };
+
 if ( Wanted( "retry" ) )
    for ( const filter of FILTERS )
    {
+      const before = (filter === "SII") ? NO_EDGES : {};
       const x = M42( filter );
       if ( x === null )
       {
          Row( "The retry's step 3", filter, null, "not run: R31_DIR or the file is not there" );
          continue;
       }
-      const d = Detect( x, {} );
+      const d = Detect( x, before );
       Times( filter, d );
       // the defaults: the step not run by itself, its line offering
       // [Search harder] (no retry when a pattern was found before it)
@@ -297,7 +303,7 @@ if ( Wanted( "retry" ) )
                      Accepted( d ).every( L => L.retryStep !== 3 ) : null,
            Accepted( d ).map( LatText ).join( "; " ) + " | " + RetryText( d ) + " | " +
            C.MLRDiscSkyStatusLine( d.result.located ) + " | " + F( d.seconds, 0 ) + " s" );
-      const e = Detect( x, HARDER );
+      const e = Detect( x, Object.assign( {}, HARDER, before ) );
       Times( filter + " harder", e );
       Row( "The retry's step 3, [Search harder]", filter, null, Accepted( e ).map( LatText ).join( "; " ) + " | " +
            RetryText( e ) + " | " + F( e.seconds, 0 ) + " s" );
@@ -320,7 +326,7 @@ if ( Wanted( "retry" ) && FILTERS.indexOf( "SII" ) >= 0 )
    {
       // (nebulaRetryAuto is a pipeline option: through the plan's pipeline)
       x.plan.pipeline = Object.assign( {}, x.plan.pipeline, { nebulaRetryAuto: true } );
-      const d = Detect( x, {} );
+      const d = Detect( x, NO_EDGES );
       const r = d.result.retry;
       const at2 = r !== undefined && r.steps.some( e => e.step === 2 && e.accepted );
       Row( "SII, the cells used (nebulaRetryAuto)", "SII", at2 && (r.discSky === undefined) && d.skyFits === 0,

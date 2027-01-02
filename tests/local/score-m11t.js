@@ -303,8 +303,16 @@ function Search( s, level )
    options.ghostLevel = false; // D326 (design 7.54) came later
    if ( level )
       options = C.MLRRegressionOptions( "m11s", Object.assign( {}, options, { fitOptions: Object.assign( {}, options.fitOptions || {} ) } ) );
-   else // D292 and D293 (design 7.39, 7.40) came later: off, as the level has them
-      options.fitOptions = Object.assign( {}, options.fitOptions || {}, { vanesBeside: false, vanesFromProfile: false } );
+   else
+   {
+      // D292 and D293 (design 7.39, 7.40) came later: off, as the level has
+      // them; so are the detection's steps since then (the 2027-01-01
+      // battery: D339, D345, D346, D353, D360, D371, D372, D374)
+      options = Object.assign( {}, options, { edgeSearch: false, jointFollows: false, sameSurfaces: false, ghostPair: false,
+                                              sizeTries: false, brightScan: false } );
+      options.fitOptions = Object.assign( {}, options.fitOptions || {}, { vanesBeside: false, vanesFromProfile: false,
+                                                                          reflectionEvidence: false, fitTurn: false } );
+   }
    s_fits.length = 0;
    s_ownSeconds = 0;
    const t = process.hrtime.bigint();
